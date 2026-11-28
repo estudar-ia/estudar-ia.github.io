@@ -88,6 +88,13 @@ if(MODO_CERT){
   var pm = document.querySelector('.cab p'); if(pm) pm.textContent = 'Carregue aqui todos os seus comprovantes, uma vez só: cada um vai sozinho para a Progressão (pelo ciclo), o Relatório (pelo ano) e o Lattes.';
   var abm = document.querySelector('.abas'); if(abm) abm.style.display = 'none';
 }
+// a conferência (lidoBox) e a varredura (varBox) ficam na caixa recolhida "Envio antigo": quando algo aparece nelas, a caixa abre sozinha
+(function(){
+  var corpo = document.getElementById('corpo'); if(!corpo || !window.MutationObserver) return;
+  new MutationObserver(function(){
+    ['lidoBox', 'varBox'].forEach(function(id){ var b = document.getElementById(id); if(b && b.innerHTML.trim()){ var d = b.closest('details'); if(d && !d.open) d.open = true; } });
+  }).observe(corpo, {childList: true, subtree: true});
+})();
 function desenharCertificados(){
   var h = htmlDrive();
   h += '<div class="caixa"><h2>📎 Carregar certificados</h2><p class="aviso" style="margin-top:0">PDF ou foto, vários de uma vez: certificados, declarações, portarias, atas, artigos, relatório de turmas do Portal… A IA lê, diz em que item da RAD cada um entra e com que data; você confere uma vez e salva. Depois disso ele vale para a <b>Progressão</b> (no ciclo em que a data cai), para o <b>Relatório</b> (do ano) e para o <b>Lattes</b>.</p>' +
@@ -112,7 +119,14 @@ function carregarCertificados(){
     var box = $('mcBox'); if(!box) return;
     var docs = x.docs || [], semLattes = docs.filter(function(d){ return d.lattes.indexOf('pronto') !== -1; }).length;
     var etq = function(t, cor, tit){ return '<span class="chip" style="border-color:' + cor + ';color:' + cor + '" title="' + esc(tit || '') + '">' + t + '</span>'; };
+    // pendências: papel não definido nas orientações com mais de um orientador; pontos que faltam no ciclo
+    var semPapel = 0; docs.forEach(function(d){ d.itens.forEach(function(it){ if(it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2) semPapel++; }); });
+    var pend = [];
+    if(semPapel) pend.push('👥 ' + semPapel + ' orientação(ões) com mais de um orientador sem o seu papel definido: abra o documento abaixo e marque <b>fui orientador</b> ou <b>fui coorientador</b> (coorientação de TCC/IC/estágio não vai para o Lattes).');
+    try { var rs = R.resumo, pf = R.perfil || {}, min = pf.regime === '20h' ? 20 : 40;
+      if(rs && R.periodo){ if(rs.total < min) pend.push('📊 Progressão: ' + num(rs.total) + ' de ' + min + ' pontos no ciclo (faltam ' + num(min - rs.total) + ').'); if(rs.foraDocencia < rs.minFora) pend.push('📊 Faltam ' + num(rs.minFora - rs.foraDocencia) + ' ponto(s) fora da docência.'); } } catch(x){}
     var h = '<h2>🗂️ Seus certificados (' + docs.length + ')</h2>' +
+      (pend.length ? '<div class="erro" style="background:#fff7d6;color:var(--navy);border-color:#e0a800"><b>📌 Pendências</b><ul style="margin:4px 0 0 18px;padding:0">' + pend.map(function(t){ return '<li style="margin:3px 0">' + t + '</li>'; }).join('') + '</ul></div>' : '') +
       (semLattes ? '<div class="erro" style="background:#eef3fc;color:var(--navy);border-color:#2E62C6">🎓 <b>' + semLattes + ' certificado(s) ainda não estão no seu Lattes.</b> Abra o <a href="https://lattes.cnpq.br" target="_blank" rel="noopener">Currículo Lattes</a> neste Chrome com a extensão e clique em <b>🎓 Preencher com IA</b>.</div>' : '') +
       (x.ciclo ? '<p class="aviso" style="margin:0 0 8px">Ciclo atual da progressão: ' + esc(x.ciclo.inicio) + ' a ' + esc(x.ciclo.fim) + '.</p>' : '');
     h += docs.length ? docs.map(function(d){
@@ -120,7 +134,7 @@ function carregarCertificados(){
       return '<div class="item" style="display:block"><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
         '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' + (d.noCiclo ? etq('📊 Progressão: ciclo atual', '#1a7a3c') : etq('📊 Progressão: fora do ciclo atual', '#5b6b86')) +
         (d.anos.length ? etq('📋 Relatório ' + d.anos.join(', '), '#17389C') : '') + lat + '</div>' +
-        '<details style="margin-top:4px"><summary class="aviso" style="cursor:pointer">' + d.itens.length + ' item(ns) da RAD · conferir ou corrigir</summary>' + d.itens.map(function(it){ MC_ITENS[it.id] = it; return '<div class="aviso" data-certrow="' + esc(it.id) + '" style="margin:2px 0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">· ' + descricaoItem(it) + '</span><button type="button" class="link" data-certedit="' + esc(it.id) + '">✏️ corrigir</button></div>'; }).join('') + '</details></div>';
+        '<details style="margin-top:4px"' + (d.itens.some(function(it){ return it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2; }) ? ' open' : '') + '><summary class="aviso" style="cursor:pointer">' + d.itens.length + ' item(ns) da RAD · conferir ou corrigir</summary>' + d.itens.map(function(it){ MC_ITENS[it.id] = it; return '<div class="aviso" data-certrow="' + esc(it.id) + '" style="margin:2px 0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">· ' + descricaoItem(it) + '</span>' + (typeof botaoPapel === 'function' ? botaoPapel(it) : '') + '<button type="button" class="link" data-certedit="' + esc(it.id) + '">✏️ corrigir</button></div>'; }).join('') + '</details></div>';
     }).join('') : '<p class="aviso">Nenhum certificado ainda. Carregue o primeiro acima.</p>';
     box.innerHTML = h;
     box.querySelectorAll('[data-certedit]').forEach(function(b){ b.addEventListener('click', function(){ editarCertificado(b.dataset.certedit); }); });
@@ -192,12 +206,14 @@ function desenhar(){
       (R.faltaCal.length ? '<p class="warn" style="margin:8px 0 0">Falta: ' + R.faltaCal.map(esc).join(', ') + '. Sem ele, a docência desses semestres não é calculada.</p>' : '') +
       '<div class="botoes"><label class="btn sec" style="margin:0;color:var(--navy);font-size:14px">📤 Enviar calendário (PDF)<input type="file" id="arqCal" accept="application/pdf,image/*" class="oculto"></label></div><div id="calBox"></div></details>';
     // ---------- enviar comprovante ----------
-    h += '<div class="caixa"><h2>📎 Enviar comprovante</h2><div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px"><input id="impPasta" placeholder="ou cole o link de uma pasta do Drive com os comprovantes" style="flex:1;min-width:220px"><button type="button" class="sec" id="btImpPasta">📁 Importar da pasta</button></div><div id="impPastaMsg" class="aviso"></div><p class="aviso" style="margin-top:0">PDF ou foto. A IA lê, classifica no item certo da planilha RAD e calcula os pontos (com os tetos e a proporção do tempo dentro do período). Você confere antes de salvar. Comece pelo relatório <b>"Turmas Ministradas por Docente para CPPD"</b> do Portal do Professor: ele preenche toda a docência.</p>' +
+    // porta única: os comprovantes entram por "Meus certificados" e vêm para cá pela data (o envio antigo fica recolhido, só para este ciclo)
+    h += '<div class="caixa" style="border-left:6px solid #2E62C6"><h2>📂 Comprovantes</h2><p style="margin:0 0 8px">Agora todos os comprovantes entram por <b>Meus certificados</b>: você carrega uma vez e eles aparecem aqui (pela data do ciclo), no Relatório e no Lattes.</p><div class="botoes" style="margin:0"><a class="btn" href="progressao.html?docs=1" style="display:inline-block;background:#F5C518;color:#0E2A5C;border:2.5px solid #0E2A5C;border-radius:14px;padding:10px 18px;font-weight:bold;text-decoration:none">📂 Abrir Meus certificados</a></div></div>';
+    h += '<details class="caixa"><summary style="cursor:pointer"><b>📎 Envio antigo (só deste ciclo)</b> <span class="aviso">— use se precisar; o normal é Meus certificados</span></summary><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 8px"><input id="impPasta" placeholder="ou cole o link de uma pasta do Drive com os comprovantes" style="flex:1;min-width:220px"><button type="button" class="sec" id="btImpPasta">📁 Importar da pasta</button></div><div id="impPastaMsg" class="aviso"></div><p class="aviso" style="margin-top:0">PDF ou foto. A IA lê, classifica no item certo da planilha RAD e calcula os pontos (com os tetos e a proporção do tempo dentro do período). Você confere antes de salvar. Comece pelo relatório <b>"Turmas Ministradas por Docente para CPPD"</b> do Portal do Professor: ele preenche toda a docência.</p>' +
       (R.estrelas.length ? '<div class="aviso" style="margin-bottom:6px">Você costuma enviar: ' + R.estrelas.map(function(k){ return '<span class="chip">★ ' + esc(rotuloChave(k)) + '</span>'; }).join('') + '</div>' : '') +
       '<input type="file" id="arqComp" accept="application/pdf,image/*" multiple>' +
       '<div class="botoes"><button type="button" class="sec" id="btVarredura">🔎 Fazer varredura de documentos compartilhados</button></div>' +
       '<p class="aviso" style="margin:4px 0 0">Atas de defesa, artigos, portarias de NDE/comissão, ofícios de CCO… que outro docente já enviou e em que você aparece (até 3 anos). O arquivo vem para a sua pasta e entra pela leitura normal. Nada é enviado por e-mail.</p>' +
-      '<div id="varBox"></div><div id="lidoBox"></div></div>';
+      '<div id="varBox"></div><div id="lidoBox"></div></details>';
     // ---------- itens lançados ----------
     h += htmlDocs();
     h += '<div class="caixa"><h2>🧾 O que já está na sua RAD</h2><div id="listaItensBox">' + listaItens() + '</div>' + '<div class="botoes"><button type="button" class="sec" id="btManual">+ Lançar item à mão</button></div><div id="manualBox"></div></div>';

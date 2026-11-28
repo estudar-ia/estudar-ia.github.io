@@ -358,9 +358,13 @@ function desenhar(){
     (driveLigado() ? '<p>Os certificados ficam na pasta <b>Currículo (Aula por IA) › Certificados</b> do seu Drive. <button type="button" class="link" id="btAbrirPasta">abrir a pasta</button> · <button type="button" class="link" id="btDesligar">desconectar</button></p>'
       : '<p>Os arquivos dos certificados ficam guardados no <b>seu</b> Google Drive (a plataforma só enxerga a pasta que ela mesma cria). Conecte uma vez:</p><div class="botoes" style="margin-top:0"><button type="button" id="btDrive">🔗 Conectar meu Google Drive</button></div>') +
     '<div id="msgDrive"></div></div>';
+  // atalhos grandes no topo (aluno: certificado e horas de extensão; professor: Meus certificados)
+  h = (R.professor
+    ? '<div class="caixa" style="border-left:6px solid #2E62C6"><h2>📂 Seus comprovantes</h2><p style="margin:0 0 8px">Professor: os certificados entram por <b>Meus certificados</b> (uma vez só) e aparecem aqui, na Progressão, no Relatório e no Lattes.</p><a href="progressao.html?docs=1" class="mini" style="display:inline-block;background:#F5C518;color:#0E2A5C;border:2.5px solid #0E2A5C;border-radius:14px;padding:10px 18px;font-weight:bold;text-decoration:none">📂 Abrir Meus certificados</a></div>'
+    : '<div class="caixa"><div class="botoes" style="margin:0"><a href="#cxCarregar" class="mini" style="display:inline-block;background:#F5C518;color:#0E2A5C;border:2.5px solid #0E2A5C;border-radius:14px;padding:10px 18px;font-weight:bold;text-decoration:none">📎 Cadastrar certificado</a><a href="extensao.html" class="mini" style="display:inline-block;background:#fff;color:#0E2A5C;border:2.5px solid #0E2A5C;border-radius:14px;padding:10px 18px;font-weight:bold;text-decoration:none">⏱️ Cadastrar horas de extensão</a></div><p class="aviso" style="margin:8px 0 0">O certificado entra uma vez e vale para o currículo, o Lattes e, quando for de extensão, também para as horas.</p></div>') + h;
   // 3. carregar
   var pode = R.temChave && driveLigado();
-  h += '<div class="caixa"><h2>3 · Carregar certificados</h2>' +
+  h += '<div class="caixa" id="cxCarregar"><h2>3 · Carregar certificados</h2>' +
     (pode ? '<p>Envie em <b>PDF</b> ou <b>foto</b> (pode escolher vários de uma vez). A IA lê, você confere os dados e salva.</p><label class="arquivo">📎 Escolher certificados<input type="file" id="inArq" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label>'
       : '<p class="aviso">Faça os passos 1 e 2 para liberar.</p>') +
     '<div id="msgLer"></div><div id="lidos"></div>' +
