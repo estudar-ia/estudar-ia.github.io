@@ -42,7 +42,15 @@
     el.innerHTML = '<div class="cabU"><button type="button" class="cabSair">Sair</button>' +
       '<span class="cabNome">' + esc(s.nome) + '</span>' + (s.email ? '<span class="cabMail">' + esc(s.email) + (prof ? ' · professor' : ' · conta de aluno') + '</span>' : '') +
       atalho + '<details class="cabMais"><summary>☰ Mais funções</summary><div class="cabLista">' + lista.map(function (x) { return '<a href="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div></details>' +
-      (pagina === 'aulas.html' ? '' : '<div class="cabBts">' + (document.getElementById('btMensagens') ? '' : '<a href="aulas.html?msgs=1">✉️ Mensagens</a>') + '<a href="' + (prof ? 'aulas.html?aba=cfg' : 'index.html?conta=1') + '">⚙️ Configurações</a></div>') + '</div>';
+      (pagina === 'aulas.html' || document.getElementById('btMensagens') ? '' : '<div class="cabBts"><a href="aulas.html?msgs=1">✉️ Mensagens</a><a href="' + (prof ? 'aulas.html?aba=cfg' : 'index.html?conta=1') + '">⚙️ Configurações</a></div>') + '</div>';
+    // a página já tem o seu "Mensagens" (ex.: Prova por IA): Configurações vai ao lado dele
+    var bm = document.getElementById('btMensagens');
+    if (pagina !== 'aulas.html' && bm && !document.getElementById('cabBtConfig')) {
+      var cfg = document.createElement('a'); cfg.id = 'cabBtConfig'; cfg.className = bm.className.replace(/\boculto\b/, '');
+      cfg.href = prof ? 'aulas.html?aba=cfg' : 'index.html?conta=1'; cfg.textContent = '⚙️ Configurações'; cfg.style.marginLeft = '8px';
+      if (bm.parentNode.classList && !bm.parentNode.classList.contains('btsTopo')) { var w = document.createElement('div'); w.className = 'btsTopo'; w.style.cssText = 'margin-left:auto;display:flex;gap:8px;flex-wrap:wrap'; bm.parentNode.insertBefore(w, bm); w.appendChild(bm); w.appendChild(cfg); bm.style.marginLeft = '0'; cfg.style.marginLeft = '0'; }
+      else bm.parentNode.insertBefore(cfg, bm.nextSibling);
+    }
     var det = el.querySelector('details.cabMais');
     document.addEventListener('click', function (e) { if (det.open && !det.contains(e.target)) det.open = false; });
     el.querySelector('.cabSair').addEventListener('click', function () {
