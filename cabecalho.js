@@ -53,6 +53,17 @@
     }
     var det = el.querySelector('details.cabMais');
     document.addEventListener('click', function (e) { if (det.open && !det.contains(e.target)) det.open = false; });
+    // o menu nunca sai da tela: abre colado no link e, se não couber, encosta na borda direita da tela
+    det.addEventListener('toggle', function () {
+      var l = det.querySelector('.cabLista'); if (!det.open || !l) return;
+      l.style.position = 'absolute'; l.style.left = 'auto'; l.style.right = '0'; l.style.top = '1.7em';
+      var rr = l.getBoundingClientRect();
+      if (rr.left < 8 || rr.right > window.innerWidth - 8) {
+        var s = det.querySelector('summary').getBoundingClientRect();
+        l.style.position = 'fixed'; l.style.top = Math.round(s.bottom + 6) + 'px'; l.style.right = '10px'; l.style.left = 'auto';
+      }
+    });
+    window.addEventListener('scroll', function () { if (det.open && det.querySelector('.cabLista').style.position === 'fixed') det.open = false; }, { passive: true });
     el.querySelector('.cabSair').addEventListener('click', function () {
       try { if (typeof window.desligarAvisosAoSair === 'function') window.desligarAvisosAoSair(token()); } catch (e) { /* segue */ }
       try { localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); localStorage.removeItem('aulas_visao'); } catch (e) { /* segue */ }
