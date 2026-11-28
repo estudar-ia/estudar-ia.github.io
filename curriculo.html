@@ -371,10 +371,95 @@ function desenhar(){
       '<button type="button" class="mini" data-trazer="' + esc(t.id) + '"' + (driveLigado() ? '' : ' disabled title="Conecte o seu Drive (passo 2)"') + '>Trazer para mim</button><button type="button" class="link" data-dispensar="' + esc(t.id) + '">não sou eu</button></div></div>'; }).join('') + '</div>';
   // 5. meus certificados
   h += '<div class="caixa"><h2>Meus certificados (' + R.itens.length + ')</h2>' + (R.itens.length ? listaMeus() : '<p class="aviso">Nenhum ainda.</p>') + '</div>';
-  h += '<div class="caixa"><h2>Em breve</h2><p style="margin:0">📄 <b>Currículo para empresas</b> montado a partir dos seus certificados · 🎓 <b>Preencher o Lattes</b> com uma extensão do Chrome (você confere e salva no site do CNPq).</p></div>';
+  h += caixaCv();
+  h += '<div class="caixa"><h2>Em breve</h2><p style="margin:0">🎓 <b>Preencher o Lattes</b> com uma extensão do Chrome (você confere e salva no site do CNPq).</p></div>';
   $('corpo').innerHTML = h;
   ligar();
+  ligarCv();
   desenharLidos();
+}
+/* ---------- currículo para empresas ---------- */
+var CV = null;   // último currículo gerado (vem do servidor)
+var CAMPOS_CV = [
+  ['cidade', 'Cidade / UF', 'ex.: Rio de Janeiro / RJ'], ['telefone', 'Telefone', '(21) 9…'], ['email', 'E-mail', ''], ['linkedin', 'LinkedIn (opcional)', 'linkedin.com/in/…'],
+  ['objetivo', 'Objetivo (área ou cargo)', 'ex.: Estágio em Controle de Qualidade', 1],
+  ['curso', 'Curso', ''], ['instituicao', 'Instituição', ''], ['inicio', 'Início do curso', 'ex.: 2023'], ['conclusao', 'Previsão de conclusão', 'ex.: 12/2027'], ['periodoAtual', 'Período atual', 'ex.: 6º período'],
+  ['outrasFormacoes', 'Outras formações (técnico, outro curso…)', 'ex.: Técnico em Química — IFRJ, 2019–2021', 2],
+  ['experiencias', 'Experiências (estágio, emprego, empresa júnior…)', 'Uma por parágrafo: cargo, empresa, período e o que você fazia.', 3],
+  ['idiomas', 'Idiomas', 'ex.: Inglês intermediário; Espanhol básico', 2], ['habilidades', 'Habilidades', 'ex.: Excel avançado, análise sensorial, BPF, APPCC, Power BI', 2],
+  ['adicionais', 'Informações adicionais', 'ex.: disponibilidade para viagens, CNH B', 2]
+];
+function caixaCv(){
+  var p = R.perfil || {};
+  if(!p.curso) p.curso = 'Engenharia de Alimentos'; if(!p.instituicao) p.instituicao = 'CEFET/RJ'; if(!p.email) p.email = R.email || '';
+  var h = '<div class="caixa"><h2>📄 Currículo para empresas</h2><p class="aviso" style="margin-top:0">Preencha uma vez (fica salvo). A IA organiza o currículo com estes dados e os seus certificados, <b>sem inventar nada</b>. Você confere, imprime em PDF ou salva no Drive como documento do Google (dá para editar e baixar em Word).</p>';
+  h += '<details' + (p.cidade ? '' : ' open') + '><summary class="link" style="cursor:pointer">✏️ Meus dados para o currículo</summary><div class="campos" style="margin-top:10px">' + CAMPOS_CV.map(function(c){
+    var v = esc(p[c[0]] || ''), id = 'cv_' + c[0];
+    return '<div' + (c[3] ? ' class="campoLargo"' : '') + '><label class="rot" for="' + id + '">' + c[1] + '</label>' +
+      (c[3] > 1 ? '<textarea id="' + id + '" placeholder="' + esc(c[2]) + '" style="min-height:' + (c[3] > 2 ? 110 : 60) + 'px">' + v + '</textarea>' : '<input type="text" id="' + id + '" value="' + v + '" placeholder="' + esc(c[2]) + '">') + '</div>';
+  }).join('') + '</div><div class="botoes" style="margin-top:0"><button type="button" class="secundario" id="btPerfilCv">Salvar meus dados</button><span id="msgPerfilCv"></span></div></details>';
+  if(R.itens.length) h += '<details style="margin-top:10px"><summary class="link" style="cursor:pointer">📎 Certificados que entram (' + R.itens.length + ')</summary><div style="margin-top:8px">' +
+    R.itens.map(function(i){ return '<label style="display:block;font-size:14px;margin:4px 0"><input type="checkbox" class="cvCert" value="' + esc(i.id) + '" checked> ' + esc(i.dados.titulo || '') + ' <span class="aviso">(' + esc(TIPOS[i.dados.tipo] || '') + ')</span></label>'; }).join('') + '</div></details>';
+  h += '<div class="campos" style="margin:12px 0 0"><div class="campoLargo"><label class="rot" for="cvVaga">Vaga alvo (opcional: cole o anúncio para adaptar o currículo)</label><textarea id="cvVaga" style="min-height:60px" placeholder="Requisitos e atividades da vaga…"></textarea></div></div>' +
+    '<div class="botoes" style="margin-top:0"><button type="button" id="btGerarCv"' + (R.temChave ? '' : ' disabled title="Cadastre a chave do Gemini (passo 1)"') + '>✨ Gerar currículo</button></div><div id="msgCv"></div><div id="cvPrevia"></div></div>';
+  return h;
+}
+function lerPerfilCv(){ var p = {}; CAMPOS_CV.forEach(function(c){ var e = $('cv_' + c[0]); if(e) p[c[0]] = e.value.trim(); }); return p; }
+function ligarCv(){
+  var bs = $('btPerfilCv'); if(bs) bs.addEventListener('click', function(){
+    bs.disabled = true; api('curPerfilSalvar', {perfil: lerPerfilCv()}).then(function(r){ R.perfil = r.perfil; bs.disabled = false; $('msgPerfilCv').innerHTML = '<span class="tag t-ok">salvo</span>'; })
+      .catch(function(e){ bs.disabled = false; $('msgPerfilCv').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
+  });
+  var bg = $('btGerarCv'); if(bg) bg.addEventListener('click', function(){
+    var ids = Array.prototype.map.call(document.querySelectorAll('.cvCert:checked'), function(x){ return x.value; });
+    bg.disabled = true; $('msgCv').innerHTML = '<p class="carregando">⏳ A IA está organizando o seu currículo (até 1 minuto)…</p>';
+    api('curGerar', {perfil: lerPerfilCv(), ids: ids, vaga: $('cvVaga').value.trim()}).then(function(cv){ CV = cv; R.perfil = lerPerfilCv(); bg.disabled = false; $('msgCv').innerHTML = ''; desenharCv(); })
+      .catch(function(e){ bg.disabled = false; $('msgCv').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+  });
+  if(!CV && R.ultimoCv) CV = R.ultimoCv;
+  if(CV) desenharCv();
+}
+function desenharCv(){
+  var el = $('cvPrevia'); if(!el || !CV) return;
+  el.innerHTML = '<h4>Prévia' + (CV.vaga ? ' · adaptado para a vaga' : '') + '</h4><div style="border:2px solid var(--linha);border-radius:12px;padding:14px;overflow:auto;max-height:520px;background:#fff">' + htmlCv(CV, true) + '</div>' +
+    '<div class="botoes"><button type="button" id="btImprimirCv">🖨️ Baixar em PDF (imprimir)</button><button type="button" class="secundario" id="btDriveCv"' + (driveLigado() ? '' : ' disabled title="Conecte o seu Drive (passo 2)"') + '>💾 Salvar no Drive (Google Docs)</button></div><div id="msgDriveCv"></div>' +
+    '<p class="aviso">Confira tudo antes de enviar: a IA reescreve, mas a responsabilidade pelas informações é sua. Para mudar algo, ajuste os seus dados ou edite o documento no Drive.</p>';
+  $('btImprimirCv').addEventListener('click', function(){
+    var w = window.open('', '_blank'); if(!w){ erroGeral('O navegador bloqueou a janela: permita pop-ups para este site.'); return; }
+    w.document.write(htmlCv(CV, false)); w.document.close(); setTimeout(function(){ w.focus(); w.print(); }, 400);
+  });
+  $('btDriveCv').addEventListener('click', function(){
+    var b = this; b.disabled = true; $('msgDriveCv').innerHTML = '<p class="carregando">Gravando no seu Drive…</p>';
+    drvPasta('Currículo (Aula por IA)', 'root').then(function(p){
+      var nome = 'Currículo — ' + CV.nome + (CV.vaga ? ' (vaga)' : '') + ' — ' + new Date().toLocaleDateString('pt-BR');
+      var fd = new FormData(); fd.append('metadata', new Blob([JSON.stringify({name: nome, parents: [p.id], mimeType: 'application/vnd.google-apps.document'})], {type: 'application/json'}));
+      fd.append('file', new Blob([htmlCv(CV, false)], {type: 'text/html'}));
+      return drv('upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {method: 'POST', body: fd}).then(function(r){ return r.json(); });
+    }).then(function(f){ b.disabled = false; $('msgDriveCv').innerHTML = '<p class="ok" style="margin:6px 0">Salvo. <a class="link" href="' + esc(f.webViewLink) + '" target="_blank" rel="noopener">Abrir no Google Docs</a> (lá você edita e baixa em Word ou PDF).</p>'; })
+      .catch(function(e){ b.disabled = false; $('msgDriveCv').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+  });
+}
+// currículo em HTML simples (o mesmo serve para a prévia, a impressão e o Google Docs)
+function htmlCv(cv, previa){
+  var c = cv.conteudo || {}, k = cv.contato || {}, e = function(s){ return esc(s || ''); };
+  var sec = function(t, corpo){ return corpo ? '<h2 style="font-size:13pt;color:#17389C;border-bottom:1.5px solid #17389C;margin:14px 0 6px;padding-bottom:2px;text-transform:uppercase;letter-spacing:.04em">' + t + '</h2>' + corpo : ''; };
+  var lista = function(arr, f){ return (arr || []).length ? arr.map(f).join('') : ''; };
+  var h = '<div style="font-family:Arial,Helvetica,sans-serif;color:#111;font-size:10.5pt;line-height:1.4;max-width:760px;margin:0 auto">' +
+    '<h1 style="font-size:20pt;margin:0;color:#0E2A5C">' + e(cv.nome) + '</h1>' +
+    '<p style="margin:4px 0 0;color:#444">' + [k.cidade, k.telefone, k.email, k.linkedin].filter(Boolean).map(e).join(' · ') + '</p>';
+  if(c.objetivo) h += sec('Objetivo', '<p style="margin:0">' + e(c.objetivo) + '</p>');
+  if(c.resumo) h += sec('Resumo', '<p style="margin:0">' + e(c.resumo) + '</p>');
+  h += sec('Formação', lista(c.formacao, function(f){ return '<p style="margin:0 0 4px"><b>' + e(f.curso) + '</b> — ' + e(f.instituicao) + (f.periodo ? ' · ' + e(f.periodo) : '') + (f.detalhe ? '<br><span style="color:#444">' + e(f.detalhe) + '</span>' : '') + '</p>'; }));
+  h += sec('Experiência', lista(c.experiencias, function(x){ return '<p style="margin:0 0 2px"><b>' + e(x.cargo) + '</b> — ' + e(x.local) + (x.periodo ? ' · ' + e(x.periodo) : '') + '</p>' + ((x.itens || []).length ? '<ul style="margin:0 0 6px 18px;padding:0">' + x.itens.map(function(i){ return '<li>' + e(i) + '</li>'; }).join('') + '</ul>' : ''); }));
+  h += sec('Projetos e atividades acadêmicas', lista(c.projetos, function(x){ return '<p style="margin:0 0 4px"><b>' + e(x.titulo) + '</b>' + (x.tipo ? ' (' + e(x.tipo) + ')' : '') + (x.instituicao ? ' — ' + e(x.instituicao) : '') + (x.periodo ? ' · ' + e(x.periodo) : '') + (x.descricao ? '<br><span style="color:#444">' + e(x.descricao) + '</span>' : '') + '</p>'; }));
+  h += sec('Cursos complementares', lista(c.cursos, function(x){ return '<p style="margin:0 0 2px">' + e(x.titulo) + (x.instituicao ? ' — ' + e(x.instituicao) : '') + (x.ano ? ' · ' + e(x.ano) : '') + (x.horas ? ' · ' + e(x.horas) : '') + '</p>'; }));
+  h += sec('Eventos', lista(c.eventos, function(x){ return '<p style="margin:0 0 2px">' + e(x.titulo) + (x.papel ? ' (' + e(x.papel) + ')' : '') + (x.ano ? ' · ' + e(x.ano) : '') + '</p>'; }));
+  h += sec('Prêmios', lista(c.premios, function(x){ return '<p style="margin:0 0 2px">' + e(x.titulo) + (x.ano ? ' · ' + e(x.ano) : '') + '</p>'; }));
+  h += sec('Idiomas', lista(c.idiomas, function(x){ return '<p style="margin:0 0 2px">' + e(x.idioma) + (x.nivel ? ': ' + e(x.nivel) : '') + '</p>'; }));
+  if((c.habilidades || []).length) h += sec('Habilidades', '<p style="margin:0">' + c.habilidades.map(e).join(' · ') + '</p>');
+  if((c.adicionais || []).length) h += sec('Informações adicionais', '<ul style="margin:0 0 0 18px;padding:0">' + c.adicionais.map(function(i){ return '<li>' + e(i) + '</li>'; }).join('') + '</ul>');
+  h += '</div>';
+  return previa ? h : '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Currículo — ' + e(cv.nome) + '</title><style>@page{size:A4;margin:16mm}body{margin:0}</style></head><body>' + h + '</body></html>';
 }
 function caixaChave(){ return '<div class="campos" style="margin:10px 0 0"><div class="campoLargo"><label class="rot" for="inChave">Cole a chave</label><input type="text" id="inChave" autocomplete="off" spellcheck="false" placeholder="AIza…"></div></div><div class="botoes" style="margin-top:0"><button type="button" id="btChave">Salvar a chave</button></div><div id="msgChave"></div>'; }
 function rotData(x){ if(!x) return ''; var p = String(x).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : p.length === 2 ? p[1] + '/' + p[0] : x; }
