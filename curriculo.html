@@ -372,7 +372,14 @@ function desenhar(){
   // 5. meus certificados
   h += '<div class="caixa"><h2>Meus certificados (' + R.itens.length + ')</h2>' + (R.itens.length ? listaMeus() : '<p class="aviso">Nenhum ainda.</p>') + '</div>';
   h += caixaCv();
-  h += '<div class="caixa"><h2>Em breve</h2><p style="margin:0">🎓 <b>Preencher o Lattes</b> com uma extensão do Chrome (você confere e salva no site do CNPq).</p></div>';
+  h += '<div class="caixa"><h2>🎓 Preencher o Currículo Lattes</h2><p style="margin-top:0">Uma extensão do Chrome preenche os formulários do Lattes com os seus certificados. <b>Você confere e clica em Salvar</b> no site do CNPq: a extensão nunca salva sozinha, e a sua senha do gov.br nunca passa pelo Aula por IA.</p>' +
+    '<details><summary class="link" style="cursor:pointer">Como instalar (uma vez, no computador)</summary><ol style="margin:8px 0 0 20px;padding:0;font-size:14px">' +
+    '<li><a class="link" href="extensao-lattes.zip" download>Baixe a extensão (arquivo .zip)</a> e descompacte numa pasta que não vá apagar (ex.: Documentos\extensao-lattes).</li>' +
+    '<li>No Chrome, digite <b>chrome://extensions</b> na barra de endereço e ligue o <b>Modo do desenvolvedor</b> (canto superior direito).</li>' +
+    '<li>Clique em <b>Carregar sem compactação</b> e escolha a pasta descompactada.</li>' +
+    '<li>Abra esta página (Aula por IA) neste mesmo Chrome, já logado: é assim que a extensão fica ligada à sua conta.</li></ol></details>' +
+    '<p style="margin:10px 0 0;font-size:14px"><b>Usar:</b> entre no <a class="link" href="https://lattes.cnpq.br" target="_blank" rel="noopener">Lattes</a> › Atualizar currículo. No canto da tela aparece <b>🎓 Aula por IA</b> com os seus certificados e onde cada um entra; clique em <b>Abrir e preencher</b>, confira e clique em <b>Salvar</b>. O certificado fica marcado aqui como <span class="tag t-ok">no Lattes</span>.</p>' +
+    '<p class="aviso" style="margin:6px 0 0">Monitoria, iniciação científica, estágio e extensão entram em "Atuação profissional", que por enquanto você preenche à mão (a extensão mostra os dados).</p></div>';
   $('corpo').innerHTML = h;
   ligar();
   ligarCv();
@@ -471,6 +478,7 @@ function listaMeus(){
   return Object.keys(TIPOS).filter(function(t){ return grupos[t]; }).map(function(t){
     return '<h4>' + esc(TIPOS[t]) + ' (' + grupos[t].length + ')</h4>' + grupos[t].map(function(i){
       return '<div class="linha" id="meu_' + esc(i.id) + '"><div style="flex:1;min-width:200px">' + resumoItem(i.dados) + '</div><div class="botoes" style="margin:0">' +
+        (Object.keys(i.lattes || {}).length ? '<span class="tag t-ok" title="lançado no Lattes">no Lattes</span>' : '') +
         (i.arquivoId ? '<a class="link" href="https://drive.google.com/file/d/' + encodeURIComponent(i.arquivoId) + '/view" target="_blank" rel="noopener">ver arquivo</a>' : '') +
         '<button type="button" class="link" data-editar="' + esc(i.id) + '">editar</button><button type="button" class="link" data-apagar="' + esc(i.id) + '">apagar</button></div></div>';
     }).join('');
