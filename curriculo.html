@@ -416,8 +416,8 @@ function caixaCv(){
   if(R.itens.length) h += '<details style="margin-top:10px"><summary class="link" style="cursor:pointer">📎 Certificados que entram (' + R.itens.length + ')</summary><div style="margin-top:8px">' +
     R.itens.map(function(i){ return '<label style="display:block;font-size:14px;margin:4px 0"><input type="checkbox" class="cvCert" value="' + esc(i.id) + '" checked> ' + esc(i.dados.titulo || '') + ' <span class="aviso">(' + esc(TIPOS[i.dados.tipo] || '') + ')</span></label>'; }).join('') + '</div></details>';
   h += '<p class="aviso" style="margin:10px 0 0">🎓 ' + (R.lattesUrl || R.lattesEm ? 'Currículo Lattes lido' + (R.lattesEm ? ' em ' + esc(R.lattesEm) : '') + (R.lattesUrl ? ' (<a class="link" href="' + esc(R.lattesUrl) + '" target="_blank" rel="noopener">' + esc(R.lattesUrl) + '</a>)' : '') + ': a IA usa as experiências dele que combinam com a vaga.' : 'Abra o seu Currículo Lattes (Atualizar currículo) neste Chrome com a extensão Aula por IA: ela lê o Lattes e a IA passa a usar as experiências dele no currículo.') + '</p>';
-  h += '<div class="campos" style="margin:12px 0 0"><div class="campoLargo"><label class="rot" for="cvVaga">Vaga alvo (opcional: cole o anúncio para adaptar o currículo)</label><textarea id="cvVaga" style="min-height:60px" placeholder="Requisitos e atividades da vaga…"></textarea></div></div>' +
-    '<div class="botoes" style="margin-top:0"><button type="button" id="btGerarCv"' + (R.temChave ? '' : ' disabled title="Cadastre a chave do Gemini (passo 1)"') + '>✨ Gerar currículo</button></div><div id="msgCv"></div><div id="cvPrevia"></div></div>';
+  h += '<div class="campos" style="margin:12px 0 0"><div class="campoLargo"><label class="rot" for="cvVaga">Vaga alvo (opcional: cole o anúncio para adaptar o currículo)</label><textarea id="cvVaga" style="min-height:90px" placeholder="Cole o anúncio inteiro (empresa, cargo, requisitos e atividades): a IA adapta o currículo e mostra o que você comprova e o que falta.">' + esc((CV && CV.vagaTexto) || (R.ultimoCv && R.ultimoCv.vagaTexto) || '') + '</textarea></div></div>' +
+    '<div class="botoes" style="margin-top:0"><button type="button" id="btGerarCv"' + (R.temChave ? '' : ' disabled title="Cadastre a chave do Gemini (passo 1)"') + '>✨ Gerar currículo</button></div><div id="msgCv"></div>' + caixaVersoes() + '<div id="cvPrevia"></div></div>';
   return h;
 }
 
@@ -456,6 +456,31 @@ function mostrarImportar(l){
   box.querySelectorAll('[data-imp]').forEach(function(b){ b.addEventListener('click', function(){ imp(Number(b.dataset.imp)); }); });
   box.querySelector('[data-imptudo]').addEventListener('click', function(){ l.forEach(function(x, i){ imp(i); }); });
 }
+// histórico: cada currículo gerado fica guardado com a empresa e o cargo da vaga
+function caixaVersoes(){
+  var l = R.versoes || []; if(!l.length) return '';
+  return '<details style="margin:10px 0"' + (l.length ? '' : '') + '><summary class="link" style="cursor:pointer">📚 Currículos gerados (' + l.length + ')</summary><div style="margin-top:6px">' + l.map(function(v){
+    return '<div class="linha" style="padding:6px 0"><div><b>' + esc(v.empresa || 'Sem empresa') + '</b>' + (v.cargo ? ' — ' + esc(v.cargo) : '') + ' <span class="aviso">' + esc(v.em) + '</span>' + (CV && CV.id === v.id ? ' <span class="tag t-azul">aberto</span>' : '') + '</div>' +
+      '<div class="botoes" style="margin:0"><button type="button" class="link" data-versao="' + esc(v.id) + '">abrir</button><button type="button" class="link" data-versao-fora="' + esc(v.id) + '">apagar</button></div></div>'; }).join('') + '</div></details>';
+}
+function ligarVersoes(){
+  document.querySelectorAll('[data-versao]').forEach(function(b){ b.addEventListener('click', function(){
+    b.disabled = true; api('curVersao', {id: b.dataset.versao}).then(function(cv){ CV = cv; desenhar(); var p = $('cvPrevia'); if(p) p.scrollIntoView({behavior: 'smooth'}); }).catch(function(e){ b.disabled = false; erroGeral(e.message); });
+  }); });
+  document.querySelectorAll('[data-versao-fora]').forEach(function(b){ b.addEventListener('click', function(){
+    if(!confirm('Apagar esta versão do histórico? (o que você salvou no Drive continua lá)')) return;
+    api('curVersao', {id: b.dataset.versaoFora, apagar: true}).then(function(x){ R.versoes = x.versoes; if(CV && CV.id === b.dataset.versaoFora) CV = null; desenhar(); }).catch(function(e){ erroGeral(e.message); });
+  }); });
+}
+// comparação com a vaga (só na tela; não vai para o currículo)
+function htmlAderencia(cv){
+  var a = (cv.conteudo && cv.conteudo.aderencia) || {}, f = a.fortes || [], l = a.lacunas || [], pc = (cv.conteudo && cv.conteudo.palavrasChave) || [];
+  if(!f.length && !l.length) return '';
+  return '<div class="detalhe" style="margin:12px 0"><h4 style="margin-top:0">🎯 Você e a vaga' + (cv.empresa ? ' — ' + esc(cv.empresa) : '') + (cv.cargo ? ' (' + esc(cv.cargo) + ')' : '') + '</h4>' +
+    (f.length ? '<p style="margin:0 0 4px"><b>O que você comprova</b></p><ul style="margin:0 0 8px 18px;padding:0">' + f.map(function(x){ return '<li>✓ <b>' + esc(x.requisito) + '</b>' + (x.evidencia ? ' <span class="aviso">— ' + esc(x.evidencia) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '') +
+    (l.length ? '<p style="margin:0 0 4px"><b>O que a vaga pede e não aparece no seu currículo</b></p><ul style="margin:0 0 8px 18px;padding:0">' + l.map(function(x){ return '<li>⚠ <b>' + esc(x.requisito) + '</b>' + (x.sugestao ? ' <span class="aviso">— ' + esc(x.sugestao) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '') +
+    (pc.length ? '<p class="aviso" style="margin:0">Palavras-chave da vaga usadas no currículo (ajudam na triagem automática): ' + pc.map(esc).join(', ') + '</p>' : '') + '</div>';
+}
 function lerPerfilCv(){ var p = {}; CAMPOS_CV.forEach(function(c){ var e = $('cv_' + c[0]); if(e) p[c[0]] = e.value.trim(); }); return p; }
 function ligarCv(){
   var bs = $('btPerfilCv'); if(bs) bs.addEventListener('click', function(){
@@ -473,15 +498,17 @@ function ligarCv(){
   var bg = $('btGerarCv'); if(bg) bg.addEventListener('click', function(){
     var ids = Array.prototype.map.call(document.querySelectorAll('.cvCert:checked'), function(x){ return x.value; });
     bg.disabled = true; $('msgCv').innerHTML = '<p class="carregando">⏳ A IA está organizando o seu currículo (até 1 minuto)…</p>';
-    api('curGerar', {perfil: lerPerfilCv(), ids: ids, vaga: $('cvVaga').value.trim()}).then(function(cv){ CV = cv; R.perfil = lerPerfilCv(); bg.disabled = false; $('msgCv').innerHTML = ''; desenharCv(); })
+    api('curGerar', {perfil: lerPerfilCv(), ids: ids, vaga: $('cvVaga').value.trim()}).then(function(cv){ CV = cv; R.perfil = lerPerfilCv(); bg.disabled = false; $('msgCv').innerHTML = '';
+      R.versoes = [{id: cv.id, empresa: cv.empresa || '', cargo: cv.cargo || '', em: new Date().toLocaleString('pt-BR').slice(0, 16)}].concat(R.versoes || []); desenhar(); var p = $('cvPrevia'); if(p) p.scrollIntoView({behavior: 'smooth'}); })
       .catch(function(e){ bg.disabled = false; $('msgCv').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
   });
+  ligarVersoes();
   if(!CV && R.ultimoCv) CV = R.ultimoCv;
   if(CV) desenharCv();
 }
 function desenharCv(){
   var el = $('cvPrevia'); if(!el || !CV) return;
-  el.innerHTML = '<h4>Prévia' + (CV.vaga ? ' · adaptado para a vaga' : '') + '</h4><div style="border:2px solid var(--linha);border-radius:12px;padding:14px;overflow:auto;max-height:520px;background:#fff">' + htmlCv(CV, true) + '</div>' +
+  el.innerHTML = '<h4>Prévia' + (CV.empresa || CV.cargo ? ' · ' + esc([CV.empresa, CV.cargo].filter(Boolean).join(' — ')) : CV.vaga ? ' · adaptado para a vaga' : '') + '</h4>' + htmlAderencia(CV) + '<div style="border:2px solid var(--linha);border-radius:12px;padding:14px;overflow:auto;max-height:520px;background:#fff">' + htmlCv(CV, true) + '</div>' +
     '<div class="botoes"><button type="button" id="btImprimirCv">🖨️ Baixar em PDF (imprimir)</button><button type="button" class="secundario" id="btDriveCv"' + (driveLigado() ? '' : ' disabled title="Conecte o seu Drive (passo 2)"') + '>💾 Salvar no Drive (Google Docs)</button></div><div id="msgDriveCv"></div>' +
     '<p class="aviso">Confira tudo antes de enviar: a IA reescreve, mas a responsabilidade pelas informações é sua. Para mudar algo, ajuste os seus dados ou edite o documento no Drive.</p><div id="sugCv"></div>';
   mostrarSugestoes(CV.conteudo && CV.conteudo.sugestoes, 'sugCv');
@@ -492,7 +519,7 @@ function desenharCv(){
   $('btDriveCv').addEventListener('click', function(){
     var b = this; b.disabled = true; $('msgDriveCv').innerHTML = '<p class="carregando">Gravando no seu Drive…</p>';
     drvPasta('Currículo (Aula por IA)', 'root').then(function(p){
-      var nome = 'Currículo — ' + CV.nome + (CV.vaga ? ' (vaga)' : '') + ' — ' + new Date().toLocaleDateString('pt-BR');
+      var nome = 'Currículo — ' + CV.nome + (CV.empresa ? ' — ' + CV.empresa : CV.vaga ? ' (vaga)' : '') + (CV.cargo ? ' (' + CV.cargo + ')' : '') + ' — ' + new Date().toLocaleDateString('pt-BR');
       var fd = new FormData(); fd.append('metadata', new Blob([JSON.stringify({name: nome, parents: [p.id], mimeType: 'application/vnd.google-apps.document'})], {type: 'application/json'}));
       fd.append('file', new Blob([htmlCv(CV, false)], {type: 'text/html'}));
       return drv('upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {method: 'POST', body: fd}).then(function(r){ return r.json(); });
