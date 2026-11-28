@@ -192,7 +192,22 @@ function atualizarParcial(r){
   Object.keys(R.resumo.areas).forEach(function(k){ animar('pl_' + k, antes.areas[k] || 0, R.resumo.areas[k]); });
 }
 function campoNivel(k, rot, v){ var c = converterNivel(v); return '<div><label>' + rot + '</label><input data-pf="' + k + '" value="' + esc(v || '') + '">' + (c ? '<div class="aviso" style="margin-top:2px">= <b>' + esc(c.rotulo) + '</b>' + (c.antigo && c.antigo !== 'Titular' ? ' (antigo ' + esc(c.antigo) + ')' : '') + '</div>' : v ? '<div class="warn" style="font-size:12.5px">não reconheci o código</div>' : '') + '</div>'; }
-function campo(k, rot, v){ return '<div><label>' + rot + '</label><input data-pf="' + k + '" value="' + esc(v || '') + '"></div>'; }
+function campo(k, rot, v){ if((k === 'celular' || k === 'telefone') && v) v = mascaraTel(v); return '<div><label>' + rot + '</label><input data-pf="' + k + '"' + (k === 'celular' || k === 'telefone' ? ' inputmode="tel"' : '') + ' value="' + esc(v || '') + '"></div>'; }
+/* ---- telefone com parênteses, espaço e traço enquanto digita: (21) 98183-9748 · (21) 2233-4455 ---- */
+function mascaraTel(v){
+  var d = String(v || '').replace(/\D/g, '');
+  if(d.length > 11 && d.indexOf('55') === 0) d = d.slice(2);   // +55 do Brasil
+  d = d.slice(0, 11); if(!d) return '';
+  if(d.length <= 2) return '(' + d;
+  var dd = d.slice(0, 2), r = d.slice(2);
+  if(r.length <= 4) return '(' + dd + ') ' + r;
+  if(d.length <= 10) return '(' + dd + ') ' + r.slice(0, 4) + '-' + r.slice(4);
+  return '(' + dd + ') ' + r.slice(0, 5) + '-' + r.slice(5);
+}
+function campoTelefone(t){ return t && t.matches && t.matches('[data-pf="celular"],[data-pf="telefone"],#cv_telefone,[data-tel]'); }
+document.addEventListener('input', function(e){ var t = e.target; if(!campoTelefone(t) || (e.inputType && /^delete/.test(e.inputType))) return; t.value = mascaraTel(t.value); });
+document.addEventListener('blur', function(e){ var t = e.target; if(campoTelefone(t) && t.value) t.value = mascaraTel(t.value); }, true);
+
 function sel(k, rot, v, ops){ return '<div><label>' + rot + '</label><select data-pf="' + k + '">' + ops.map(function(o){ return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>'; }
 function descricaoItem(it){
   var d = it.dados || {}, c = R.catalogo;

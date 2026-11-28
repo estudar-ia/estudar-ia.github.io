@@ -409,20 +409,46 @@ function caixaCv(){
   if(!p.curso) p.curso = 'Engenharia de Alimentos'; if(!p.instituicao) p.instituicao = 'CEFET/RJ'; if(!p.email) p.email = R.email || '';
   var h = '<div class="caixa"><h2>📄 Currículo para empresas</h2><p class="aviso" style="margin-top:0">Preencha uma vez (fica salvo). A IA organiza o currículo com estes dados e os seus certificados, <b>sem inventar nada</b>. Você confere, imprime em PDF ou salva no Drive como documento do Google (dá para editar e baixar em Word).</p>';
   h += '<details' + (p.cidade ? '' : ' open') + '><summary class="link" style="cursor:pointer">✏️ Meus dados para o currículo</summary><div class="campos" style="margin-top:10px">' + CAMPOS_CV.map(function(c){
-    var v = esc(p[c[0]] || ''), id = 'cv_' + c[0];
+    var v = esc(c[0] === 'telefone' ? mascaraTel(p[c[0]] || '') : (p[c[0]] || '')), id = 'cv_' + c[0];
     return '<div' + (c[3] ? ' class="campoLargo"' : '') + '><label class="rot" for="' + id + '">' + c[1] + '</label>' +
       (c[3] > 1 ? '<textarea id="' + id + '" placeholder="' + esc(c[2]) + '" style="min-height:' + (c[3] > 2 ? 110 : 60) + 'px">' + v + '</textarea>' : '<input type="text" id="' + id + '" value="' + v + '" placeholder="' + esc(c[2]) + '">') + '</div>';
-  }).join('') + '</div><div class="botoes" style="margin-top:0"><button type="button" class="secundario" id="btPerfilCv">Salvar meus dados</button><span id="msgPerfilCv"></span></div></details>';
+  }).join('') + '</div><div class="botoes" style="margin-top:0"><button type="button" class="secundario" id="btPerfilCv">Salvar meus dados</button><span id="msgPerfilCv"></span></div><div id="sugPerfilCv"></div></details>';
   if(R.itens.length) h += '<details style="margin-top:10px"><summary class="link" style="cursor:pointer">📎 Certificados que entram (' + R.itens.length + ')</summary><div style="margin-top:8px">' +
     R.itens.map(function(i){ return '<label style="display:block;font-size:14px;margin:4px 0"><input type="checkbox" class="cvCert" value="' + esc(i.id) + '" checked> ' + esc(i.dados.titulo || '') + ' <span class="aviso">(' + esc(TIPOS[i.dados.tipo] || '') + ')</span></label>'; }).join('') + '</div></details>';
+  h += '<p class="aviso" style="margin:10px 0 0">🎓 ' + (R.lattesUrl || R.lattesEm ? 'Currículo Lattes lido' + (R.lattesEm ? ' em ' + esc(R.lattesEm) : '') + (R.lattesUrl ? ' (<a class="link" href="' + esc(R.lattesUrl) + '" target="_blank" rel="noopener">' + esc(R.lattesUrl) + '</a>)' : '') + ': a IA usa as experiências dele que combinam com a vaga.' : 'Abra o seu Currículo Lattes (Atualizar currículo) neste Chrome com a extensão Aula por IA: ela lê o Lattes e a IA passa a usar as experiências dele no currículo.') + '</p>';
   h += '<div class="campos" style="margin:12px 0 0"><div class="campoLargo"><label class="rot" for="cvVaga">Vaga alvo (opcional: cole o anúncio para adaptar o currículo)</label><textarea id="cvVaga" style="min-height:60px" placeholder="Requisitos e atividades da vaga…"></textarea></div></div>' +
     '<div class="botoes" style="margin-top:0"><button type="button" id="btGerarCv"' + (R.temChave ? '' : ' disabled title="Cadastre a chave do Gemini (passo 1)"') + '>✨ Gerar currículo</button></div><div id="msgCv"></div><div id="cvPrevia"></div></div>';
   return h;
 }
+
+/* ---- telefone com parênteses, espaço e traço enquanto digita: (21) 98183-9748 · (21) 2233-4455 ---- */
+function mascaraTel(v){
+  var d = String(v || '').replace(/\D/g, '');
+  if(d.length > 11 && d.indexOf('55') === 0) d = d.slice(2);   // +55 do Brasil
+  d = d.slice(0, 11); if(!d) return '';
+  if(d.length <= 2) return '(' + d;
+  var dd = d.slice(0, 2), r = d.slice(2);
+  if(r.length <= 4) return '(' + dd + ') ' + r;
+  if(d.length <= 10) return '(' + dd + ') ' + r.slice(0, 4) + '-' + r.slice(4);
+  return '(' + dd + ') ' + r.slice(0, 5) + '-' + r.slice(5);
+}
+function campoTelefone(t){ return t && t.matches && t.matches('[data-pf="celular"],[data-pf="telefone"],#cv_telefone,[data-tel]'); }
+document.addEventListener('input', function(e){ var t = e.target; if(!campoTelefone(t) || (e.inputType && /^delete/.test(e.inputType))) return; t.value = mascaraTel(t.value); });
+document.addEventListener('blur', function(e){ var t = e.target; if(campoTelefone(t) && t.value) t.value = mascaraTel(t.value); }, true);
+// sugestões da IA: o que falta ou pode melhorar (ela só aponta; quem escreve é o aluno). Clicar leva ao campo.
+function mostrarSugestoes(l, onde){
+  var el = $(onde); if(!el) return; l = l || [];
+  if(!l.length){ el.innerHTML = '<p class="ok" style="margin:8px 0">✓ Seus dados estão completos para o currículo.</p>'; return; }
+  el.innerHTML = '<div class="convite" style="margin:10px 0"><b>💡 Para melhorar o seu currículo</b><ul style="margin:6px 0 0 18px;padding:0">' + l.map(function(s){
+    return '<li style="margin:4px 0">' + esc(s.texto) + (s.campo && $('cv_' + s.campo) ? ' <button type="button" class="link" data-ircampo="' + esc(s.campo) + '" style="font-size:13px">preencher</button>' : '') + '</li>'; }).join('') + '</ul></div>';
+  el.querySelectorAll('[data-ircampo]').forEach(function(b){ b.addEventListener('click', function(){ var d = document.querySelector('#cv_' + b.dataset.ircampo); if(!d) return; var det = d.closest('details'); if(det) det.open = true; d.scrollIntoView({behavior: 'smooth', block: 'center'}); d.focus(); }); });
+}
 function lerPerfilCv(){ var p = {}; CAMPOS_CV.forEach(function(c){ var e = $('cv_' + c[0]); if(e) p[c[0]] = e.value.trim(); }); return p; }
 function ligarCv(){
   var bs = $('btPerfilCv'); if(bs) bs.addEventListener('click', function(){
-    bs.disabled = true; api('curPerfilSalvar', {perfil: lerPerfilCv()}).then(function(r){ R.perfil = r.perfil; bs.disabled = false; $('msgPerfilCv').innerHTML = '<span class="tag t-ok">salvo</span>'; })
+    bs.disabled = true; var pf = lerPerfilCv();
+    api('curPerfilSalvar', {perfil: pf}).then(function(r){ R.perfil = r.perfil; bs.disabled = false; $('msgPerfilCv').innerHTML = '<span class="tag t-ok">salvo</span> <span class="carregando">· conferindo o que pode melhorar…</span>';
+      return api('curConferir', {perfil: pf}); }).then(function(x){ $('msgPerfilCv').innerHTML = '<span class="tag t-ok">salvo</span>'; mostrarSugestoes(x && x.sugestoes, 'sugPerfilCv'); })
       .catch(function(e){ bs.disabled = false; $('msgPerfilCv').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   });
   var bg = $('btGerarCv'); if(bg) bg.addEventListener('click', function(){
@@ -438,7 +464,8 @@ function desenharCv(){
   var el = $('cvPrevia'); if(!el || !CV) return;
   el.innerHTML = '<h4>Prévia' + (CV.vaga ? ' · adaptado para a vaga' : '') + '</h4><div style="border:2px solid var(--linha);border-radius:12px;padding:14px;overflow:auto;max-height:520px;background:#fff">' + htmlCv(CV, true) + '</div>' +
     '<div class="botoes"><button type="button" id="btImprimirCv">🖨️ Baixar em PDF (imprimir)</button><button type="button" class="secundario" id="btDriveCv"' + (driveLigado() ? '' : ' disabled title="Conecte o seu Drive (passo 2)"') + '>💾 Salvar no Drive (Google Docs)</button></div><div id="msgDriveCv"></div>' +
-    '<p class="aviso">Confira tudo antes de enviar: a IA reescreve, mas a responsabilidade pelas informações é sua. Para mudar algo, ajuste os seus dados ou edite o documento no Drive.</p>';
+    '<p class="aviso">Confira tudo antes de enviar: a IA reescreve, mas a responsabilidade pelas informações é sua. Para mudar algo, ajuste os seus dados ou edite o documento no Drive.</p><div id="sugCv"></div>';
+  mostrarSugestoes(CV.conteudo && CV.conteudo.sugestoes, 'sugCv');
   $('btImprimirCv').addEventListener('click', function(){
     var w = window.open('', '_blank'); if(!w){ erroGeral('O navegador bloqueou a janela: permita pop-ups para este site.'); return; }
     w.document.write(htmlCv(CV, false)); w.document.close(); setTimeout(function(){ w.focus(); w.print(); }, 400);
@@ -461,7 +488,7 @@ function htmlCv(cv, previa){
   var lista = function(arr, f){ return (arr || []).length ? arr.map(f).join('') : ''; };
   var h = '<div style="font-family:Arial,Helvetica,sans-serif;color:#111;font-size:10.5pt;line-height:1.4;max-width:760px;margin:0 auto">' +
     '<h1 style="font-size:20pt;margin:0;color:#0E2A5C">' + e(cv.nome) + '</h1>' +
-    '<p style="margin:4px 0 0;color:#444">' + [k.cidade, k.telefone, k.email, k.linkedin].filter(Boolean).map(e).join(' · ') + '</p>';
+    '<p style="margin:4px 0 0;color:#444">' + [k.cidade, k.telefone, k.email, k.linkedin, k.lattes ? 'Lattes: ' + k.lattes : ''].filter(Boolean).map(e).join(' · ') + '</p>';
   if(c.objetivo) h += sec('Objetivo', '<p style="margin:0">' + e(c.objetivo) + '</p>');
   if(c.resumo) h += sec('Resumo', '<p style="margin:0">' + e(c.resumo) + '</p>');
   h += sec('Formação', lista(c.formacao, function(f){ return '<p style="margin:0 0 4px"><b>' + e(f.curso) + '</b> — ' + e(f.instituicao) + (f.periodo ? ' · ' + e(f.periodo) : '') + (f.detalhe ? '<br><span style="color:#444">' + e(f.detalhe) + '</span>' : '') + '</p>'; }));
