@@ -258,6 +258,13 @@
   .cabecalho .quem{color:var(--tinta-fraca)}
   .cabecalho .quem b{color:var(--navy)}
   .cabecalho .quem a{color:var(--azul)}
+  .btsTopo{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .btsTopo .btMsg{margin-left:0}
+  #btConfig.temNovidade::after{content:' ●';color:#c62828}
+  .cabecalho{position:relative}
+  .cabecalho .quem{padding-top:30px}
+  .btSair{position:absolute;top:10px;right:12px;display:inline-block;background:#fff;color:var(--menu);border:1.5px solid var(--menu);border-radius:4px;padding:4px 12px;font-size:12.5px;font-weight:bold;box-shadow:none;margin:0 0 8px;cursor:pointer}
+  .btSair:hover{transform:none;box-shadow:none;background:#eef2fa}
   .maisFuncoes{display:inline-block;position:relative}
   .maisFuncoes>summary{display:inline;cursor:pointer;color:var(--azul);text-decoration:underline;list-style:none}
   .maisFuncoes>summary::-webkit-details-marker{display:none}
@@ -409,7 +416,7 @@
         <button type="button" data-visao="prof" aria-pressed="true">Professor</button>
         <button type="button" data-visao="aluno" aria-pressed="false">Aluno</button>
       </div>
-      <button type="button" class="btMsg oculto" id="btMensagens">✉️ Mensagens <span class="badge oculto" id="msgBadge"></span></button>
+      <div class="btsTopo"><button type="button" class="btMsg oculto" id="btMensagens">✉️ Mensagens <span class="badge oculto" id="msgBadge"></span></button><button type="button" class="btMsg oculto" id="btConfig">⚙️ Configurações</button></div>
     </div>
   </div>
 
@@ -470,7 +477,7 @@
       <button type="button" class="aba" data-aba="estudo" aria-pressed="false">Estudo dos alunos</button>
       <button type="button" class="aba" data-aba="disc" aria-pressed="false">Disciplinas</button>
       <button type="button" class="aba" data-aba="insc" aria-pressed="false">Inscrições<span class="badge oculto" id="badgeInsc"></span></button>
-      <button type="button" class="aba" data-aba="cfg" aria-pressed="false">Configurações</button>
+      <button type="button" class="aba oculto" data-aba="cfg" aria-pressed="false">Configurações</button>
       <button type="button" class="aba oculto" data-aba="trilha" id="abaTrilha" aria-pressed="false">🎓 Aula em trilha</button>
       <button type="button" class="aba abaChat" data-aba="chat" aria-pressed="false">🤖 Chat com IA</button>
     </div>
@@ -530,6 +537,11 @@
         #pCfg .caixa.novidade > h2.cabRec::after { content: '  ● novo'; font-size: 12px; font-weight: bold; color: #c62828; }
         .aba.temNovidade::after { content: ' ●'; color: #c62828; }
       </style>
+      <div class="caixa" id="cfgConta">
+        <h2>👤 Minha conta</h2>
+        <p style="margin-top:0">Nome, e-mail, senha, chave do Gemini da conta e "manter conectado".</p>
+        <div class="botoes" style="margin-top:0"><a class="link" href="index.html?conta=1">Abrir minha conta</a></div>
+      </div>
       <div class="caixa" id="cfgAudios"></div>
       <div class="caixa">
         <h2>QR code do cadastro</h2>
@@ -756,8 +768,8 @@ function iniciar(){
     sessao = r;
     if(r.admin){ $('abaTrilha').classList.remove('oculto'); if(/[?&]aba=trilha/.test(location.search)) abaAtual = 'trilha'; }
     if(r.professor && /[?&]aba=cfg/.test(location.search)) abaAtual = 'cfg';   // vindo do Prova por IA (botão Configurações)
-    $('quem').innerHTML = '<b>' + esc(r.nome) + '</b>' + (r.email ? '<span style="display:block">' + esc(r.email) + (r.professor ? ' · professor' : ' · conta de aluno') + '</span>' : (r.professor ? 'professor · ' : '')) +
-      (r.professor ? '<a href="provas.html">Prova por IA</a> · ' : '<a href="curriculo.html">📎 Carregar certificados</a> · ') + menuMaisHTML(r.professor) + ' · <a href="index.html?conta=1">minha conta</a> · <a href="#" id="linkSair">trocar de conta / sair</a>';
+    $('quem').innerHTML = '<button type="button" class="btSair" id="linkSair">Sair</button><b>' + esc(r.nome) + '</b>' + (r.email ? '<span style="display:block">' + esc(r.email) + (r.professor ? ' · professor' : ' · conta de aluno') + '</span>' : (r.professor ? 'professor · ' : '')) +
+      (r.professor ? '<a href="provas.html">Prova por IA</a> · ' : '<a href="curriculo.html">📎 Carregar certificados</a> · ') + menuMaisHTML(r.professor);
     ligarMenuMais();
     $('linkSair').addEventListener('click', function(e){
       e.preventDefault();
@@ -767,7 +779,7 @@ function iniciar(){
       try{ localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); localStorage.removeItem('aulas_visao'); }catch(x){}
       location.href = 'index.html';
     });
-    $('btMensagens').classList.remove('oculto');
+    $('btMensagens').classList.remove('oculto'); $('btConfig').classList.remove('oculto');
     if(r.professor) chipIAForte();
     // "já vi" das Configurações fica na conta (vale em todo aparelho): junta o do servidor com o deste aparelho antes de acender a bolinha
     if(r.professor) api('cfgVistoLer').then(function(sv){ var v = vistoCfg(); Object.keys(sv || {}).forEach(function(k){ v[k] = sv[k]; }); try { localStorage.setItem('cfgVisto', JSON.stringify(v)); } catch(e){} }, function(){})
@@ -1213,6 +1225,12 @@ function atualizarSeloMsgs(){
   b.textContent = n + (n > 1 ? ' novas' : ' nova'); b.classList.toggle('oculto', !n);
 }
 $('btMensagens').addEventListener('click', function(){ abrirMensagens(); });
+// Configurações: professor abre a aba (na visão de professor); aluno vai direto para a conta dele
+$('btConfig').addEventListener('click', function(){
+  if(!sessao || !sessao.professor){ location.href = 'index.html?conta=1'; return; }
+  if(VISAO !== 'prof') trocarVisao('prof');
+  abrirAba('cfg'); window.scrollTo({top: 0, behavior: 'smooth'});
+});
 // Professor: a página abre embaixo das abas (o cabeçalho e as abas continuam); aluno: no lugar da lista, com "voltar"
 function areaMsgs(){ return VISAO === 'prof' ? $('painelMsgsDentro') : $('alunoDetalhe'); }
 var ABA_ANTES_MSGS = 'aula';
@@ -6105,6 +6123,7 @@ function atualizarBolinhaCfg(){
   var aba = document.querySelector('.aba[data-aba="cfg"]'); if(!aba) return;
   var tem = !!document.querySelector('#pCfg .caixa.novidade') || !!window.NOVIDADE_AUDITOR_FORA;
   aba.classList.toggle('temNovidade', tem);
+  var bc = document.querySelector('#btConfig'); if(bc) bc.classList.toggle('temNovidade', tem);
 }
 (function(){
   var pc = document.getElementById('pCfg'); if(!pc || !window.MutationObserver) return;
