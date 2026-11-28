@@ -362,13 +362,23 @@ function desenhar(){
   h = (R.professor
     ? '<div class="caixa" style="border-left:6px solid #2E62C6"><h2>📂 Seus comprovantes</h2><p style="margin:0 0 8px">Professor: os certificados entram por <b>Meus certificados</b> (uma vez só) e aparecem aqui, na Progressão, no Relatório e no Lattes.</p><a href="progressao.html?docs=1" class="mini" style="display:inline-block;background:#F5C518;color:#0E2A5C;border:2.5px solid #0E2A5C;border-radius:14px;padding:10px 18px;font-weight:bold;text-decoration:none">📂 Abrir Meus certificados</a></div>'
     : '<div class="caixa"><div class="botoes" style="margin:0"><a href="#cxCarregar" class="mini" style="display:inline-block;background:#F5C518;color:#0E2A5C;border:2.5px solid #0E2A5C;border-radius:14px;padding:10px 18px;font-weight:bold;text-decoration:none">📎 Cadastrar certificado</a><a href="extensao.html" class="mini" style="display:inline-block;background:#fff;color:#0E2A5C;border:2.5px solid #0E2A5C;border-radius:14px;padding:10px 18px;font-weight:bold;text-decoration:none">⏱️ Cadastrar horas de extensão</a></div><p class="aviso" style="margin:8px 0 0">O certificado entra uma vez e vale para o currículo, o Lattes e, quando for de extensão, também para as horas.</p></div>') + h;
+  var cxDrive = '';
+  if(R.professor){   // professor: chave e envio de certificados ficam em Meus certificados; o Drive (para gravar o currículo) vai minimizado lá embaixo
+    var ini = h.indexOf('<div class="caixa"><h2>1 · Sua chave'), meio = h.indexOf('<div class="caixa"><h2>2 · Seu Google Drive'), fim = h.indexOf('<div id="msgDrive"></div></div>');
+    if(ini !== -1 && meio !== -1 && fim !== -1){
+      cxDrive = h.slice(meio, fim + '<div id="msgDrive"></div></div>'.length).replace('<div class="caixa"><h2>2 · Seu Google Drive', '<details class="caixa"><summary style="cursor:pointer"><b>☁ Google Drive do currículo</b> ' + (driveLigado() ? '<span class="tag t-ok">conectado</span>' : '<span class="aviso">(para gravar o currículo no seu Drive)</span>') + '</summary><h2 style="display:none">').replace(/<div id="msgDrive"><\/div><\/div>$/, '<div id="msgDrive"></div></details>');
+      h = h.slice(0, ini) + h.slice(fim + '<div id="msgDrive"></div></div>'.length);
+    }
+  }
   // 3. carregar
   var pode = R.temChave && driveLigado();
+  if(!R.professor) {
   h += '<div class="caixa" id="cxCarregar"><h2>3 · Carregar certificados</h2>' +
     (pode ? '<p>Envie em <b>PDF</b> ou <b>foto</b> (pode escolher vários de uma vez). A IA lê, você confere os dados e salva.</p><label class="arquivo">📎 Escolher certificados<input type="file" id="inArq" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label>'
       : '<p class="aviso">Faça os passos 1 e 2 para liberar.</p>') +
     '<div id="msgLer"></div><div id="lidos"></div>' +
     '<p class="aviso" style="margin:12px 0 0">Certificado com o nome de <b>outras pessoas</b> (de grupo, por exemplo): uma cópia fica numa pasta de transição da plataforma, e só quem está no certificado consegue ver e trazer para a própria conta.</p></div>';
+  }
   // certificados que chegaram de outras partes (Sistema de Extensão): conferir e guardar
   var pend = R.pendentes || [];
   if(pend.length) h += '<div class="caixa" style="border-color:var(--azul)"><h2>📥 Para conferir (' + pend.length + ')</h2><p class="aviso" style="margin-top:0">Certificados que você enviou em outra parte da plataforma (ex.: Sistema de Extensão). Confira para guardar no seu Drive e no seu currículo.</p>' +
@@ -392,7 +402,7 @@ function desenhar(){
     '<li>Abra esta página (Aula por IA) neste mesmo Chrome, já logado: é assim que a extensão fica ligada à sua conta.</li></ol></details>' +
     '<p style="margin:10px 0 0;font-size:14px"><b>Usar:</b> entre no <a class="link" href="https://lattes.cnpq.br" target="_blank" rel="noopener">Lattes</a> › Atualizar currículo. No canto da tela aparece <b>🎓 Preencher com IA</b> com os seus certificados e onde cada um entra; clique em <b>Abrir e preencher</b>, confira e clique em <b>Salvar</b>. O certificado fica marcado aqui como <span class="tag t-ok">no Lattes</span>.</p>' +
     '<p class="aviso" style="margin:6px 0 0">Monitoria, iniciação científica, estágio, extensão e voluntariado entram em "Atuação profissional": a extensão preenche o vínculo e a atividade; só a <b>instituição</b> você escolhe na busca do CNPq (o nome já vem digitado).</p></div>';
-  $('corpo').innerHTML = h;
+  $('corpo').innerHTML = h + cxDrive;
   ligar();
   ligarCv();
   desenharLidos();

@@ -95,8 +95,16 @@ if(MODO_CERT){
     ['lidoBox', 'varBox'].forEach(function(id){ var b = document.getElementById(id); if(b && b.innerHTML.trim()){ var d = b.closest('details'); if(d && !d.open) d.open = true; } });
   }).observe(corpo, {childList: true, subtree: true});
 })();
+function htmlPreparo(){
+  var dr = htmlDrive(), driveOk = !dr || R.proprio, ok = R.temChave && driveOk;
+  var ch = R.temChave
+    ? '<div class="caixa" style="border-color:var(--verde)"><b class="ok">🔑 Chave do Gemini cadastrada.</b> <span class="aviso">A IA lê os certificados com as chaves das suas <a href="aulas.html?aba=cfg">Configurações</a> (lá você troca ou acrescenta).</span></div>'
+    : '<div class="caixa" style="border-color:var(--ocre)"><b>🔑 Cadastre a sua chave do Gemini</b><p class="aviso" style="margin:4px 0 0">É ela que a IA usa para ler os certificados (grátis, sem cartão). Abra o <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>, clique em <b>Create API key</b>, copie a chave (começa com AIza) e cole em <a href="aulas.html?aba=cfg"><b>Configurações</b></a>. Depois volte aqui.</p></div>';
+  var tudo = ch + dr;
+  return ok ? '<details class="caixa" style="padding:10px 14px"><summary style="cursor:pointer"><b class="ok">✓ Chave do Gemini e Google Drive prontos</b> <span class="aviso">(ver ou trocar)</span></summary>' + tudo + '</details>' : tudo;
+}
 function desenharCertificados(){
-  var h = htmlDrive();
+  var h = htmlPreparo();
   h += '<div class="caixa"><h2>📎 Carregar certificados</h2><p class="aviso" style="margin-top:0">PDF ou foto, vários de uma vez: certificados, declarações, portarias, atas, artigos, relatório de turmas do Portal… A IA lê, diz em que item da RAD cada um entra e com que data; você confere uma vez e salva. Depois disso ele vale para a <b>Progressão</b> (no ciclo em que a data cai), para o <b>Relatório</b> (do ano) e para o <b>Lattes</b>.</p>' +
     '<input type="file" id="arqComp" accept="application/pdf,image/*" multiple>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0"><input id="impPasta" placeholder="ou cole o link de uma pasta do Drive com os comprovantes" style="flex:1;min-width:220px"><button type="button" class="sec" id="btImpPasta">📁 Importar da pasta</button></div><div id="impPastaMsg" class="aviso"></div>' +
@@ -114,8 +122,10 @@ function desenharCertificados(){
   if(typeof ligarDrive === 'function') try{ ligarDrive(); }catch(x){}
   carregarCertificados();
 }
+var MC_PROMESSA = null;
 function carregarCertificados(){
-  api('progMeusCertificados').then(function(x){
+  var pr = MC_PROMESSA || api('progMeusCertificados'); MC_PROMESSA = null;
+  pr.then(function(x){
     var box = $('mcBox'); if(!box) return;
     var docs = x.docs || [], semLattes = docs.filter(function(d){ return d.lattes.indexOf('pronto') !== -1; }).length;
     var etq = function(t, cor, tit){ return '<span class="chip" style="border-color:' + cor + ';color:' + cor + '" title="' + esc(tit || '') + '">' + t + '</span>'; };
@@ -159,6 +169,7 @@ function editarCertificado(id){
 }
 function abrir(){
   if(!token){ $('corpo').innerHTML = '<div class="caixa"><p>Entre na sua conta pelo <a href="aulas.html">Aula por IA</a> e volte aqui.</p></div>'; return; }
+  if(MODO_CERT && !MC_PROMESSA) MC_PROMESSA = api('progMeusCertificados');   // Meus certificados: a lista sai junto com a Progressão (não espera uma pela outra)
   api('progAbrir').then(function(r){ R = r; if(ABA === 'prog') desenhar(); }).catch(function(e){ if(ABA === 'prog') $('corpo').innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; });
 }
 // apontamentos da revisão da madrugada nos lançamentos DESTE docente: ele decide (aplicar a sugestão ou ignorar)
