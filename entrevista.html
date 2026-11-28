@@ -299,7 +299,7 @@ function inicio(){
   if(!token){ irParaLogin(); return; }
   api('entrevistaInicio').then(function(r){
     INI = r;
-    $('quem').innerHTML = '<b>' + esc(r.nome) + '</b><a class="link" style="color:inherit" href="index.html">voltar ao início</a>';
+    if(window.CabUnico) CabUnico.buscarEMontar($('quem'));
     if(!r.liberado){ $('corpo').innerHTML = '<div class="caixa"><h2>Só para alunos do curso</h2><p>O treino de entrevista libera quando você for <b>aceito em alguma disciplina</b> na plataforma (Aula por IA). Peça a inscrição numa disciplina e, depois de aprovado, volte aqui.</p></div>'; return; }
     desenharInicio();
   }).catch(function(e){ $('corpo').innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; });
@@ -565,6 +565,7 @@ inicio();
 document.addEventListener('wheel', function(ev){ var a = document.activeElement; if(a && a.type === 'number' && a === ev.target) a.blur(); }, {passive: true});
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
+<script src="cabecalho.js?v=1"></script>
 <script src="avisos.js?v=6"></script>
 </body>
 </html>

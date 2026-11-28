@@ -397,9 +397,8 @@ function iniciar(){
     $('tCarregando').classList.add('oculto');
     if(!r.logado){ mostrarLogin(); return; }
     sessao = r;
-    $('quem').innerHTML = '<b>' + esc(r.nome) + '</b>' + (r.email ? '<span style="display:block">' + esc(r.email) + (r.professor ? ' · professor' : ' · conta de aluno') + '</span>' : '') +
-      '<a href="aulas.html">Aula por IA</a> · <a href="index.html">Avaliador</a> · <a href="index.html?conta=1">minha conta</a> · <a href="#" id="linkSair">trocar de conta / sair</a>';
-    $('linkSair').addEventListener('click', function(e){ e.preventDefault(); desligarAvisosAoSair(token); try{ localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); }catch(x){} location.href = 'index.html'; });
+    // cabeçalho único (cabecalho.js): igual em todas as páginas
+    (function cab(n){ if(window.CabUnico) CabUnico.montar($('quem'), r); else if(n < 50) setTimeout(function(){ cab(n + 1); }, 100); })(0);
     $('btMensagens').classList.remove('oculto');
     if(r.professor) mostrarAvisosSistema();
     if(r.professor) chipIAForte();
@@ -2485,6 +2484,7 @@ document.addEventListener('toggle', function(ev){
 document.addEventListener('wheel', function(ev){ var a = document.activeElement; if(a && a.type === 'number' && a === ev.target) a.blur(); }, {passive: true});
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
+<script src="cabecalho.js?v=1"></script>
 <script src="avisos.js?v=6"></script>
 </body>
 </html>

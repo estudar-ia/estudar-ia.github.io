@@ -1,0 +1,63 @@
+/* Cabeçalho único do Aula por IA (igual em todas as páginas): Sair no alto à direita, nome/e-mail/papel alinhados à direita,
+   atalho (Prova por IA no Aula por IA; Aula por IA nas demais), ☰ Mais funções, Mensagens e Configurações.
+   Uso: <div id="cabUnico"></div> no topo da página + <script src="cabecalho.js?v=1"></script>; a página pode chamar
+   CabUnico.montar(elemento, sessao) quando já tiver a sessão (senão o próprio arquivo busca). */
+(function () {
+  'use strict';
+  var BACKEND = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
+  var pagina = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  function token() { try { return localStorage.getItem('ip_token') || sessionStorage.getItem('ip_token') || ''; } catch (e) { return ''; } }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.cabU{position:relative;text-align:right;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;padding-top:34px;min-width:200px;margin-left:auto}' +
+    '.cabU .cabSair{position:absolute;top:0;right:0;background:#fff;color:#17389C;border:1.5px solid #17389C;border-radius:4px;padding:4px 12px;font-size:12.5px;font-weight:bold;cursor:pointer;box-shadow:none}' +
+    '.cabU .cabSair:hover{background:#eef2fa;transform:none;box-shadow:none}' +
+    '.cabU .cabNome{display:block;font-weight:bold;font-size:14px}' +
+    '.cabU .cabMail{display:block;opacity:.85;word-break:break-all}' +
+    '.cabU a{color:inherit}' +
+    '.cabU details.cabMais{display:inline-block;position:relative}' +
+    '.cabU details.cabMais>summary{display:inline;cursor:pointer;text-decoration:underline;list-style:none}' +
+    '.cabU details.cabMais>summary::-webkit-details-marker{display:none}' +
+    '.cabU .cabLista{position:absolute;right:0;top:1.7em;z-index:60;background:#fff;color:#0E2A5C;border:1px solid #c9d3e6;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.18);width:max-content;min-width:230px;max-width:calc(100vw - 24px);text-align:left;padding:4px 0}' +
+    '.cabU .cabLista a,.cabU .cabLista span{display:block;padding:9px 14px;font-size:14.5px;text-decoration:none;color:#1a3a8f;white-space:normal}' +
+    '.cabU .cabLista a:hover{background:#eef2fa}.cabU .cabLista span{color:#888}' +
+    '.cabU .cabBts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}' +
+    '.cabU .cabBts a{display:inline-flex;align-items:center;gap:6px;background:#fff;color:#17389C;border:1.5px solid #17389C;border-radius:4px;padding:6px 13px;font-size:13px;font-weight:bold;text-decoration:none}' +
+    '@media (max-width:520px){.cabU{width:100%;min-width:0}}';
+  document.head.appendChild(css);
+
+  function itensMais(prof) {
+    return prof ? [['provas.html', '📝 Prova por IA'], ['progressao.html', '📊 Progressão / PT'], ['index.html', '🎙️ Estudar com IA (Avaliador)'],
+      ['aulas.html?diario=1', '📋 Preencher o diário automaticamente'], ['curriculo.html', '📄 Currículo e certificados'], ['aulas.html', '🏫 Aula por IA']]
+      : [['curriculo.html', '📎 Carregar certificados'], ['index.html', '🎙️ Estudar com IA (Avaliador)'], ['extensao.html', '⏱️ Carga horária de extensão'],
+        ['entrevista.html', '💼 Treino de entrevista'], ['curriculo.html', '📄 Currículo (empresa e Lattes)'], ['aulas.html', '🏫 Aula por IA']];
+  }
+  function montar(el, s) {
+    if (!el || !s || !s.logado) return;
+    var prof = !!s.professor;
+    var atalho = pagina === 'aulas.html' ? (prof ? '<a href="provas.html">Prova por IA</a> · ' : '<a href="curriculo.html">📎 Carregar certificados</a> · ') : '<a href="aulas.html">Aula por IA</a> · ';
+    var lista = itensMais(prof).filter(function (x) { return x[0].split('?')[0] !== pagina || x[0].indexOf('?') !== -1; });
+    el.innerHTML = '<div class="cabU"><button type="button" class="cabSair">Sair</button>' +
+      '<span class="cabNome">' + esc(s.nome) + '</span>' + (s.email ? '<span class="cabMail">' + esc(s.email) + (prof ? ' · professor' : ' · conta de aluno') + '</span>' : '') +
+      atalho + '<details class="cabMais"><summary>☰ Mais funções</summary><div class="cabLista">' + lista.map(function (x) { return '<a href="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div></details>' +
+      (pagina === 'aulas.html' ? '' : '<div class="cabBts">' + (document.getElementById('btMensagens') ? '' : '<a href="aulas.html?msgs=1">✉️ Mensagens</a>') + '<a href="' + (prof ? 'aulas.html?aba=cfg' : 'index.html?conta=1') + '">⚙️ Configurações</a></div>') + '</div>';
+    var det = el.querySelector('details.cabMais');
+    document.addEventListener('click', function (e) { if (det.open && !det.contains(e.target)) det.open = false; });
+    el.querySelector('.cabSair').addEventListener('click', function () {
+      try { if (typeof window.desligarAvisosAoSair === 'function') window.desligarAvisosAoSair(token()); } catch (e) { /* segue */ }
+      try { localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); localStorage.removeItem('aulas_visao'); } catch (e) { /* segue */ }
+      location.href = 'index.html';
+    });
+  }
+  function buscarEMontar(el) {
+    var t = token(); if (!t || !el) return;
+    fetch(BACKEND, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'sessao', dados: { token: t } }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) montar(el, j.resultado); }).catch(function () {});
+  }
+  window.CabUnico = { montar: montar, buscarEMontar: buscarEMontar, itensMais: itensMais };
+  // páginas com <div id="cabUnico"> montam sozinhas
+  var alvo = document.getElementById('cabUnico');
+  if (alvo) buscarEMontar(alvo);
+})();

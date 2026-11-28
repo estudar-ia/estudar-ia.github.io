@@ -338,7 +338,7 @@ var TIPOS = {curso: 'Curso', evento: 'Participação em evento', apresentacao_tr
   iniciacao_cientifica: 'Iniciação científica', extensao: 'Extensão', estagio: 'Estágio', emprego: 'Experiência profissional', artigo: 'Artigo', voluntariado: 'Voluntariado', premio: 'Prêmio', idioma: 'Idioma', representacao: 'Representação estudantil', outro: 'Outro'};
 function inicio(){
   if(!token){ irParaLogin(); return; }
-  api('curAbrir').then(function(r){ R = r; $('quem').innerHTML = '<b>' + esc(r.nome) + '</b><a href="aulas.html">voltar ao Aula por IA</a>'; desenhar(); })
+  api('curAbrir').then(function(r){ R = r; if(window.CabUnico) CabUnico.buscarEMontar($('quem')); desenhar(); })
     .catch(function(e){ $('corpo').innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; });
 }
 function desenhar(){
@@ -361,7 +361,7 @@ function desenhar(){
   // 3. carregar
   var pode = R.temChave && driveLigado();
   h += '<div class="caixa"><h2>3 · Carregar certificados</h2>' +
-    (pode ? '<p>Envie em <b>PDF</b> ou <b>foto</b> (pode escolher vários de uma vez). A IA lê, você confere os dados e salva.</p><p class="aviso" style="margin-top:-4px">Vale também a <b>carteira de trabalho</b> (foto das páginas de contrato ou o PDF da <b>Carteira de Trabalho Digital</b>, gerado no app do governo), contrato de estágio e declaração de empresa: a IA pega empresa, cargo e período — nunca CPF, PIS ou salário.</p><label class="arquivo">📎 Escolher certificados<input type="file" id="inArq" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label>'
+    (pode ? '<p>Envie em <b>PDF</b> ou <b>foto</b> (pode escolher vários de uma vez). A IA lê, você confere os dados e salva.</p><label class="arquivo">📎 Escolher certificados<input type="file" id="inArq" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label>'
       : '<p class="aviso">Faça os passos 1 e 2 para liberar.</p>') +
     '<div id="msgLer"></div><div id="lidos"></div>' +
     '<p class="aviso" style="margin:12px 0 0">Certificado com o nome de <b>outras pessoas</b> (de grupo, por exemplo): uma cópia fica numa pasta de transição da plataforma, e só quem está no certificado consegue ver e trazer para a própria conta.</p></div>';
@@ -412,7 +412,7 @@ function caixaCv(){
     var v = esc(c[0] === 'telefone' ? mascaraTel(p[c[0]] || '') : (p[c[0]] || '')), id = 'cv_' + c[0];
     return '<div' + (c[3] ? ' class="campoLargo"' : '') + '><label class="rot" for="' + id + '">' + c[1] + '</label>' +
       (c[3] > 1 ? '<textarea id="' + id + '" placeholder="' + esc(c[2]) + '" style="min-height:' + (c[3] > 2 ? 110 : 60) + 'px">' + v + '</textarea>' : '<input type="text" id="' + id + '" value="' + v + '" placeholder="' + esc(c[2]) + '">') + '</div>';
-  }).join('') + '</div><div class="botoes" style="margin-top:0"><button type="button" class="secundario" id="btPerfilCv">Salvar meus dados</button>' + (R.lattesEm ? '<button type="button" class="link" id="btPuxarLattes">📥 Puxar do Lattes</button>' : '') + '<span id="msgPerfilCv"></span></div><div id="sugPerfilCv"></div></details>';
+  }).join('') + '</div>' + caixaEmpregos(p.empregos || []) + '<div class="botoes" style="margin-top:0"><button type="button" class="secundario" id="btPerfilCv">Salvar meus dados</button>' + (R.lattesEm ? '<button type="button" class="link" id="btPuxarLattes">📥 Puxar do Lattes</button>' : '') + '<span id="msgPerfilCv"></span></div><div id="sugPerfilCv"></div></details>';
   if(R.itens.length) h += '<details style="margin-top:10px"><summary class="link" style="cursor:pointer">📎 Certificados que entram (' + R.itens.length + ')</summary><div style="margin-top:8px">' +
     R.itens.map(function(i){ return '<label style="display:block;font-size:14px;margin:4px 0"><input type="checkbox" class="cvCert" value="' + esc(i.id) + '" checked> ' + esc(i.dados.titulo || '') + ' <span class="aviso">(' + esc(TIPOS[i.dados.tipo] || '') + ')</span></label>'; }).join('') + '</div></details>';
   h += '<p class="aviso" style="margin:10px 0 0">🎓 ' + (R.lattesUrl || R.lattesEm ? 'Currículo Lattes lido' + (R.lattesEm ? ' em ' + esc(R.lattesEm) : '') + (R.lattesUrl ? ' (<a class="link" href="' + esc(R.lattesUrl) + '" target="_blank" rel="noopener">' + esc(R.lattesUrl) + '</a>)' : '') + ': a IA usa as experiências dele que combinam com a vaga.' : 'Abra o seu Currículo Lattes (Atualizar currículo) neste Chrome com a extensão Aula por IA: ela lê o Lattes e a IA passa a usar as experiências dele no currículo.') + '</p>';
@@ -456,6 +456,26 @@ function mostrarImportar(l){
   box.querySelectorAll('[data-imp]').forEach(function(b){ b.addEventListener('click', function(){ imp(Number(b.dataset.imp)); }); });
   box.querySelector('[data-imptudo]').addEventListener('click', function(){ l.forEach(function(x, i){ imp(i); }); });
 }
+// carta de apresentação da mesma vaga (fica guardada junto com a versão do currículo)
+function caixaCarta(){
+  if(!CV || !CV.id) return '';
+  return '<div class="detalhe" style="margin-top:12px"><h4 style="margin-top:0">✉️ Carta de apresentação' + (CV.empresa ? ' — ' + esc(CV.empresa) : '') + '</h4>' +
+    (CV.carta ? '<textarea id="cartaTexto" style="min-height:220px">' + esc(CV.carta) + '</textarea><div class="botoes" style="margin-top:8px"><button type="button" class="mini" id="btCartaCopiar">📋 Copiar</button><button type="button" class="mini secundario" id="btCartaPdf">🖨️ PDF</button><button type="button" class="link" id="btCarta">gerar outra</button></div><p class="aviso" style="margin:6px 0 0">Você pode editar o texto aqui antes de copiar. Use no corpo do e-mail ou no campo "carta de apresentação" do site da vaga.</p>'
+      : '<p style="margin:0 0 8px">Uma carta curta, para esta vaga, com os pontos do seu currículo que mais combinam com ela.</p><button type="button" class="mini" id="btCarta"' + (CV.vagaTexto ? '' : ' disabled title="Gere o currículo com uma vaga alvo"') + '>✉️ Gerar carta de apresentação</button>') +
+    '<div id="msgCarta"></div></div>';
+}
+function ligarCarta(){
+  var b = $('btCarta'); if(b) b.addEventListener('click', function(){
+    b.disabled = true; $('msgCarta').innerHTML = '<p class="carregando">⏳ Escrevendo a carta…</p>';
+    api('curCarta', {id: CV.id}).then(function(x){ CV.carta = x.carta; desenharCv(); }).catch(function(e){ b.disabled = false; $('msgCarta').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+  });
+  var cp = $('btCartaCopiar'); if(cp) cp.addEventListener('click', function(){ var t = $('cartaTexto').value; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ cp.textContent = '✓ copiado'; }, function(){ $('cartaTexto').select(); document.execCommand('copy'); cp.textContent = '✓ copiado'; }); });
+  var pdf = $('btCartaPdf'); if(pdf) pdf.addEventListener('click', function(){
+    var w = window.open('', '_blank'); if(!w){ erroGeral('O navegador bloqueou a janela: permita pop-ups para este site.'); return; }
+    w.document.write('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Carta — ' + esc(CV.nome) + '</title><style>@page{size:A4;margin:22mm}body{font-family:Arial,Helvetica,sans-serif;font-size:11.5pt;line-height:1.55;color:#111;white-space:pre-wrap}</style></head><body>' + esc($('cartaTexto').value) + '</body></html>');
+    w.document.close(); setTimeout(function(){ w.focus(); w.print(); }, 400);
+  });
+}
 // histórico: cada currículo gerado fica guardado com a empresa e o cargo da vaga
 function caixaVersoes(){
   var l = R.versoes || []; if(!l.length) return '';
@@ -481,7 +501,29 @@ function htmlAderencia(cv){
     (l.length ? '<p style="margin:0 0 4px"><b>O que a vaga pede e não aparece no seu currículo</b></p><ul style="margin:0 0 8px 18px;padding:0">' + l.map(function(x){ return '<li>⚠ <b>' + esc(x.requisito) + '</b>' + (x.sugestao ? ' <span class="aviso">— ' + esc(x.sugestao) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '') +
     (pc.length ? '<p class="aviso" style="margin:0">Palavras-chave da vaga usadas no currículo (ajudam na triagem automática): ' + pc.map(esc).join(', ') + '</p>' : '') + '</div>';
 }
-function lerPerfilCv(){ var p = {}; CAMPOS_CV.forEach(function(c){ var e = $('cv_' + c[0]); if(e) p[c[0]] = e.value.trim(); }); return p; }
+function lerPerfilCv(){ var p = {}; CAMPOS_CV.forEach(function(c){ var e = $('cv_' + c[0]); if(e) p[c[0]] = e.value.trim(); }); p.empregos = lerEmpregos(); return p; }
+// empregos e estágios preenchidos à mão: empresa, cargo, período e o que fazia (fica recolhido)
+function linhaEmprego(e, i){
+  e = e || {};
+  var c = function(k, rot, ph){ return '<div><label class="rot">' + rot + '</label><input type="text" data-emp="' + k + '" value="' + esc(e[k] || '') + '" placeholder="' + ph + '"></div>'; };
+  return '<div class="detalhe empLinha" style="margin:8px 0"><div class="campos" style="margin:0 0 6px">' + c('empresa', 'Empresa', 'ex.: Laticínios Monte Belo') + c('cargo', 'Cargo / função', 'ex.: Estagiário de Controle de Qualidade') +
+    c('inicio', 'Início', 'mm/aaaa') + c('fim', 'Fim', 'mm/aaaa (vazio se atual)') +
+    '<div class="campoLargo"><label class="rot">O que você fazia</label><textarea data-emp="atividades" style="min-height:56px" placeholder="ex.: análises físico-químicas do leite, controle de BPF, liberação de lotes">' + esc(e.atividades || '') + '</textarea></div></div>' +
+    '<button type="button" class="link" data-emp-tirar>remover</button></div>';
+}
+function caixaEmpregos(l){
+  return '<details style="margin:6px 0 12px"' + (l.length ? '' : '') + '><summary class="link" style="cursor:pointer">💼 Empregos e estágios (' + l.length + ')</summary><div id="empLista">' + l.map(linhaEmprego).join('') + '</div>' +
+    '<button type="button" class="link" id="btEmpMais">+ adicionar emprego ou estágio</button><p class="aviso" style="margin:4px 0 0">Preencha e clique em <b>Salvar meus dados</b>.</p></details>';
+}
+function lerEmpregos(){
+  return Array.prototype.map.call(document.querySelectorAll('#empLista .empLinha'), function(b){ var o = {}; b.querySelectorAll('[data-emp]').forEach(function(x){ o[x.dataset.emp] = x.value.trim(); }); return o; })
+    .filter(function(o){ return o.empresa || o.cargo; });
+}
+document.addEventListener('click', function(e){
+  var t = e.target; if(!t || !t.closest) return;
+  if(t.id === 'btEmpMais'){ var l = $('empLista'); if(l){ l.insertAdjacentHTML('beforeend', linhaEmprego({}, 0)); var ins = l.querySelectorAll('.empLinha input'); if(ins.length) ins[ins.length - 4].focus(); } }
+  if(t.hasAttribute && t.hasAttribute('data-emp-tirar')){ var b = t.closest('.empLinha'); if(b && confirm('Remover este emprego da lista? (só some depois de Salvar meus dados)')) b.remove(); }
+});
 function ligarCv(){
   var bs = $('btPerfilCv'); if(bs) bs.addEventListener('click', function(){
     bs.disabled = true; var pf = lerPerfilCv();
@@ -510,8 +552,9 @@ function desenharCv(){
   var el = $('cvPrevia'); if(!el || !CV) return;
   el.innerHTML = '<h4>Prévia' + (CV.empresa || CV.cargo ? ' · ' + esc([CV.empresa, CV.cargo].filter(Boolean).join(' — ')) : CV.vaga ? ' · adaptado para a vaga' : '') + '</h4>' + htmlAderencia(CV) + '<div style="border:2px solid var(--linha);border-radius:12px;padding:14px;overflow:auto;max-height:520px;background:#fff">' + htmlCv(CV, true) + '</div>' +
     '<div class="botoes"><button type="button" id="btImprimirCv">🖨️ Baixar em PDF (imprimir)</button><button type="button" class="secundario" id="btDriveCv"' + (driveLigado() ? '' : ' disabled title="Conecte o seu Drive (passo 2)"') + '>💾 Salvar no Drive (Google Docs)</button></div><div id="msgDriveCv"></div>' +
-    '<p class="aviso">Confira tudo antes de enviar: a IA reescreve, mas a responsabilidade pelas informações é sua. Para mudar algo, ajuste os seus dados ou edite o documento no Drive.</p><div id="sugCv"></div>';
+    '<p class="aviso">Confira tudo antes de enviar: a IA reescreve, mas a responsabilidade pelas informações é sua. Para mudar algo, ajuste os seus dados ou edite o documento no Drive.</p><div id="sugCv"></div>' + caixaCarta();
   mostrarSugestoes(CV.conteudo && CV.conteudo.sugestoes, 'sugCv');
+  ligarCarta();
   $('btImprimirCv').addEventListener('click', function(){
     var w = window.open('', '_blank'); if(!w){ erroGeral('O navegador bloqueou a janela: permita pop-ups para este site.'); return; }
     w.document.write(htmlCv(CV, false)); w.document.close(); setTimeout(function(){ w.focus(); w.print(); }, 400);
@@ -696,6 +739,7 @@ function ligar(){
 }
 inicio();
 </script>
+<script src="cabecalho.js?v=1"></script>
 <script src="avisos.js?v=6"></script>
 </body>
 </html>
