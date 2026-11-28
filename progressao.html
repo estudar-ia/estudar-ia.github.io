@@ -120,10 +120,28 @@ function carregarCertificados(){
       return '<div class="item" style="display:block"><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
         '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' + (d.noCiclo ? etq('📊 Progressão: ciclo atual', '#1a7a3c') : etq('📊 Progressão: fora do ciclo atual', '#5b6b86')) +
         (d.anos.length ? etq('📋 Relatório ' + d.anos.join(', '), '#17389C') : '') + lat + '</div>' +
-        '<details style="margin-top:4px"><summary class="aviso" style="cursor:pointer">' + d.itens.length + ' item(ns) da RAD</summary>' + d.itens.map(function(it){ return '<div class="aviso" style="margin:2px 0 0 10px">· ' + descricaoItem(it) + '</div>'; }).join('') + '</details></div>';
+        '<details style="margin-top:4px"><summary class="aviso" style="cursor:pointer">' + d.itens.length + ' item(ns) da RAD · conferir ou corrigir</summary>' + d.itens.map(function(it){ MC_ITENS[it.id] = it; return '<div class="aviso" data-certrow="' + esc(it.id) + '" style="margin:2px 0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">· ' + descricaoItem(it) + '</span><button type="button" class="link" data-certedit="' + esc(it.id) + '">✏️ corrigir</button></div>'; }).join('') + '</details></div>';
     }).join('') : '<p class="aviso">Nenhum certificado ainda. Carregue o primeiro acima.</p>';
     box.innerHTML = h;
+    box.querySelectorAll('[data-certedit]').forEach(function(b){ b.addEventListener('click', function(){ editarCertificado(b.dataset.certedit); }); });
   }).catch(function(e){ var box = $('mcBox'); if(box) box.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+}
+var MC_ITENS = {};
+// corrigir um item já salvo (mesmo editor da Progressão; vale para documento de qualquer ciclo)
+function editarCertificado(id){
+  var it = MC_ITENS[id], el = document.querySelector('[data-certrow="' + id + '"]'); if(!it || !el) return;
+  var tmp = JSON.parse(JSON.stringify(it));
+  el.innerHTML = '<div style="flex:1;background:var(--bloco);border-radius:10px;padding:6px 10px">' + linhaEditavel(tmp, 'E') + '<div class="botoes" style="margin:4px 0 0"><button type="button" data-salvaredit>Salvar</button><button type="button" class="link" data-canceledit>cancelar</button><span data-msgedit></span></div></div>';
+  var chk = el.querySelector('[data-usar="E"]'); if(chk) chk.style.display = 'none';
+  var sel = el.querySelector('[data-chave="E"]');
+  if(sel) sel.addEventListener('change', function(){ tmp.chave = sel.value; try{ recalcularLinha(el, 'E', tmp); }catch(x){} });
+  el.querySelectorAll('[data-li="E"]').forEach(function(x){ x.addEventListener('input', function(){ try{ recalcularLinha(el, 'E', tmp); }catch(z){} }); });
+  el.querySelector('[data-canceledit]').addEventListener('click', carregarCertificados);
+  el.querySelector('[data-salvaredit]').addEventListener('click', function(){ var b = this, dd = {}; b.disabled = true;
+    el.querySelectorAll('[data-li="E"]').forEach(function(x){ var v = x.value.trim(); dd[x.dataset.c] = /^-?\d+([.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : v; });
+    el.querySelector('[data-msgedit]').innerHTML = '<span class="giro"></span>Salvando…';
+    api('progEditarItem', {id: id, campos: dd, chave: sel ? sel.value : ''}).then(function(r){ R = r; carregarCertificados(); }).catch(function(e){ b.disabled = false; el.querySelector('[data-msgedit]').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
+  });
 }
 function abrir(){
   if(!token){ $('corpo').innerHTML = '<div class="caixa"><p>Entre na sua conta pelo <a href="aulas.html">Aula por IA</a> e volte aqui.</p></div>'; return; }
