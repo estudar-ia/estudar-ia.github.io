@@ -271,7 +271,8 @@ function etiquetaLattes(it){
 // orientação: o docente diz se foi orientador principal ou coorientador (decide se vai ao Lattes: coorientação de TCC/IC/estágio não vai)
 function botaoPapel(it){
   if(it.aba !== 'ori' || it.origem === 'plataforma') return '';
-  var co = /coorient/i.test((it.dados && it.dados.papel) || '');
+  var pap = (it.dados && it.dados.papel) || '', co = /coorient/i.test(pap), varios = Number(it.dados && it.dados.orientadores) >= 2;
+  if(!pap && varios) return '<span style="font-size:12px;white-space:nowrap">❓ <button type="button" class="link" data-papel="' + esc(it.id) + '" data-co="1" style="font-size:12px;text-decoration:none">fui orientador</button> / <button type="button" class="link" data-papel="' + esc(it.id) + '" data-co="" style="font-size:12px;text-decoration:none">fui coorientador</button></span>';
   return '<button type="button" class="link" data-papel="' + esc(it.id) + '" data-co="' + (co ? '1' : '') + '" title="Clique para trocar" style="font-size:12px;white-space:nowrap;text-decoration:none">' + (co ? '👥 fui coorientador' : '👤 fui orientador') + '</button>';
 }
 document.addEventListener('click', function(e){
@@ -280,7 +281,7 @@ document.addEventListener('click', function(e){
 });
 function etiquetaLattes1(it){
   var st = R.lattes && R.lattes[it.id]; if(!st) return '';
-  if(st === 'fora') return '<span class="aviso" style="font-size:12px;white-space:nowrap" title="O Lattes só registra coorientação em mestrado e doutorado: lançar como orientação seria enganoso.">🚫 fora do Lattes (coorientação)</span>';
+  if(st === 'fora') return /coorient/i.test((it.dados && it.dados.papel) || '') ? '<span class="aviso" style="font-size:12px;white-space:nowrap" title="O Lattes só registra coorientação em mestrado e doutorado: lançar como orientação seria enganoso.">🚫 fora do Lattes (coorientação)</span>' : '<span class="aviso" style="font-size:12px;white-space:nowrap" title="Ainda não vai para o Lattes (planejada, em andamento, sem nome do aluno ou papel não informado).">⏸ ainda fora do Lattes</span>';
   return '<button type="button" class="link" data-plt="' + esc(it.id) + '" data-on="' + (st === 'no' ? '1' : '') + '" title="Clique para trocar" style="font-size:12px;white-space:nowrap;text-decoration:none;color:' + (st === 'no' ? '#1a7a3c' : '#2E62C6') + '">' + (st === 'no' ? '✓ no Lattes' : '🎓 pronto para o Lattes') + '</button>';
 }
 document.addEventListener('click', function(e){
