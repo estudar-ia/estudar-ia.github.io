@@ -29,10 +29,10 @@
   document.head.appendChild(css);
 
   function itensMais(prof) {
-    return prof ? [['provas.html', '📝 Prova por IA'], ['progressao.html', '📊 Progressão / PT'], ['index.html', '🎙️ Estudar com IA (Avaliador)'],
-      ['aulas.html?diario=1', '📋 Preencher o diário automaticamente'], ['curriculo.html', '📄 Currículo e certificados'], ['aulas.html', '🏫 Aula por IA']]
+    return prof ? [['aulas.html', '🏫 Aula por IA'], ['provas.html', '📝 Prova por IA'], ['aulas.html?diario=1', '📋 Preencher o diário automaticamente'],
+      ['progressao.html', '📊 Progressão / Relatório'], ['curriculo.html', '📄 Currículo e Lattes'], ['index.html', '🎙️ Estudar com IA']]
       : [['curriculo.html', '📎 Carregar certificados'], ['index.html', '🎙️ Estudar com IA (Avaliador)'], ['extensao.html', '⏱️ Carga horária de extensão'],
-        ['entrevista.html', '💼 Treino de entrevista'], ['curriculo.html', '📄 Currículo (empresa e Lattes)'], ['aulas.html', '🏫 Aula por IA']];
+        ['entrevista.html', '💼 Treino de entrevista'], ['curriculo.html', '📄 Currículo e Lattes'], ['aulas.html', '🏫 Aula por IA']];
   }
   function montar(el, s) {
     if (!el || !s || !s.logado) return;
