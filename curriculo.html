@@ -477,6 +477,8 @@ function htmlCv(cv, previa){
   return previa ? h : '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Currículo — ' + e(cv.nome) + '</title><style>@page{size:A4;margin:16mm}body{margin:0}</style></head><body>' + h + '</body></html>';
 }
 function etiquetaLt(i){
+  if(i.dados && i.dados.tipo === 'orientacao' && /coorient/i.test(i.dados.papel || '') && !/mestrad|doutorad|disserta|tese/i.test((i.dados.titulo || '') + ' ' + (i.dados.resumo || '')))
+    return '<span class="tag t-cinza" title="O Lattes só registra coorientação em mestrado e doutorado: lançar como orientação seria enganoso.">🚫 fora do Lattes (coorientação)</span>';
   var on = Object.keys(i.lattes || {}).length > 0;
   return '<button type="button" class="tag ' + (on ? 't-ok' : 't-azul') + '" data-lt="' + esc(i.id) + '" data-on="' + (on ? '1' : '') + '" title="Clique para trocar" style="background:#fff;cursor:pointer;box-shadow:none">' + (on ? '✓ no Lattes' : '🎓 pronto para o Lattes') + '</button>';
 }
