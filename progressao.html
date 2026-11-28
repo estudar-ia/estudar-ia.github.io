@@ -301,6 +301,7 @@ function etiquetaLattes1(it){
 }
 document.addEventListener('click', function(e){
   var b = e.target && e.target.closest ? e.target.closest('[data-plt]') : null; if(!b) return;
+  if(!b.dataset.on && !confirm('Marcar como JÁ LANÇADO no seu Lattes?\n\nIsto só anota aqui na plataforma; não envia nada ao Lattes. Para lançar, use o botão 🎓 Aula por IA dentro do Lattes (Abrir e preencher).')) return;
   b.disabled = true; api('progLattesMarcar', {id: b.dataset.plt, desfazer: !!b.dataset.on}).then(function(r){ R = r; desenhar(); }).catch(function(x){ b.disabled = false; alert(x.message); });
 });
 function editarItem(id){
