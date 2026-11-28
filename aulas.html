@@ -1545,6 +1545,7 @@ function carregarMaterias(){
 // abas da visão de aluno: Minhas matérias, Minhas provas, Aulas em trilha, Inscrever-se
 function abaAluno(a, abrirId, questoes){
   if(['mat', 'provas', 'desemp', 'trilha', 'insc'].indexOf(a) === -1) a = 'mat';
+  marcarHist('aluno', a);
   if(a !== 'trilha' && window.Trilha) try{ Trilha.parar(); }catch(e){}
   try{ localStorage.setItem('aulas_abaal', a); }catch(e){}
   document.querySelectorAll('[data-abaal]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.abaal === a)); });
@@ -2788,9 +2789,26 @@ function textoCapitulo(t){
    ===================================================================== */
 var abaAtual = 'aula';
 document.querySelectorAll('[data-aba]').forEach(function(b){ b.addEventListener('click', function(){ abrirAba(b.dataset.aba); }); });
+/* botão "voltar" do celular (e do navegador): volta para a aba anterior em vez de fechar o app */
+var HIST = {voltando: false};
+function marcarHist(tipo, a){
+  if(HIST.voltando) return;
+  var s = history.state || {};
+  if(s.t === tipo && s.a === a) return;
+  try{ if(!s.t) history.replaceState({t: tipo, a: a}, ''); else history.pushState({t: tipo, a: a}, ''); }catch(e){}
+}
+window.addEventListener('popstate', function(e){
+  var s = e.state; if(!s || !s.t) return;
+  HIST.voltando = true;
+  try{
+    if(s.t === 'prof'){ if(VISAO !== 'prof') trocarVisao('prof'); abrirAba(s.a); }
+    else if(s.t === 'aluno'){ if(VISAO !== 'aluno') trocarVisao('aluno'); abaAluno(s.a); }
+  }catch(x){} finally { HIST.voltando = false; }
+});
 function abrirAba(a){
   if(a !== 'trilha' && window.Trilha) try{ Trilha.parar(); }catch(e){}   // saiu da aula em trilha: para a narração e a conversa
   abaAtual = a;
+  marcarHist('prof', a);
   document.querySelectorAll('[data-aba]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.aba === a)); });
   ['aula', 'quest', 'notas', 'hist', 'estudo', 'disc', 'insc', 'cfg', 'chat', 'msgs', 'trilha'].forEach(function(x){
     $('p' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('oculto', x !== a);
