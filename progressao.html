@@ -266,6 +266,19 @@ function ptsLinha(k, d, info){
 document.addEventListener('click', function(e){ var b = e.target && e.target.closest ? e.target.closest('[data-editar]') : null; if(b) editarItem(b.dataset.editar); });
 // etiqueta do Lattes: "pronto para o Lattes" / "✓ no Lattes" (a extensão marca sozinha; um clique troca à mão)
 function etiquetaLattes(it){
+  return botaoPapel(it) + etiquetaLattes1(it);
+}
+// orientação: o docente diz se foi orientador principal ou coorientador (decide se vai ao Lattes: coorientação de TCC/IC/estágio não vai)
+function botaoPapel(it){
+  if(it.aba !== 'ori' || it.origem === 'plataforma') return '';
+  var co = /coorient/i.test((it.dados && it.dados.papel) || '');
+  return '<button type="button" class="link" data-papel="' + esc(it.id) + '" data-co="' + (co ? '1' : '') + '" title="Clique para trocar" style="font-size:12px;white-space:nowrap;text-decoration:none">' + (co ? '👥 fui coorientador' : '👤 fui orientador') + '</button>';
+}
+document.addEventListener('click', function(e){
+  var b = e.target && e.target.closest ? e.target.closest('[data-papel]') : null; if(!b) return;
+  b.disabled = true; api('progEditarItem', {id: b.dataset.papel, campos: {papel: b.dataset.co ? 'orientador' : 'coorientador'}, chave: ''}).then(function(r){ R = r; desenhar(); }).catch(function(x){ b.disabled = false; alert(x.message); });
+});
+function etiquetaLattes1(it){
   var st = R.lattes && R.lattes[it.id]; if(!st) return '';
   if(st === 'fora') return '<span class="aviso" style="font-size:12px;white-space:nowrap" title="O Lattes só registra coorientação em mestrado e doutorado: lançar como orientação seria enganoso.">🚫 fora do Lattes (coorientação)</span>';
   return '<button type="button" class="link" data-plt="' + esc(it.id) + '" data-on="' + (st === 'no' ? '1' : '') + '" title="Clique para trocar" style="font-size:12px;white-space:nowrap;text-decoration:none;color:' + (st === 'no' ? '#1a7a3c' : '#2E62C6') + '">' + (st === 'no' ? '✓ no Lattes' : '🎓 pronto para o Lattes') + '</button>';
