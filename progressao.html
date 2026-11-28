@@ -215,15 +215,31 @@ function descricaoItem(it){
   if(it.aba === 'ori') return '<b>' + esc((c.orient[d.tipo] || ['?'])[0]) + '</b>: ' + esc(d.nome) + (Number(d.orientadores) > 1 ? ' <span class="chip">coorientação</span>' : '') + ' <span class="aviso">' + esc(d.inicio || '') + (d.fim ? ' a ' + esc(d.fim) : '') + (d.descricao ? ' · ' + esc(d.descricao) : '') + '</span>';
   return '<b>' + esc(rotuloChave(it.chave)) + '</b> <span class="aviso">' + esc(d.descricao || '') + (d.quantidade !== undefined ? ' · qtd ' + esc(d.quantidade) : '') + (d.inicio ? ' · ' + esc(d.inicio) + (d.fim ? ' a ' + esc(d.fim) : '') : '') + '</span>';
 }
+// itens repetidos (mesmo tipo + mesma descrição/nome + mesmo período, ou o mesmo arquivo lido duas vezes): o 1º fica, os outros são marcados
+function repetidosProg(){
+  var vistos = {}, dup = {};
+  var nm = function(t){ return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+  (R.itens || []).forEach(function(it){
+    if(it.origem === 'plataforma') return;
+    var d = it.dados || {};
+    var k = it.aba + '|' + it.chave + '|' + nm(d.disciplina || d.nome || d.descricao || it.documento) + '|' + nm(d.semestre || d.inicio || d.data || d.ano || '') + '|' + nm(d.fim || '');
+    var k2 = d._md5 ? it.aba + '|' + it.chave + '|md5|' + d._md5 + '|' + nm(d.disciplina || d.nome || d.descricao) : '';
+    var primeiro = vistos[k] || (k2 && vistos[k2]);
+    if(primeiro) dup[it.id] = primeiro; else { vistos[k] = it.id; if(k2) vistos[k2] = it.id; }
+  });
+  return dup;
+}
 function listaItens(){
   var grupos = {doc: 'Docência', ori: 'Orientações', out: 'Outras atividades acadêmicas', comp: 'Atividades complementares', pes: 'Pesquisa', ext: 'Extensão', art: 'Atividades artísticas'};
   if(!R.itens.length) return '<p class="aviso">Nada ainda. Envie o primeiro comprovante.</p>';
   var sa = (R.semArquivo || []).length, topo = sa ? '<div class="erro" style="background:#fff7d6;color:var(--navy)">⚠ ' + sa + ' item(ns) vêm de arquivos que foram apagados (provavelmente leituras repetidas). Eles ainda contam na RAD. <button type="button" class="link" id="btApagarSemArq">Apagar esses itens</button></div>' : '';
+  var REP = repetidosProg(), nRep = Object.keys(REP).length;
+  if(nRep) topo += '<div class="erro" style="background:#fff7d6;color:var(--navy)">⚠ ' + nRep + ' item(ns) parecem repetidos (mesma atividade lançada mais de uma vez). Eles contam pontos em dobro na RAD. <button type="button" class="link" id="btApagarRepetidos">Apagar os repetidos</button> <span class="aviso">(o primeiro de cada um fica)</span></div>';
   return topo + Object.keys(grupos).map(function(g){
     var l = R.itens.filter(function(it){ return it.aba === g; }); if(!l.length) return '';
     return '<p style="margin:12px 0 2px"><b>' + grupos[g] + '</b> <span class="aviso">(' + l.length + ')</span></p>' + l.map(function(it){
       var semArq = (R.semArquivo || []).indexOf(it.id) !== -1;
-      return '<div class="item" data-itemrow="' + esc(it.id) + '"' + (semArq ? ' style="background:#fff7d6"' : '') + '><div>' + descricaoItem(it) + (it.arquivoNome ? '<div class="aviso">📄 ' + esc(it.arquivoNome) + (semArq ? ' <span class="warn">— este arquivo foi apagado: o item ainda conta</span>' : '') + '</div>' : '') + (it.origem === 'plataforma' ? '<div class="aviso">da plataforma (' + esc(it.documento) + ')</div>' : '') + '</div>' +
+      return '<div class="item" data-itemrow="' + esc(it.id) + '"' + (semArq || REP[it.id] ? ' style="background:#fff7d6"' : '') + '><div>' + descricaoItem(it) + (REP[it.id] ? '<div class="aviso">⚠ parece repetido de outro item acima <button type="button" class="link" data-apagar="' + esc(it.id) + '">apagar este</button></div>' : '') + (it.arquivoNome ? '<div class="aviso">📄 ' + esc(it.arquivoNome) + (semArq ? ' <span class="warn">— este arquivo foi apagado: o item ainda conta</span>' : '') + '</div>' : '') + (it.origem === 'plataforma' ? '<div class="aviso">da plataforma (' + esc(it.documento) + ')</div>' : '') + '</div>' +
         '<div style="display:flex;gap:10px;align-items:center">' + etiquetaLattes(it) + '<b>' + num(it.pts, 3) + '</b>' + (it.origem !== 'plataforma' ? '<button type="button" class="link" data-editar="' + esc(it.id) + '">✏️ editar</button><button type="button" class="link" data-apagar="' + esc(it.id) + '">apagar</button>' : '') + '</div></div>';
     }).join('');
   }).join('') + '<p class="aviso" style="margin:8px 0 0">Pontos por item antes dos tetos. Na docência, o total da área é a soma dividida pelos 4 semestres.</p>';
@@ -459,6 +475,13 @@ function ligarListas(){
   document.querySelectorAll('[data-apagarq]').forEach(function(b){ b.addEventListener('click', function(){
     var n = Number(b.dataset.n); if(!confirm(n ? 'Apagar este documento e os ' + n + ' item(ns) que ele gerou na sua RAD? (o arquivo vai para a lixeira do Drive)' : 'Apagar este documento? (vai para a lixeira do Drive)')) return;
     b.disabled = true; api('progApagarArquivo', {id: b.dataset.apagarq}).then(function(r){ atualizarParcial(r); }).catch(function(e){ b.disabled = false; alert(e.message); }); }); });
+  var bRep = $('btApagarRepetidos'); if(bRep) bRep.addEventListener('click', function(){
+    var ids = Object.keys(repetidosProg()); if(!ids.length) return;
+    if(!confirm('Apagar ' + ids.length + ' item(ns) repetido(s) da sua RAD? O primeiro de cada um fica; os arquivos continuam no Drive.')) return;
+    bRep.disabled = true; var seq = Promise.resolve(), ult = null;
+    ids.forEach(function(id){ seq = seq.then(function(){ return api('progApagarItem', {id: id}).then(function(r){ ult = r; }); }); });
+    seq.then(function(){ if(ult) atualizarParcial(ult); }).catch(function(e){ bRep.disabled = false; alert(e.message); });
+  });
   document.querySelectorAll('[data-apagar]').forEach(function(b){ b.addEventListener('click', function(){ if(!confirm('Apagar este item da sua RAD? (o arquivo continua no Drive)')) return;
     api('progApagarItem', {id: b.dataset.apagar}).then(function(r){ atualizarParcial(r); }).catch(function(e){ alert(e.message); }); }); });
 }

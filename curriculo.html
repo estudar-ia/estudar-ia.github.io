@@ -412,7 +412,7 @@ function caixaCv(){
     var v = esc(c[0] === 'telefone' ? mascaraTel(p[c[0]] || '') : (p[c[0]] || '')), id = 'cv_' + c[0];
     return '<div' + (c[3] ? ' class="campoLargo"' : '') + '><label class="rot" for="' + id + '">' + c[1] + '</label>' +
       (c[3] > 1 ? '<textarea id="' + id + '" placeholder="' + esc(c[2]) + '" style="min-height:' + (c[3] > 2 ? 110 : 60) + 'px">' + v + '</textarea>' : '<input type="text" id="' + id + '" value="' + v + '" placeholder="' + esc(c[2]) + '">') + '</div>';
-  }).join('') + '</div><div class="botoes" style="margin-top:0"><button type="button" class="secundario" id="btPerfilCv">Salvar meus dados</button><span id="msgPerfilCv"></span></div><div id="sugPerfilCv"></div></details>';
+  }).join('') + '</div><div class="botoes" style="margin-top:0"><button type="button" class="secundario" id="btPerfilCv">Salvar meus dados</button>' + (R.lattesEm ? '<button type="button" class="link" id="btPuxarLattes">📥 Puxar do Lattes</button>' : '') + '<span id="msgPerfilCv"></span></div><div id="sugPerfilCv"></div></details>';
   if(R.itens.length) h += '<details style="margin-top:10px"><summary class="link" style="cursor:pointer">📎 Certificados que entram (' + R.itens.length + ')</summary><div style="margin-top:8px">' +
     R.itens.map(function(i){ return '<label style="display:block;font-size:14px;margin:4px 0"><input type="checkbox" class="cvCert" value="' + esc(i.id) + '" checked> ' + esc(i.dados.titulo || '') + ' <span class="aviso">(' + esc(TIPOS[i.dados.tipo] || '') + ')</span></label>'; }).join('') + '</div></details>';
   h += '<p class="aviso" style="margin:10px 0 0">🎓 ' + (R.lattesUrl || R.lattesEm ? 'Currículo Lattes lido' + (R.lattesEm ? ' em ' + esc(R.lattesEm) : '') + (R.lattesUrl ? ' (<a class="link" href="' + esc(R.lattesUrl) + '" target="_blank" rel="noopener">' + esc(R.lattesUrl) + '</a>)' : '') + ': a IA usa as experiências dele que combinam com a vaga.' : 'Abra o seu Currículo Lattes (Atualizar currículo) neste Chrome com a extensão Aula por IA: ela lê o Lattes e a IA passa a usar as experiências dele no currículo.') + '</p>';
@@ -443,13 +443,32 @@ function mostrarSugestoes(l, onde){
     return '<li style="margin:4px 0">' + esc(s.texto) + (s.campo && $('cv_' + s.campo) ? ' <button type="button" class="link" data-ircampo="' + esc(s.campo) + '" style="font-size:13px">preencher</button>' : '') + '</li>'; }).join('') + '</ul></div>';
   el.querySelectorAll('[data-ircampo]').forEach(function(b){ b.addEventListener('click', function(){ var d = document.querySelector('#cv_' + b.dataset.ircampo); if(!d) return; var det = d.closest('details'); if(det) det.open = true; d.scrollIntoView({behavior: 'smooth', block: 'center'}); d.focus(); }); });
 }
+// o que o Lattes tem e os dados ainda não: "importar" cola no campo (a pessoa confere e salva)
+function mostrarImportar(l){
+  var el = $('sugPerfilCv'); if(!el || !l || !l.length) return;
+  var NOMES = {outrasFormacoes: 'Outras formações', experiencias: 'Experiências', idiomas: 'Idiomas', habilidades: 'Habilidades', adicionais: 'Informações adicionais'};
+  var box = document.createElement('div'); box.className = 'convite'; box.style.margin = '10px 0';
+  box.innerHTML = '<b>🎓 No seu Lattes há informações que podem entrar no currículo</b> <button type="button" class="link" data-imptudo>importar tudo</button><ul style="margin:6px 0 0 18px;padding:0">' + l.map(function(x, i){
+    return '<li style="margin:5px 0"><span class="aviso">' + esc(NOMES[x.campo] || x.campo) + (x.rotulo ? ' · ' + esc(x.rotulo) : '') + '</span><br>' + esc(x.texto) + ' <button type="button" class="link" data-imp="' + i + '">importar</button></li>'; }).join('') + '</ul><p class="aviso" style="margin:6px 0 0">Depois de importar, confira e clique em <b>Salvar meus dados</b>.</p>';
+  el.appendChild(box);
+  var imp = function(i){ var x = l[i], f = $('cv_' + x.campo); if(!f || x.feito) return; f.value = (f.value.trim() ? f.value.trim() + '\n' : '') + x.texto; x.feito = 1;
+    var det = f.closest('details'); if(det) det.open = true; f.style.outline = '2px solid #2E62C6'; var b = box.querySelector('[data-imp="' + i + '"]'); if(b){ b.textContent = '✓ importado'; b.disabled = true; } };
+  box.querySelectorAll('[data-imp]').forEach(function(b){ b.addEventListener('click', function(){ imp(Number(b.dataset.imp)); }); });
+  box.querySelector('[data-imptudo]').addEventListener('click', function(){ l.forEach(function(x, i){ imp(i); }); });
+}
 function lerPerfilCv(){ var p = {}; CAMPOS_CV.forEach(function(c){ var e = $('cv_' + c[0]); if(e) p[c[0]] = e.value.trim(); }); return p; }
 function ligarCv(){
   var bs = $('btPerfilCv'); if(bs) bs.addEventListener('click', function(){
     bs.disabled = true; var pf = lerPerfilCv();
     api('curPerfilSalvar', {perfil: pf}).then(function(r){ R.perfil = r.perfil; bs.disabled = false; $('msgPerfilCv').innerHTML = '<span class="tag t-ok">salvo</span> <span class="carregando">· conferindo o que pode melhorar…</span>';
-      return api('curConferir', {perfil: pf}); }).then(function(x){ $('msgPerfilCv').innerHTML = '<span class="tag t-ok">salvo</span>'; mostrarSugestoes(x && x.sugestoes, 'sugPerfilCv'); })
+      return api('curConferir', {perfil: pf, vaga: ($('cvVaga') || {}).value || ''}); }).then(function(x){ $('msgPerfilCv').innerHTML = '<span class="tag t-ok">salvo</span>'; mostrarSugestoes(x && x.sugestoes, 'sugPerfilCv'); mostrarImportar(x && x.doLattes); })
       .catch(function(e){ bs.disabled = false; $('msgPerfilCv').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
+  });
+  var bl = $('btPuxarLattes'); if(bl) bl.addEventListener('click', function(){
+    bl.disabled = true; $('msgPerfilCv').innerHTML = '<span class="carregando">lendo o seu Lattes…</span>'; $('sugPerfilCv').innerHTML = '';
+    api('curConferir', {perfil: lerPerfilCv(), vaga: ($('cvVaga') || {}).value || '', soLattes: true}).then(function(x){
+      bl.disabled = false; $('msgPerfilCv').innerHTML = (x && x.doLattes && x.doLattes.length) ? '' : '<span class="aviso">nada novo no Lattes para importar</span>'; mostrarImportar(x && x.doLattes);
+    }).catch(function(e){ bl.disabled = false; $('msgPerfilCv').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   });
   var bg = $('btGerarCv'); if(bg) bg.addEventListener('click', function(){
     var ids = Array.prototype.map.call(document.querySelectorAll('.cvCert:checked'), function(x){ return x.value; });
