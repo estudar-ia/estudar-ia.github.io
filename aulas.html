@@ -787,7 +787,7 @@ function iniciar(){
       var l = (a && a.relatorios) || [], pub = a && a.publicacao;
       var venc = ((a && a.tokens) || []).filter(function(t){ return t.dias <= 30; });
       var l0 = l.filter(function(x){ return x.relevante !== false; })[0];
-      var nov = (l0 ? l0.id : '') + (pub && pub.estado === 'falhou' ? '|falhou ' + (pub.em || '') : '') + (venc.length ? '|token ' + venc.map(function(t){ return t.vence; }).join(',') : '');
+      var nov = (l0 ? l0.id : '') + (pub && pub.estado === 'falhou' ? '|falhou ' + (pub.em || '') : '') + (venc.length ? '|token ' + venc.map(function(t){ return t.vence; }).join(',') : '') + (a && a.versoes && a.versoes.n >= 180 ? '|versoes ' + a.versoes.n : '');
       window.NOVIDADE_AUDITOR_FORA = !!nov && vistoCfg()['cxAuditor'] !== nov;
       atualizarBolinhaCfg();
     }).catch(function(){});
@@ -6035,8 +6035,10 @@ function desenharAuditor(res){
   var l = Array.isArray(res) ? res : (res.relatorios || []), pub = res.publicacao;
   var vencendo = (res.tokens || []).filter(function(t){ return t.dias <= 30; });
   var l0 = l.filter(function(x){ return x.relevante !== false; })[0];
-  cx.dataset.novidade = (l0 ? l0.id : '') + (pub && pub.estado === 'falhou' ? '|falhou ' + (pub.em || '') : '') + (vencendo.length ? '|token ' + vencendo.map(function(t){ return t.vence; }).join(',') : '');
-  var avisoToken = vencendo.map(function(t){ return '<div class="erro" style="margin:6px 0">⚠ O <b>' + esc(t.nome) + '</b> ' + (t.dias < 0 ? 'venceu em ' + esc(t.vence) + ': a publicação automática parou.' : 'vence em <b>' + t.dias + ' dia(s)</b> (' + esc(t.vence) + ').') +
+  var vs = res.versoes && res.versoes.n >= 180 ? res.versoes : null;
+  cx.dataset.novidade = (l0 ? l0.id : '') + (pub && pub.estado === 'falhou' ? '|falhou ' + (pub.em || '') : '') + (vencendo.length ? '|token ' + vencendo.map(function(t){ return t.vence; }).join(',') : '') + (vs ? '|versoes ' + vs.n : '');
+  var avisoVersoes = vs ? '<div class="erro" style="margin:6px 0">⚠ O servidor já guarda <b>' + vs.n + ' de 200 versões</b> (o Google não aceita mais que isso, e aí as mudanças param de ser publicadas). Apague as antigas: abra o <a href="https://script.google.com/home/projects/1ijCQIZLBGvuBa6Ub8tdoWok6B7-Jh7lU-MPit0csx4Enhq_naO1V45HC/edit" target="_blank" rel="noopener">projeto do servidor</a> → ícone de relógio (Histórico do projeto) → <b>Exclusão em massa de versões</b> → marque todas e exclua (a versão em uso o Google não deixa apagar).</div>' : '';
+  var avisoToken = avisoVersoes + vencendo.map(function(t){ return '<div class="erro" style="margin:6px 0">⚠ O <b>' + esc(t.nome) + '</b> ' + (t.dias < 0 ? 'venceu em ' + esc(t.vence) + ': a publicação automática parou.' : 'vence em <b>' + t.dias + ' dia(s)</b> (' + esc(t.vence) + ').') +
     ' Para renovar: no GitHub, Settings → Developer settings → Personal access tokens → <i>Regenerate</i> (1 ano) e ' + esc(t.onde) + '. Se preferir, peça ao Claude Code que ele guia.</div>'; }).join('') +
     (res.tokens || []).filter(function(t){ return t.dias > 30; }).map(function(t){ return '<p class="aviso" style="margin:2px 0">🔑 ' + esc(t.nome) + ': vale até ' + esc(t.vence) + '.</p>'; }).join('');
   var ghBox = '<details class="aviso" style="margin:6px 0 10px"' + (res.github ? '' : ' open') + '><summary class="link">Publicação automática pelo GitHub: ' + (res.github ? '<b>ligada</b> (token …' + esc(res.githubFim) + ')' : '<b>desligada</b>') + '</summary>' +
