@@ -335,7 +335,7 @@ function drvGravar(pai, nome, b64, mime){
 /* ---------- tela ---------- */
 var R = null, LIDOS = [];   // LIDOS = certificados lidos pela IA esperando o aluno conferir e salvar
 var TIPOS = {curso: 'Curso', evento: 'Participação em evento', apresentacao_trabalho: 'Apresentação de trabalho', publicacao: 'Publicação', monitoria: 'Monitoria',
-  iniciacao_cientifica: 'Iniciação científica', extensao: 'Extensão', estagio: 'Estágio', voluntariado: 'Voluntariado', premio: 'Prêmio', idioma: 'Idioma', representacao: 'Representação estudantil', outro: 'Outro'};
+  iniciacao_cientifica: 'Iniciação científica', extensao: 'Extensão', estagio: 'Estágio', emprego: 'Experiência profissional', artigo: 'Artigo', voluntariado: 'Voluntariado', premio: 'Prêmio', idioma: 'Idioma', representacao: 'Representação estudantil', outro: 'Outro'};
 function inicio(){
   if(!token){ irParaLogin(); return; }
   api('curAbrir').then(function(r){ R = r; $('quem').innerHTML = '<b>' + esc(r.nome) + '</b><a href="aulas.html">voltar ao Aula por IA</a>'; desenhar(); })
@@ -361,7 +361,7 @@ function desenhar(){
   // 3. carregar
   var pode = R.temChave && driveLigado();
   h += '<div class="caixa"><h2>3 · Carregar certificados</h2>' +
-    (pode ? '<p>Envie em <b>PDF</b> ou <b>foto</b> (pode escolher vários de uma vez). A IA lê, você confere os dados e salva.</p><label class="arquivo">📎 Escolher certificados<input type="file" id="inArq" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label>'
+    (pode ? '<p>Envie em <b>PDF</b> ou <b>foto</b> (pode escolher vários de uma vez). A IA lê, você confere os dados e salva.</p><p class="aviso" style="margin-top:-4px">Vale também a <b>carteira de trabalho</b> (foto das páginas de contrato ou o PDF da <b>Carteira de Trabalho Digital</b>, gerado no app do governo), contrato de estágio e declaração de empresa: a IA pega empresa, cargo e período — nunca CPF, PIS ou salário.</p><label class="arquivo">📎 Escolher certificados<input type="file" id="inArq" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label>'
       : '<p class="aviso">Faça os passos 1 e 2 para liberar.</p>') +
     '<div id="msgLer"></div><div id="lidos"></div>' +
     '<p class="aviso" style="margin:12px 0 0">Certificado com o nome de <b>outras pessoas</b> (de grupo, por exemplo): uma cópia fica numa pasta de transição da plataforma, e só quem está no certificado consegue ver e trazer para a própria conta.</p></div>';
