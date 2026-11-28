@@ -1220,7 +1220,7 @@ function varredura(){
     var receber = function(ids){
       var arqs = [], seq = Promise.resolve();
       box.innerHTML = '<p class="carregando">Trazendo ' + ids.length + ' documento(s) para a sua pasta…</p>';
-      ids.forEach(function(id){ seq = seq.then(function(){ return api('progCompartilhadoReceber', {id: id}).then(function(a){ arqs.push(new File([b64ParaBytes(a.dados)], a.nome, {type: a.mime})); }); }); });
+      ids.forEach(function(id){ seq = seq.then(function(){ return api('progCompartilhadoReceber', {id: id}).then(function(a){ if(a.driveId) return drvBaixar(a.driveId).then(function(x){ arqs.push(new File([x.bytes], x.nome || a.nome, {type: x.mime})); }); arqs.push(new File([b64ParaBytes(a.dados)], a.nome, {type: a.mime})); }); }); });
       seq.then(function(){ box.innerHTML = '<p class="ok" style="margin:8px 0 0">✓ ' + arqs.length + ' documento(s) trazido(s). A IA lê cada um abaixo, como se você tivesse enviado: confira e salve.</p>'; enviarComprovantes(arqs); })
         .catch(function(e){ box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
     };

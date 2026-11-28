@@ -371,6 +371,9 @@ function desenhar(){
       '<button type="button" class="mini" data-trazer="' + esc(t.id) + '"' + (driveLigado() ? '' : ' disabled title="Conecte o seu Drive (passo 2)"') + '>Trazer para mim</button><button type="button" class="link" data-dispensar="' + esc(t.id) + '">não sou eu</button></div></div>'; }).join('') + '</div>';
   // 5. meus certificados
   h += '<div class="caixa"><h2>Meus certificados (' + R.itens.length + ')</h2>' + (R.itens.length ? listaMeus() : '<p class="aviso">Nenhum ainda.</p>') + '</div>';
+  var pi = R.progItens || [];
+  if(pi.length) h += '<div class="caixa"><h2>📊 Da sua Progressão (' + pi.length + ')</h2><p class="aviso" style="margin-top:0">Documentos que você já lançou na Progressão/relatório: não precisa carregar de novo. Eles também aparecem na extensão do Lattes. Para mudar, use a página da Progressão.</p>' +
+    pi.map(function(i){ return '<div class="linha"><div style="flex:1;min-width:200px">' + resumoItem(i.dados) + '</div>' + (Object.keys(i.lattes || {}).length ? '<span class="tag t-ok">no Lattes</span>' : '<span class="tag t-azul">pronto para o Lattes</span>') + '</div>'; }).join('') + '</div>';
   h += caixaCv();
   h += '<div class="caixa"><h2>🎓 Preencher o Currículo Lattes</h2><p style="margin-top:0">Uma extensão do Chrome preenche os formulários do Lattes com os seus certificados. <b>Você confere e clica em Salvar</b> no site do CNPq: a extensão nunca salva sozinha, e a sua senha do gov.br nunca passa pelo Aula por IA.</p>' +
     '<details><summary class="link" style="cursor:pointer">Como instalar (uma vez, no computador)</summary><ol style="margin:8px 0 0 20px;padding:0;font-size:14px">' +
@@ -539,7 +542,7 @@ function salvarLido(k, b){
   pastaCertificados().then(function(p){ return drvGravar(p.id, L.nome, L.b64, L.mime); }).then(function(f){
     $('msgL' + k).innerHTML = '<p class="carregando">Salvando na sua lista…</p>';
     var outros = itens.some(function(x){ return x.pessoas.some(function(n){ return !mesmoNome(R.nome, n); }); });
-    return api('curSalvar', {itens: itens, arquivo: {driveId: f.id, nome: L.nome, md5: L.r.md5}, base64: outros ? L.b64 : '', mime: L.mime});
+    return api('curSalvar', {itens: itens, arquivo: {driveId: f.id, nome: L.nome, md5: L.r.md5}, base64: outros && !L.origem ? L.b64 : '', mime: L.mime, origem: L.origem || ''});
   }).then(function(r){ R = r; L.estado = 'salvo'; L.b64 = ''; desenhar(); })
     .catch(function(e){ b.disabled = false; $('msgL' + k).innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
 }
@@ -566,9 +569,15 @@ function ligar(){
   document.querySelectorAll('[data-dispensar]').forEach(function(b){ b.addEventListener('click', function(){ b.disabled = true; api('curDispensar', {id: b.dataset.dispensar}).then(function(r){ R = r; desenhar(); }).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }); });
   document.querySelectorAll('[data-trazer]').forEach(function(b){ b.addEventListener('click', function(){
     b.disabled = true; b.textContent = 'Trazendo…'; var T;
-    api('curTrazer', {id: b.dataset.trazer}).then(function(t){ T = t; return pastaCertificados(); }).then(function(p){ return drvGravar(p.id, T.nome, T.base64, T.mime); })
+    api('curTrazer', {id: b.dataset.trazer}).then(function(t){
+      if(t.ler){
+        var L = {nome: t.nome, mime: t.mime, b64: t.base64, estado: 'lendo', origem: 'progcomp:' + t.id.slice(3)}; LIDOS.push(L); desenharLidos();
+        b.textContent = 'Trazido: confira abaixo';
+        return api('curLer', {base64: t.base64, mime: t.mime}).then(function(r){ L.r = r; L.estado = 'lido'; }).catch(function(e){ L.estado = 'erro'; L.erro = e.message; }).then(function(){ desenharLidos(); var el = $('lidos'); if(el) el.scrollIntoView({behavior: 'smooth'}); throw {parar: true}; });
+      }
+      T = t; return pastaCertificados(); }).then(function(p){ return drvGravar(p.id, T.nome, T.base64, T.mime); })
       .then(function(f){ return api('curSalvar', {itens: T.itens, arquivo: {driveId: f.id, nome: T.nome, md5: T.md5}, origem: 'transicao:' + T.id}); })
-      .then(function(r){ R = r; desenhar(); }).catch(function(e){ b.disabled = false; b.textContent = 'Trazer para mim'; erroGeral(e.message); });
+      .then(function(r){ R = r; desenhar(); }).catch(function(e){ if(e && e.parar) return; b.disabled = false; b.textContent = 'Trazer para mim'; erroGeral(e.message); });
   }); });
   document.querySelectorAll('[data-apagar]').forEach(function(b){ b.addEventListener('click', function(){
     if(!confirm('Tirar este certificado da sua lista? O arquivo continua no seu Drive.')) return;
