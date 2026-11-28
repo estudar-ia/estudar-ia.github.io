@@ -30,6 +30,7 @@
 
   function itensMais(prof) {
     return prof ? [['aulas.html', '🏫 Aula por IA'], ['provas.html', '📝 Prova por IA'], ['aulas.html?diario=1', '📋 Preencher o diário automaticamente'],
+      ['progressao.html?docs=1', '📂 Meus certificados'],
       ['progressao.html', '📊 Progressão / Relatório'], ['curriculo.html', '📄 Currículo e Lattes'], ['index.html', '🎙️ Estudar com IA']]
       : [['curriculo.html', '📎 Carregar certificados'], ['index.html', '🎙️ Estudar com IA (Avaliador)'], ['extensao.html', '⏱️ Carga horária de extensão'],
         ['entrevista.html', '💼 Treino de entrevista'], ['curriculo.html', '📄 Currículo e Lattes'], ['aulas.html', '🏫 Aula por IA']];
@@ -38,7 +39,7 @@
     if (!el || !s || !s.logado) return;
     var prof = !!s.professor;
     var atalho = pagina === 'aulas.html' ? (prof ? '<a href="provas.html">Prova por IA</a> · ' : '<a href="curriculo.html">📎 Carregar certificados</a> · ') : '<a href="aulas.html">Aula por IA</a> · ';
-    var lista = itensMais(prof).filter(function (x) { return x[0].split('?')[0] !== pagina || x[0].indexOf('?') !== -1; });
+    var aqui = pagina + location.search; var lista = itensMais(prof).filter(function (x) { return x[0] !== aqui && !(x[0] === pagina && !location.search); });
     el.innerHTML = '<div class="cabU"><button type="button" class="cabSair">Sair</button>' +
       '<span class="cabNome">' + esc(s.nome) + '</span>' + (s.email ? '<span class="cabMail">' + esc(s.email) + (prof ? ' · professor' : ' · conta de aluno') + '</span>' : '') +
       atalho + '<details class="cabMais"><summary>☰ Mais funções</summary><div class="cabLista">' + lista.map(function (x) { return '<a href="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div></details>' +

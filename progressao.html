@@ -80,6 +80,51 @@ function rotuloChave(k){
 }
 // aba que está na tela: uma resposta atrasada do servidor só é desenhada se a aba dela ainda estiver aberta
 var ABA = 'prog';
+// "📂 Meus certificados" (progressao.html?docs=1): uma porta só para todos os comprovantes; cada um vai para Progressão, Relatório e Lattes pela data
+var MODO_CERT = /[?&]docs=1/.test(location.search);
+if(MODO_CERT){
+  document.title = 'Meus certificados — Aula por IA';
+  var h1m = document.querySelector('.cab h1'); if(h1m) h1m.textContent = '📂 Meus certificados';
+  var pm = document.querySelector('.cab p'); if(pm) pm.textContent = 'Carregue aqui todos os seus comprovantes, uma vez só: cada um vai sozinho para a Progressão (pelo ciclo), o Relatório (pelo ano) e o Lattes.';
+  var abm = document.querySelector('.abas'); if(abm) abm.style.display = 'none';
+}
+function desenharCertificados(){
+  var h = htmlDrive();
+  h += '<div class="caixa"><h2>📎 Carregar certificados</h2><p class="aviso" style="margin-top:0">PDF ou foto, vários de uma vez: certificados, declarações, portarias, atas, artigos, relatório de turmas do Portal… A IA lê, diz em que item da RAD cada um entra e com que data; você confere uma vez e salva. Depois disso ele vale para a <b>Progressão</b> (no ciclo em que a data cai), para o <b>Relatório</b> (do ano) e para o <b>Lattes</b>.</p>' +
+    '<input type="file" id="arqComp" accept="application/pdf,image/*" multiple>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0"><input id="impPasta" placeholder="ou cole o link de uma pasta do Drive com os comprovantes" style="flex:1;min-width:220px"><button type="button" class="sec" id="btImpPasta">📁 Importar da pasta</button></div><div id="impPastaMsg" class="aviso"></div>' +
+    '<div class="botoes"><button type="button" class="sec" id="btVarredura">📨 Documentos de outras pessoas em que você aparece</button></div>' +
+    '<div id="varBox"></div><div id="lidoBox"></div></div>';
+  h += '<div class="caixa" id="mcBox"><h2>🗂️ Seus certificados</h2><p class="carregando">Carregando…</p></div>';
+  $('corpo').innerHTML = h;
+  // só os botões desta tela (os mesmos comandos da Progressão)
+  $('arqComp').addEventListener('change', function(){ if(this.files.length) enviarComprovantes(this.files); this.value = ''; });
+  $('btImpPasta').addEventListener('click', function(){ var b = this, link = $('impPasta').value.trim(), m = $('impPastaMsg'); if(!link) return; b.disabled = true; m.innerHTML = '<span class="giro"></span>Buscando os arquivos da pasta…';
+    api('progImportarPasta', {link: link}).then(function(r){ b.disabled = false; var fs = r.arquivos.map(function(o){ return new File([b64ParaBytes(o.dados)], o.nome, {type: o.mime}); });
+      m.innerHTML = '✓ ' + fs.length + ' arquivo(s) de "' + esc(r.origem) + '" vão para a leitura.' + (r.ignorados.length ? '<div>Não importei: ' + r.ignorados.map(esc).join(' · ') + '</div>' : '');
+      if(fs.length) enviarComprovantes(fs); }).catch(function(e){ b.disabled = false; m.innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; }); });
+  ligarV197();
+  if(typeof ligarDrive === 'function') try{ ligarDrive(); }catch(x){}
+  carregarCertificados();
+}
+function carregarCertificados(){
+  api('progMeusCertificados').then(function(x){
+    var box = $('mcBox'); if(!box) return;
+    var docs = x.docs || [], semLattes = docs.filter(function(d){ return d.lattes.indexOf('pronto') !== -1; }).length;
+    var etq = function(t, cor, tit){ return '<span class="chip" style="border-color:' + cor + ';color:' + cor + '" title="' + esc(tit || '') + '">' + t + '</span>'; };
+    var h = '<h2>🗂️ Seus certificados (' + docs.length + ')</h2>' +
+      (semLattes ? '<div class="erro" style="background:#eef3fc;color:var(--navy);border-color:#2E62C6">🎓 <b>' + semLattes + ' certificado(s) ainda não estão no seu Lattes.</b> Abra o <a href="https://lattes.cnpq.br" target="_blank" rel="noopener">Currículo Lattes</a> neste Chrome com a extensão e clique em <b>🎓 Preencher com IA</b>.</div>' : '') +
+      (x.ciclo ? '<p class="aviso" style="margin:0 0 8px">Ciclo atual da progressão: ' + esc(x.ciclo.inicio) + ' a ' + esc(x.ciclo.fim) + '.</p>' : '');
+    h += docs.length ? docs.map(function(d){
+      var lat = d.lattes.indexOf('pronto') !== -1 ? etq('🎓 pronto para o Lattes', '#2E62C6') : d.lattes.indexOf('no') !== -1 ? etq('✓ no Lattes', '#1a7a3c') : d.lattes.indexOf('fora') !== -1 ? etq('🚫 fora do Lattes', '#8a6100', 'coorientação, planejada ou sem nome do aluno') : '';
+      return '<div class="item" style="display:block"><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
+        '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' + (d.noCiclo ? etq('📊 Progressão: ciclo atual', '#1a7a3c') : etq('📊 Progressão: fora do ciclo atual', '#5b6b86')) +
+        (d.anos.length ? etq('📋 Relatório ' + d.anos.join(', '), '#17389C') : '') + lat + '</div>' +
+        '<details style="margin-top:4px"><summary class="aviso" style="cursor:pointer">' + d.itens.length + ' item(ns) da RAD</summary>' + d.itens.map(function(it){ return '<div class="aviso" style="margin:2px 0 0 10px">· ' + descricaoItem(it) + '</div>'; }).join('') + '</details></div>';
+    }).join('') : '<p class="aviso">Nenhum certificado ainda. Carregue o primeiro acima.</p>';
+    box.innerHTML = h;
+  }).catch(function(e){ var box = $('mcBox'); if(box) box.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+}
 function abrir(){
   if(!token){ $('corpo').innerHTML = '<div class="caixa"><p>Entre na sua conta pelo <a href="aulas.html">Aula por IA</a> e volte aqui.</p></div>'; return; }
   api('progAbrir').then(function(r){ R = r; if(ABA === 'prog') desenhar(); }).catch(function(e){ if(ABA === 'prog') $('corpo').innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; });
@@ -99,6 +144,7 @@ document.addEventListener('click', function(ev){
   api('progApontamento', {id: p[0], acao: p[1]}).then(function(x){ R = x; desenhar(); }).catch(function(e){ b.disabled = false; alert(e.message); });
 });
 function desenhar(){
+  if(MODO_CERT && R){ desenharCertificados(); return; }
   var p = R.perfil, per = R.periodo, rs = R.resumo, h = '';
   // ---------- período e pontuação ----------
   if(per){
@@ -252,7 +298,7 @@ function enviarComprovantes(files){
     if(f.size > 10 * 1024 * 1024){ box.insertAdjacentHTML('beforeend', '<div class="erro">' + esc(f.name) + ': grande demais (máx. 10 MB).</div>'); proximo(); return; }
     box.innerHTML = '<p class="carregando">Lendo "' + esc(f.name) + '" com a IA… (uns 20 a 40 s)' + (fila.length ? ' · faltam ' + fila.length : '') + '</p>';
     var b64guardado = '';
-    lerArquivo(f).then(function(b64){ b64guardado = b64; return api('progAnalisar', {nome: f.name, dados: b64, mime: f.type || 'application/pdf'}); })
+    lerArquivo(f).then(function(b64){ b64guardado = b64; return api('progAnalisar', {nome: f.name, dados: b64, mime: f.type || 'application/pdf', todos: MODO_CERT}); })
       .then(function(l){
         if(l.duplicado){
           var d = l.duplicado;
@@ -260,7 +306,7 @@ function enviarComprovantes(files){
             '<div class="botoes"><button type="button" id="btSubst">Substituir</button><button type="button" class="sec" id="btManter">Cancelar (manter o que já está)</button></div></div>';
           $('btManter').addEventListener('click', function(){ box.innerHTML = ''; proximo(); });
           $('btSubst').addEventListener('click', function(){ if(proprio() && d.arquivoId) drvLixeira(d.arquivoId).catch(function(){}); box.innerHTML = '<p class="carregando">Lendo de novo "' + esc(f.name) + '"…</p>';
-            api('progAnalisar', {nome: f.name, dados: b64guardado, mime: f.type || 'application/pdf', substituir: true}).then(function(l2){ LIDO = l2; LIDO.fila = fila; LIDO.arq = f; if(proprio()) LIDO.arquivoUrl = URL.createObjectURL(f); desenharLido(proximo); }).catch(function(e){ box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; proximo(); }); });
+            api('progAnalisar', {nome: f.name, dados: b64guardado, mime: f.type || 'application/pdf', substituir: true, todos: MODO_CERT}).then(function(l2){ LIDO = l2; LIDO.fila = fila; LIDO.arq = f; if(proprio()) LIDO.arquivoUrl = URL.createObjectURL(f); desenharLido(proximo); }).catch(function(e){ box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; proximo(); }); });
           return;
         }
         LIDO = l; LIDO.fila = fila; LIDO.arq = f; if(proprio()) LIDO.arquivoUrl = URL.createObjectURL(f); desenharLido(proximo); })
@@ -402,11 +448,11 @@ function desenharLido(proximo){
     var b = this, itens = coletar(); if(!itens.length){ $('msgLido').innerHTML = '<span class="warn">Marque pelo menos um item.</span>'; return; }
     b.disabled = true; $('msgLido').textContent = 'Salvando…';
     (proprio() && l.arq ? pastaCompDrv().then(function(p){ $('msgLido').innerHTML = '<span class="giro"></span>Gravando no seu Google Drive…'; return drvSalvar(p.id, l.arq.name, l.arq, l.arq.type || 'application/pdf', '', true); })
-      .then(function(g){ var tmp = l.arquivoId; return api('progSalvarItens', {arquivoId: g.id, documento: l.documento, itens: itens, nomeArquivo: g.name}).then(function(r){
+      .then(function(g){ var tmp = l.arquivoId; return api('progSalvarItens', {arquivoId: g.id, documento: l.documento, itens: itens, nomeArquivo: g.name, todos: MODO_CERT}).then(function(r){
         if((l.outrosDocentes || []).length && confirm('Este documento cita também: ' + l.outrosDocentes.join(', ') + '.\n\nGuardar uma cópia na pasta compartilhada da plataforma (por 3 anos) para eles usarem na progressão deles?'))
           lerArquivo(l.arq).then(function(b64){ return api('progCompartilharBytes', {tmpId: tmp, nome: l.arq.name, dados: b64, mime: l.arq.type || 'application/pdf', documento: l.documento, itens: itens}); }).catch(function(){});
         return r; }); })
-    : api('progSalvarItens', {arquivoId: l.arquivoId, documento: l.documento, itens: itens})).then(function(r){ var resto = LIDO && LIDO.fila; LIDO = null; box.innerHTML = '<p class="ok" style="margin:8px 0 0">✓ Salvo: ' + itens.length + ' item(ns) de "' + esc(l.documento || l.arquivoNome) + '" entraram na sua RAD.</p>'; atualizarParcial(r); if(resto && resto.length) enviarComprovantes(resto); })
+    : api('progSalvarItens', {arquivoId: l.arquivoId, documento: l.documento, itens: itens, todos: MODO_CERT})).then(function(r){ var resto = LIDO && LIDO.fila; LIDO = null; box.innerHTML = '<p class="ok" style="margin:8px 0 0">✓ Salvo: ' + itens.length + ' item(ns) de "' + esc(l.documento || l.arquivoNome) + '" entraram na sua RAD.</p>'; atualizarParcial(r); if(resto && resto.length) enviarComprovantes(resto); })
       .catch(function(e){ b.disabled = false; $('msgLido').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   });
 }
@@ -1505,7 +1551,7 @@ document.addEventListener('click', function(ev){
 });
 abrir();
 </script>
-<script src="cabecalho.js?v=4"></script>
+<script src="cabecalho.js?v=5"></script>
 <script src="avisos.js?v=6"></script>
 </body>
 </html>
