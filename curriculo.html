@@ -365,6 +365,11 @@ function desenhar(){
       : '<p class="aviso">Faça os passos 1 e 2 para liberar.</p>') +
     '<div id="msgLer"></div><div id="lidos"></div>' +
     '<p class="aviso" style="margin:12px 0 0">Certificado com o nome de <b>outras pessoas</b> (de grupo, por exemplo): uma cópia fica numa pasta de transição da plataforma, e só quem está no certificado consegue ver e trazer para a própria conta.</p></div>';
+  // certificados que chegaram de outras partes (Sistema de Extensão): conferir e guardar
+  var pend = R.pendentes || [];
+  if(pend.length) h += '<div class="caixa" style="border-color:var(--azul)"><h2>📥 Para conferir (' + pend.length + ')</h2><p class="aviso" style="margin-top:0">Certificados que você enviou em outra parte da plataforma (ex.: Sistema de Extensão). Confira para guardar no seu Drive e no seu currículo.</p>' +
+    pend.map(function(p){ return '<div class="linha"><div><b>' + esc(p.nome) + '</b><div class="aviso">' + esc(p.origem === 'extensao' ? 'Sistema de Extensão' : p.origem) + (p.info ? ' · ' + esc(p.info) : '') + '</div></div><div class="botoes" style="margin:0">' +
+      '<button type="button" class="mini" data-pend="' + esc(p.id) + '"' + (pode ? '' : ' disabled title="Faça os passos 1 e 2"') + '>Conferir e guardar</button><button type="button" class="link" data-pend-fora="' + esc(p.id) + '">descartar</button></div></div>'; }).join('') + '</div>';
   // 4. transição
   if(R.transicao.length) h += '<div class="caixa" style="border-color:var(--ocre)"><h2>📨 Certificados em que você aparece</h2><p class="aviso" style="margin-top:0">Um colega enviou um certificado que tem o seu nome. Traga para a sua lista e o seu Drive, ou dispense se não for você.</p>' +
     R.transicao.map(function(t){ return '<div class="linha"><div><b>' + esc(t.titulos.join(' · ') || t.arquivoNome) + '</b><div class="aviso">' + esc(t.pessoas.join(', ')) + '</div></div><div class="botoes" style="margin:0">' +
@@ -542,7 +547,7 @@ function salvarLido(k, b){
   pastaCertificados().then(function(p){ return drvGravar(p.id, L.nome, L.b64, L.mime); }).then(function(f){
     $('msgL' + k).innerHTML = '<p class="carregando">Salvando na sua lista…</p>';
     var outros = itens.some(function(x){ return x.pessoas.some(function(n){ return !mesmoNome(R.nome, n); }); });
-    return api('curSalvar', {itens: itens, arquivo: {driveId: f.id, nome: L.nome, md5: L.r.md5}, base64: outros && !L.origem ? L.b64 : '', mime: L.mime, origem: L.origem || ''});
+    return api('curSalvar', {itens: itens, arquivo: {driveId: f.id, nome: L.nome, md5: L.r.md5}, base64: outros && (!L.origem || /^pendente:/.test(L.origem)) ? L.b64 : '', mime: L.mime, origem: L.origem || ''});
   }).then(function(r){ R = r; L.estado = 'salvo'; L.b64 = ''; desenhar(); })
     .catch(function(e){ b.disabled = false; $('msgL' + k).innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
 }
@@ -566,6 +571,18 @@ function ligar(){
   var bp = $('btAbrirPasta'); if(bp) bp.addEventListener('click', function(){ var w = window.open('', '_blank'); pastaCertificados().then(function(p){ if(w) w.location = p.webViewLink || 'https://drive.google.com'; }).catch(function(e){ if(w) w.close(); erroGeral(e.message); }); });
   var bx = $('btDesligar'); if(bx) bx.addEventListener('click', function(){ try{ localStorage.removeItem('cur_drive'); if(GDRV.token) google.accounts.oauth2.revoke(GDRV.token, function(){}); }catch(e){} GDRV.token = null; GDRV.pastas = {}; desenhar(); });
   var ia = $('inArq'); if(ia) ia.addEventListener('change', function(){ carregarArquivos(ia.files); ia.value = ''; });
+  document.querySelectorAll('[data-pend]').forEach(function(b){ b.addEventListener('click', function(){
+    b.disabled = true; b.textContent = 'Lendo…';
+    api('curPendente', {id: b.dataset.pend, acao: 'trazer'}).then(function(t){
+      var L = {nome: t.nome, mime: t.mime, b64: t.base64, estado: 'lendo', origem: 'pendente:' + t.id}; LIDOS.push(L); desenharLidos();
+      return api('curLer', {base64: t.base64, mime: t.mime}).then(function(r){ L.r = r; L.estado = 'lido'; }).catch(function(e){ L.estado = 'erro'; L.erro = e.message; });
+    }).then(function(){ desenharLidos(); b.textContent = 'confira abaixo'; var el = $('lidos'); if(el) el.scrollIntoView({behavior: 'smooth'}); })
+      .catch(function(e){ b.disabled = false; b.textContent = 'Conferir e guardar'; erroGeral(e.message); });
+  }); });
+  document.querySelectorAll('[data-pend-fora]').forEach(function(b){ b.addEventListener('click', function(){
+    if(!confirm('Descartar este certificado daqui? (No Sistema de Extensão ele continua.)')) return;
+    api('curPendente', {id: b.dataset.pendFora, acao: 'descartar'}).then(function(r){ R = r; desenhar(); }).catch(function(e){ erroGeral(e.message); });
+  }); });
   document.querySelectorAll('[data-dispensar]').forEach(function(b){ b.addEventListener('click', function(){ b.disabled = true; api('curDispensar', {id: b.dataset.dispensar}).then(function(r){ R = r; desenhar(); }).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }); });
   document.querySelectorAll('[data-trazer]').forEach(function(b){ b.addEventListener('click', function(){
     b.disabled = true; b.textContent = 'Trazendo…'; var T;

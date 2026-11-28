@@ -1106,6 +1106,15 @@ function arquivoSelecionado() {
   }
 }
 
+// o certificado também vai para o Currículo do aluno no Aula por IA (ele confere lá e o arquivo passa a valer para Lattes e currículo)
+function guardarNoCurriculo(base64, mime, nome, tipo, horas) {
+  if (!tokenSite) return;
+  fetch('https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ acao: 'curGuardarPendente', dados: { token: tokenSite, base64: base64, mime: mime, nome: nome, origem: 'extensao', info: String(tipo || '') + (horas ? ' · ' + horas + ' h declaradas' : '') } }) })
+    .then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) { var m = document.getElementById('env-msg'); if (m) m.insertAdjacentHTML('beforeend', '<div style="margin-top:6px;font-size:13px">📄 Uma cópia foi para o seu <a href="curriculo.html">Currículo</a>, para usar também no Lattes e no currículo para empresas.</div>'); }
+    }).catch(function () {});
+}
 function enviarDocumento() {
   if (!usuarioLogado) return;
   const tipo      = document.getElementById('env-tipo').value;
@@ -1130,6 +1139,7 @@ function enviarDocumento() {
         if (!ok(res)) return;
         if (res.sucesso) {
           mostrarMsg('env-msg', '✅ ' + res.mensagem, 'sucesso');
+          guardarNoCurriculo(base64, arquivo.type, arquivo.name, tipo, horas);
 
           // Reset form
           document.getElementById('env-tipo').value = '';
