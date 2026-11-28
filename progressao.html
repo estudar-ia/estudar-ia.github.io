@@ -100,6 +100,9 @@ function htmlPreparo(){
   var ch = R.temChave
     ? '<div class="caixa" style="border-color:var(--verde)"><b class="ok">🔑 Chave do Gemini cadastrada.</b> <span class="aviso">A IA lê os certificados com as chaves das suas <a href="aulas.html?aba=cfg">Configurações</a> (lá você troca ou acrescenta).</span></div>'
     : '<div class="caixa" style="border-color:var(--ocre)"><b>🔑 Cadastre a sua chave do Gemini</b><p class="aviso" style="margin:4px 0 0">É ela que a IA usa para ler os certificados (grátis, sem cartão). Abra o <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>, clique em <b>Create API key</b>, copie a chave (começa com AIza) e cole em <a href="aulas.html?aba=cfg"><b>Configurações</b></a>. Depois volte aqui.</p></div>';
+  // pasta compartilhada da plataforma (e admin): mostra onde os arquivos ficam
+  if(!dr) dr = '<div class="caixa" style="border-color:var(--verde)"><b class="ok">📁 Pasta no Google Drive pronta.</b> <span class="aviso">Os certificados vão para a pasta da sua Progressão, separados por ciclo, na subpasta "Comprovantes (Aula por IA)".</span>' +
+    (R.pastaUrl ? ' <a href="' + esc(R.pastaUrl) + '" target="_blank" rel="noopener">📁 Abrir a pasta</a>' : '') + '</div>';
   var tudo = ch + dr;
   return ok ? '<details class="caixa" style="padding:10px 14px"><summary style="cursor:pointer"><b class="ok">✓ Chave do Gemini e Google Drive prontos</b> <span class="aviso">(ver ou trocar)</span></summary>' + tudo + '</details>' : tudo;
 }
@@ -1596,7 +1599,7 @@ document.addEventListener('click', function(ev){
 });
 abrir();
 </script>
-<script src="cabecalho.js?v=5"></script>
+<script src="cabecalho.js?v=6"></script>
 <script src="avisos.js?v=6"></script>
 </body>
 </html>

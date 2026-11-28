@@ -1112,7 +1112,7 @@ function guardarNoCurriculo(base64, mime, nome, tipo, horas) {
   fetch('https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ acao: 'curGuardarPendente', dados: { token: tokenSite, base64: base64, mime: mime, nome: nome, origem: 'extensao', info: String(tipo || '') + (horas ? ' · ' + horas + ' h declaradas' : '') } }) })
     .then(function (r) { return r.json(); }).then(function (j) {
-      if (j && j.ok) { var m = document.getElementById('env-msg'); if (m) m.insertAdjacentHTML('beforeend', '<div style="margin-top:6px;font-size:13px">📄 Uma cópia foi para o seu <a href="curriculo.html">Currículo</a>, para usar também no Lattes e no currículo para empresas.</div>'); }
+      if (j && j.ok) { var m = document.getElementById('env-msg'); if (m) m.insertAdjacentHTML('beforeend', '<div style="margin-top:6px;font-size:13px">📂 Uma cópia foi para os seus <a href="curriculo.html?docs=1">Meus certificados</a>, para usar também no Lattes e no currículo para empresas.</div>'); }
     }).catch(function () {});
 }
 function enviarDocumento() {
