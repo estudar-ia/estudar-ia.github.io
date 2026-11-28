@@ -386,7 +386,7 @@ function desenhar(){
     '<li>No Chrome, digite <b>chrome://extensions</b> na barra de endereço e ligue o <b>Modo do desenvolvedor</b> (canto superior direito).</li>' +
     '<li>Clique em <b>Carregar sem compactação</b> e escolha a pasta descompactada.</li>' +
     '<li>Abra esta página (Aula por IA) neste mesmo Chrome, já logado: é assim que a extensão fica ligada à sua conta.</li></ol></details>' +
-    '<p style="margin:10px 0 0;font-size:14px"><b>Usar:</b> entre no <a class="link" href="https://lattes.cnpq.br" target="_blank" rel="noopener">Lattes</a> › Atualizar currículo. No canto da tela aparece <b>🎓 Aula por IA</b> com os seus certificados e onde cada um entra; clique em <b>Abrir e preencher</b>, confira e clique em <b>Salvar</b>. O certificado fica marcado aqui como <span class="tag t-ok">no Lattes</span>.</p>' +
+    '<p style="margin:10px 0 0;font-size:14px"><b>Usar:</b> entre no <a class="link" href="https://lattes.cnpq.br" target="_blank" rel="noopener">Lattes</a> › Atualizar currículo. No canto da tela aparece <b>🎓 Preencher com IA</b> com os seus certificados e onde cada um entra; clique em <b>Abrir e preencher</b>, confira e clique em <b>Salvar</b>. O certificado fica marcado aqui como <span class="tag t-ok">no Lattes</span>.</p>' +
     '<p class="aviso" style="margin:6px 0 0">Monitoria, iniciação científica, estágio, extensão e voluntariado entram em "Atuação profissional": a extensão preenche o vínculo e a atividade; só a <b>instituição</b> você escolhe na busca do CNPq (o nome já vem digitado).</p></div>';
   $('corpo').innerHTML = h;
   ligar();
@@ -601,7 +601,7 @@ function etiquetaLt(i){
 }
 document.addEventListener('click', function(e){
   var b = e.target && e.target.closest ? e.target.closest('[data-lt]') : null; if(!b) return;
-  if(!b.dataset.on && !confirm('Marcar como JÁ LANÇADO no seu Lattes?\n\nIsto só anota aqui na plataforma; não envia nada ao Lattes. Para lançar, use o botão 🎓 Aula por IA dentro do Lattes (Abrir e preencher).')) return;
+  if(!b.dataset.on && !confirm('Marcar como JÁ LANÇADO no seu Lattes?\n\nIsto só anota aqui na plataforma; não envia nada ao Lattes. Para lançar, use o botão 🎓 Preencher com IA dentro do Lattes (Abrir e preencher).')) return;
   b.disabled = true;
   api('curLattesMarcar', {id: b.dataset.lt, secao: b.dataset.on ? 'tudo' : 'marcado', desfazer: !!b.dataset.on}).then(function(){ return api('curAbrir'); })
     .then(function(r){ R = r; desenhar(); }).catch(function(x){ b.disabled = false; erroGeral(x.message); });
