@@ -345,7 +345,8 @@ function desenhar(){
   var h = '';
   // 1. chave do Gemini do próprio aluno
   h += '<div class="caixa"><h2>1 · Sua chave do Gemini ' + (R.temChave ? '<span class="tag t-ok">cadastrada</span>' : '') + '</h2>';
-  if(R.temChave) h += '<p>Chave cadastrada: <b>' + esc(R.chaveFinal) + '</b>. É ela que a IA usa para ler os seus certificados.</p><div class="botoes" style="margin-top:0"><button type="button" class="link" id="btTrocarChave">trocar a chave</button><button type="button" class="link" id="btTirarChave">remover</button></div><div id="boxChave" class="oculto">' + caixaChave() + '</div>';
+  if(R.temChave && R.chaveOrigem === 'professor') h += '<p>A IA usa as <b>chaves do Gemini que você já cadastrou nas Configurações</b> de professor. Não precisa cadastrar outra.</p>';
+  else if(R.temChave) h += '<p>Chave cadastrada: <b>' + esc(R.chaveFinal) + '</b>. É ela que a IA usa para ler os seus certificados.</p><div class="botoes" style="margin-top:0"><button type="button" class="link" id="btTrocarChave">trocar a chave</button><button type="button" class="link" id="btTirarChave">remover</button></div><div id="boxChave" class="oculto">' + caixaChave() + '</div>';
   else h += '<div class="convite"><p style="margin:0 0 6px"><b>Por que a chave?</b> A leitura dos certificados usa a inteligência artificial do Google. Com a sua própria chave (gratuita) você usa quanto precisar, sem depender da cota da turma.</p>' +
     '<ol style="margin:0 0 6px 20px;padding:0"><li>Abra o <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> e entre com a sua conta Google.</li>' +
     '<li>Clique em <b>Create API key</b> (Criar chave de API). Se pedir, aceite os termos e escolha ou crie um projeto.</li>' +
