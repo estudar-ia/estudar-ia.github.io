@@ -153,11 +153,12 @@ function carregarCertificados(){
       return '<div class="item" style="display:block" data-busca="' + esc(busca) + '" data-tags="' + esc(tags.join(' ')) + '"><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
         '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' + (d.noCiclo ? etq('📊 Progressão: ciclo atual', '#1a7a3c') : etq('📊 Progressão: fora do ciclo atual', '#5b6b86')) +
         (d.anos.length ? etq('📋 Relatório ' + d.anos.join(', '), '#17389C') : '') + lat + '</div>' +
-        '<details style="margin-top:4px"' + (d.itens.some(function(it){ return it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2; }) ? ' open' : '') + '><summary class="aviso" style="cursor:pointer">' + d.itens.length + ' item(ns) da RAD · conferir ou corrigir</summary>' + d.itens.map(function(it){ MC_ITENS[it.id] = it; return '<div class="aviso" data-certrow="' + esc(it.id) + '" style="margin:2px 0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">· ' + descricaoItem(it) + '</span>' + (typeof botaoPapel === 'function' ? botaoPapel(it) : '') + '<button type="button" class="link" data-certedit="' + esc(it.id) + '">✏️ corrigir</button></div>'; }).join('') + '</details></div>';
+        '<details style="margin-top:4px"' + (d.itens.some(function(it){ return it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2; }) ? ' open' : '') + '><summary class="aviso" style="cursor:pointer">' + d.itens.length + ' item(ns) da RAD · conferir ou corrigir</summary>' + d.itens.map(function(it){ MC_ITENS[it.id] = it; return '<div class="aviso" data-certrow="' + esc(it.id) + '" style="margin:2px 0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">· ' + descricaoItem(it) + etiquetaContestacao(it) + '</span>' + (typeof botaoPapel === 'function' ? botaoPapel(it) : '') + '<button type="button" class="link" data-certedit="' + esc(it.id) + '">✏️ corrigir</button><button type="button" class="link" data-certcont="' + esc(it.id) + '" title="' + esc(TXT_CONTESTAR) + '">⚖️ contestar</button></div>'; }).join('') + '</details></div>';
     }).join('') + '<p class="aviso" data-fnada style="display:none">Nenhum certificado com essa busca ou filtro.</p>' : '<p class="aviso">Nenhum certificado ainda. Carregue o primeiro acima.</p>';
     box.innerHTML = h;
     ligarFiltroMC(box);
     box.querySelectorAll('[data-certedit]').forEach(function(b){ b.addEventListener('click', function(){ editarCertificado(b.dataset.certedit); }); });
+    box.querySelectorAll('[data-certcont]').forEach(function(b){ b.addEventListener('click', function(){ contestarCertificado(b.dataset.certcont); }); });
   }).catch(function(e){ var box = $('mcBox'); if(box) box.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
 }
 /* ---- Meus certificados: busca e filtros (no próprio aparelho) ---- */
@@ -192,6 +193,35 @@ function ligarFiltroMC(box){
   aplicarFiltroMC(box);
 }
 var MC_ITENS = {};
+// ⚖️ Contestar: o mesmo sistema da avaliação da CCO (a IA confere nas regras; se procede, corrige e aprende; se não, você pode manter)
+var TXT_CONTESTAR = 'Contestar: discorda da IA? Explique com a regra ou o documento. A IA confere nas normas do CEFET: se você tiver razão, ela corrige e aprende; se não, explica por quê e você pode manter a sua decisão (fica marcada).';
+function etiquetaContestacao(it){
+  var c = (it.dados || {})._contestacao; if(!c) return '';
+  return c.resultado === 'aceita' ? ' <span class="chip" style="border-color:#1a7a3c;color:#1a7a3c" title="' + esc('Contestado em ' + c.em + ': ' + c.motivo + (c.explicacao ? ' — ' + c.explicacao : '')) + '">⚖️ corrigido após contestação</span>'
+    : ' <span class="chip" style="border-color:#8a6100;color:#8a6100" title="' + esc('Em ' + c.em + ' a IA não concordou (' + (c.explicacao || 'sem detalhes') + '); o docente manteve: ' + c.motivo) + '">⚖️ mantido pelo docente, contra a IA</span>';
+}
+function contestarCertificado(id){
+  var it = MC_ITENS[id], el = document.querySelector('[data-certrow="' + id + '"]'); if(!it || !el) return;
+  var cx = document.createElement('div'); cx.style.cssText = 'flex-basis:100%;background:var(--bloco);border-radius:10px;padding:8px 10px;margin:4px 0';
+  cx.innerHTML = '<p class="aviso" style="margin:0 0 6px"><b>⚖️ Contestar</b> · ' + esc(TXT_CONTESTAR) + '</p>' +
+    '<textarea data-cjust rows="3" style="width:100%" placeholder="Ex.: Esta declaração de banca de TCC conta no item de bancas, não no de orientação (planilha RAD, aba Orientações). / A data certa é 12/03/2025, está no rodapé do certificado."></textarea>' +
+    '<div class="botoes" style="margin:4px 0 0"><button type="button" data-cenv>Enviar para a IA conferir</button><button type="button" class="link" data-ccanc>cancelar</button></div><div data-cmsg></div>';
+  el.appendChild(cx); cx.querySelector('[data-cjust]').focus();
+  cx.querySelector('[data-ccanc]').addEventListener('click', function(){ cx.remove(); });
+  cx.querySelector('[data-cenv]').addEventListener('click', function(){
+    var b = this, just = cx.querySelector('[data-cjust]').value.trim(), m = cx.querySelector('[data-cmsg]');
+    if(just.length < 8){ m.innerHTML = '<p class="erro">Escreva o motivo (qual regra, qual documento).</p>'; return; }
+    b.disabled = true; m.innerHTML = '<p class="aviso"><span class="giro"></span>A IA está conferindo a sua justificativa nas regras do CEFET…</p>';
+    api('progContestarItem', {id: id, justificativa: just}).then(function(r){
+      if(r.procede){ m.innerHTML = '<p class="ok">✓ Você tinha razão: o item foi corrigido. ' + esc(r.explicacao) + (r.regra ? '<br><span class="aviso">Aprendido para as próximas leituras: ' + esc(r.regra) + '</span>' : '') + '</p>'; setTimeout(carregarCertificados, 2500); return; }
+      m.innerHTML = '<p class="warn">A IA não concordou: ' + esc(r.explicacao) + '</p><div class="botoes" style="margin:4px 0 0"><button type="button" class="sec" data-cmanter>Manter a minha decisão e corrigir eu mesmo</button><button type="button" class="link" data-cdesiste>deixar como está</button></div>';
+      m.querySelector('[data-cdesiste]').addEventListener('click', function(){ cx.remove(); });
+      m.querySelector('[data-cmanter]').addEventListener('click', function(){ var b2 = this; b2.disabled = true;
+        api('progContestarItem', {id: id, justificativa: just, forcar: true}).then(function(){ MC_ITENS[id].dados = MC_ITENS[id].dados || {}; MC_ITENS[id].dados._contestacao = {resultado: 'professor', em: 'hoje', motivo: just};
+          editarCertificado(id); }).catch(function(e){ b2.disabled = false; m.insertAdjacentHTML('beforeend', '<p class="erro">' + esc(e.message) + '</p>'); }); });
+    }).catch(function(e){ b.disabled = false; m.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+  });
+}
 // corrigir um item já salvo (mesmo editor da Progressão; vale para documento de qualquer ciclo)
 function editarCertificado(id){
   var it = MC_ITENS[id], el = document.querySelector('[data-certrow="' + id + '"]'); if(!it || !el) return;
@@ -1535,7 +1565,7 @@ function desenharCCOAval(a){
   $('ccoVoltar').addEventListener('click', abrirCCO);
   // contestar a avaliação da IA numa linha: a IA confere a justificativa nas regras; se procede, corrige e aprende
   document.querySelectorAll('[data-contestar]').forEach(function(b){ b.addEventListener('click', function(){
-    var just = window.prompt('Por que a avaliação da IA nesta linha está errada? Cite a regra ou o documento (ex.: "artigo vale por 3 anos, está na aba Pesquisa da RAD").');
+    var just = window.prompt('⚖️ Contestar\n\nPor que a avaliação da IA nesta linha está errada? Cite a regra ou o documento (ex.: "artigo vale por 3 anos, está na aba Pesquisa da RAD").\n\nA IA confere nas normas do CEFET: se você tiver razão, ela corrige e aprende; se não, explica por quê e você pode manter a sua decisão.');
     if(!just || just.trim().length < 8) return;
     var m = $('ccoAvMsg'); b.disabled = true; m.innerHTML = '<p class="aviso"><span class="giro"></span>A IA está conferindo sua justificativa nas regras da CPPD…</p>';
     apiCCO('progCCOContestar', {id: a.id, indice: Number(b.dataset.contestar), justificativa: just}).then(function(r){
@@ -1601,7 +1631,7 @@ function htmlRelCCO0(r){
     ls.map(function(l, i){ return {l: l, i: i}; }).sort(function(a, b){ return (a.l.situacao === 'ok') - (b.l.situacao === 'ok'); }).map(function(o){ var l = o.l;
       return '<tr><td>' + esc(NOMES_AREA[l.area] || l.area) + '</td><td>' + esc(l.item) + '</td><td>' + num(l.declarado) + '</td><td>' + num(l.conferido) + '</td><td class="' + SIT_COR[l.situacao] + '">' + SIT_ICO[l.situacao] + ' ' +
         esc((l.comprovante ? l.comprovante + ' · ' : '') + l.obs) + (l.revisao ? '<div class="aviso">' + esc(l.revisao) + '</div>' : '') +
-        (r.verificado ? ' <button type="button" class="link" data-contestar="' + o.i + '" title="Discordo do que a IA disse nesta linha">✏ contestar</button>' : '') + '</td></tr>'; }).join('') + '</table></div></details>';
+        (r.verificado ? ' <button type="button" class="link" data-contestar="' + o.i + '" title="' + esc(TXT_CONTESTAR) + '">⚖️ contestar</button>' : '') + '</td></tr>'; }).join('') + '</table></div></details>';
   if(r.regrasConferidas) h += '<p class="aviso" style="margin:6px 0">🔎 Conferência das regras: ' + r.regrasConferidas.linhas + ' linha(s) conferidas uma a uma' + (r.regrasConferidas.falhou ? ' — não conseguiu terminar desta vez (a avaliação seguiu com as 2 primeiras etapas)' : r.regrasConferidas.mudaram ? ', ' + r.regrasConferidas.mudaram + ' corrigida(s): ' + esc(r.regrasConferidas.resumo) : ', nenhuma mudança') + '.</p>';
   if((r.pendencias || []).length) h += '<p style="margin:8px 0 2px"><b>Pendências</b></p><ul style="margin:0;padding-left:20px">' + r.pendencias.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
   var ign = (r.ignorados || []).filter(function(n){ return !/\.xlsx?$/i.test(n); });
