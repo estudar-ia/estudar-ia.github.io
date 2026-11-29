@@ -150,6 +150,9 @@ function carregarCertificados(){
       var tags = [d.noCiclo ? 'ciclo' : 'foraciclo'].concat(d.lattes.indexOf('pronto') !== -1 ? ['lpronto'] : [], d.lattes.indexOf('no') !== -1 ? ['lno'] : [], d.lattes.indexOf('fora') !== -1 ? ['lfora'] : [],
         d.itens.some(function(it){ return it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2; }) ? ['semPapel'] : [], d._anos.map(function(a){ return 'a' + a; }));
       var busca = semAcentoMC([d.documento, d.arquivoNome].concat(d.itens.map(function(it){ var dd = it.dados || {}; return Object.keys(dd).filter(function(k){ return k.charAt(0) !== '_'; }).map(function(k){ return dd[k]; }).join(' ') + ' ' + (it.chave || ''); }), d._anos).join(' '));
+      if(d.anexoDe){ MC_DOCS['ANX:' + d.arquivoId] = d;
+        return '<div class="item" style="display:block" data-busca="' + esc(semAcentoMC(d.documento + ' ' + (d.arquivoNome || '') + ' ' + d.anexoDe.documento)) + '" data-tags="' + (d.noCiclo ? 'ciclo' : 'foraciclo') + '"><button type="button" class="link" data-certdel="ANX:' + esc(d.arquivoId) + '" title="Tirar este comprovante extra" style="float:right;color:#8a1c1c">🗑️ excluir</button><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
+          '<div class="aviso" style="margin-top:4px">📎 Comprovante extra de: <b>' + esc(d.anexoDe.documento) + '</b> (mesma atividade, não soma pontos de novo)</div></div>'; }
       MC_DOCS[d.itens.map(function(it){ return it.id; }).join(',')] = d;
       return '<div class="item" style="display:block" data-busca="' + esc(busca) + '" data-tags="' + esc(tags.join(' ')) + '"><button type="button" class="link" data-certdel="' + esc(d.itens.map(function(it){ return it.id; }).join(',')) + '" title="Excluir este documento (carregou errado)" style="float:right;color:#8a1c1c">🗑️ excluir</button><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
         '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' + (d.noCiclo ? etq('📊 Progressão: ciclo atual', '#1a7a3c') : etq('📊 Progressão: fora do ciclo atual', '#5b6b86')) +
@@ -198,6 +201,9 @@ var MC_ITENS = {}, MC_DOCS = {};
 // 🗑️ excluir um documento carregado errado: some da Progressão, do Relatório e do Lattes da plataforma; o arquivo vai para a lixeira do Drive
 function excluirCertificado(b, d){
   if(!d) return;
+  if(d.anexoDe){ if(!confirm('Tirar "' + d.documento + '" (comprovante extra de "' + d.anexoDe.documento + '")?\n\nO arquivo vai para a lixeira do Google Drive (30 dias). A atividade continua.')) return;
+    b.disabled = true; (proprio() ? drvLixeira(d.arquivoId).catch(function(){}) : Promise.resolve()).then(function(){ return api('progAnexarComprovante', {itemId: d.anexoDe.itemId, arquivoId: d.arquivoId, remover: true}); })
+      .then(function(){ carregarCertificados(); }).catch(function(e){ b.disabled = false; alert(e.message); }); return; }
   if(!confirm('Excluir "' + d.documento + '"?\n\n' + d.itens.length + ' item(ns) da RAD saem da Progressão, do Relatório e da lista do Lattes da plataforma (nada é apagado do seu Currículo Lattes).\n\nO arquivo vai para a lixeira do Google Drive (dá para recuperar por 30 dias).')) return;
   b.disabled = true; b.textContent = 'Excluindo…';
   var lix = (proprio() && d.arquivoId) ? drvLixeira(d.arquivoId).catch(function(){}) : Promise.resolve();
@@ -531,7 +537,7 @@ function htmlParecidos(l){
     Object.keys(porItem).map(function(i){ var it = l.itens[i] || {}, d = it.dados || {};
       return '<div style="margin-top:6px"><b>Item ' + (Number(i) + 1) + '</b> <span class="aviso">(' + esc(d.disciplina || d.nome || d.descricao || it.chave || '') + ')</span> parece com:' +
         porItem[i].map(function(p){ return '<div>• ' + esc(p.desc) + ' <span class="aviso">— ' + esc(p.origem === 'plataforma' ? 'Projeto Final da plataforma' : (p.arquivoNome || p.documento || 'lançado à mão')) + ' · ' + String(p.pts).replace('.', ',') + ' pts</span>' +
-          (p.url ? ' <a href="' + esc(p.url) + '" target="_blank" rel="noopener">abrir o que já está</a>' : '') + '</div>'; }).join('') + '</div>'; }).join('') +
+          (p.url ? ' <a href="' + esc(p.url) + '" target="_blank" rel="noopener">abrir o que já está</a>' : '') + (p.id && !/^P:/.test(p.id) ? ' <button type="button" class="link" data-anexar="' + esc(p.id) + '" title="É a mesma atividade (renovação, certificado de apresentação…): o documento fica guardado junto, sem somar pontos de novo">📎 guardar como comprovante desta mesma atividade</button>' : '') + '</div>'; }).join('') + '</div>'; }).join('') +
     '<div style="margin-top:6px"><a href="' + esc(l.arquivoUrl) + '" target="_blank" rel="noopener">abrir o documento novo</a></div></div>';
 }
 function desenharLido(proximo){
@@ -571,6 +577,13 @@ function desenharLido(proximo){
     if(cola) cola.addEventListener('paste', function(ev){ var its = (ev.clipboardData || {}).items || []; for(var q = 0; q < its.length; q++){ if(its[q].type.indexOf('image/') === 0){ ev.preventDefault(); enviarPrint(its[q].getAsFile()); return; } } });
     var arq = box.querySelector('[data-ixarq="' + i + '"]'); if(arq) arq.addEventListener('change', function(){ if(this.files[0]) enviarPrint(this.files[0]); });
   });
+  box.querySelectorAll('[data-anexar]').forEach(function(b){ b.addEventListener('click', function(){
+    b.disabled = true; $('msgLido').innerHTML = '<span class="giro"></span>Guardando junto da atividade…';
+    var sobe = (proprio() && l.arq) ? pastaCompDrv().then(function(p){ return drvSalvar(p.id, l.arq.name, l.arq, l.arq.type || 'application/pdf', '', true); }).then(function(f){ return f.id; }) : Promise.resolve(l.arquivoId);
+    sobe.then(function(arqId){ return api('progAnexarComprovante', {itemId: b.dataset.anexar, arquivoId: arqId, arquivoNome: l.arquivoNome || (l.arq && l.arq.name) || '', documento: l.documento || ''}); })
+      .then(function(){ LIDO = null; box.innerHTML = '<p class="ok">📎 Guardado como comprovante da mesma atividade (sem somar pontos de novo).</p>'; if(typeof carregarCertificados === 'function' && MODO_CERT) carregarCertificados(); if(proximo) setTimeout(proximo, 800); })
+      .catch(function(e){ b.disabled = false; $('msgLido').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
+  }); });
   $('btDescLido').addEventListener('click', function(){ api('progDescartar', {arquivoId: l.arquivoId}).catch(function(){}); LIDO = null; box.innerHTML = ''; if(proximo) proximo(); });
   $('btSalvarLido').addEventListener('click', function(){
     var b = this, itens = coletar(); if(!itens.length){ $('msgLido').innerHTML = '<span class="warn">Marque pelo menos um item.</span>'; return; }
