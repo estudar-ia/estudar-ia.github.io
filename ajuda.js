@@ -17,6 +17,21 @@
     try { return localStorage.getItem('ip_token') || sessionStorage.getItem('ip_token') || localStorage.getItem('ext_token') || sessionStorage.getItem('ext_token') ? 'aparelho' : ''; } catch (e) { return ''; }
   }
   var SEM_CAB = ['index.html', 'extensao.html', ''];
+  var BACKEND = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
+  function tokenConta() { try { return localStorage.getItem('ip_token') || sessionStorage.getItem('ip_token') || ''; } catch (e) { return ''; } }
+  function chamar(acao, dados) {
+    dados = dados || {}; dados.token = tokenConta();
+    return fetch(BACKEND, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: acao, dados: dados }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.erro) || 'falhou'); return j.resultado; });
+  }
+  // "já viu" fica na CONTA (servidor): em qualquer computador da faculdade o tutorial não toca de novo.
+  // Enquanto a conta não responde, não decide nada (até 10 s; depois disso usa o que está neste aparelho).
+  var REMOTO = null, inicioRemoto = Date.now(), pedindo = false;
+  function carregarRemoto() {
+    if (REMOTO || pedindo || !tokenConta()) return; pedindo = true;
+    chamar('ajudaLer').then(function (m) { REMOTO = m || {}; }).catch(function () { REMOTO = {}; }).then(function () { pedindo = false; });
+  }
+  function marcarConta(chave, visto) { if (!tokenConta()) return; chamar('ajudaMarcar', { chave: chave, visto: !!visto }).then(function (m) { if (m) REMOTO = m; }).catch(function () { /* fica o deste aparelho */ }); }
   function ler(k) { try { return JSON.parse(localStorage.getItem('ajuda:' + k) || 'null'); } catch (e) { return null; } }
   function gravar(k, v) { try { localStorage.setItem('ajuda:' + k, JSON.stringify(v)); } catch (e) { /* segue */ } }
 
@@ -96,6 +111,8 @@
     ativo.foco.remove(); ativo.card.remove(); window.removeEventListener('resize', ativo.pos); window.removeEventListener('scroll', ativo.pos, true);
     var t = ativo.tour; ativo = null;
     var s = ler(t.chave + ':' + quem()) || {}; s.visto = Date.now(); s.ultima = Date.now(); gravar(t.chave + ':' + quem(), s);
+    if (REMOTO) REMOTO[t.chave] = { visto: s.visto, ultima: s.ultima };
+    marcarConta(t.chave, true);
   }
   function iniciarTour(tour) {
     if (ativo) return;
@@ -132,11 +149,16 @@
   }
   // decide se mostra sozinho: nunca viu, ou (com reDias) ficou mais que isso sem entrar nesta parte
   function deveMostrar(tour) {
-    var s = ler(tour.chave + ':' + quem());
+    var s = (REMOTO && REMOTO[tour.chave]) || ler(tour.chave + ':' + quem());
     if (!s || !s.visto) return true;
     return !!(tour.reDias && s.ultima && Date.now() - s.ultima > tour.reDias * DIA);
   }
-  function anotarVisita(tour) { var s = ler(tour.chave + ':' + quem()); if (s && s.visto) { s.ultima = Date.now(); gravar(tour.chave + ':' + quem(), s); } }
+  function anotarVisita(tour) {
+    var s = ler(tour.chave + ':' + quem()); if (s && s.visto) { s.ultima = Date.now(); gravar(tour.chave + ':' + quem(), s); }
+    // na conta, só para os que voltam depois de meses (Progressão/Relatório), e no máximo 1 vez por dia
+    var r = REMOTO && REMOTO[tour.chave];
+    if (tour.reDias && r && r.visto && Date.now() - (r.ultima || 0) > DIA) { r.ultima = Date.now(); marcarConta(tour.chave, false); }
+  }
 
   var TS = [], atual = null, prontoDesde = 0;
   function tourDaTela() { for (var i = 0; i < TS.length; i++) { try { if (TS[i].quando()) return TS[i]; } catch (e) { /* segue */ } } return null; }
@@ -149,6 +171,8 @@
   setInterval(function () {
     if (!quem() || !TS.length) return;
     botaoTutorial();
+    carregarRemoto();
+    if (!REMOTO && tokenConta() && Date.now() - inicioRemoto < 10000) return;   // espera a conta dizer o que já foi visto
     var t = tourDaTela();
     if (t !== atual) { atual = t; prontoDesde = Date.now(); return; }   // espera a tela parar de mudar
     if (!t || ativo || Date.now() - prontoDesde < 1200) return;
