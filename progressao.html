@@ -150,7 +150,8 @@ function carregarCertificados(){
       var tags = [d.noCiclo ? 'ciclo' : 'foraciclo'].concat(d.lattes.indexOf('pronto') !== -1 ? ['lpronto'] : [], d.lattes.indexOf('no') !== -1 ? ['lno'] : [], d.lattes.indexOf('fora') !== -1 ? ['lfora'] : [],
         d.itens.some(function(it){ return it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2; }) ? ['semPapel'] : [], d._anos.map(function(a){ return 'a' + a; }));
       var busca = semAcentoMC([d.documento, d.arquivoNome].concat(d.itens.map(function(it){ var dd = it.dados || {}; return Object.keys(dd).filter(function(k){ return k.charAt(0) !== '_'; }).map(function(k){ return dd[k]; }).join(' ') + ' ' + (it.chave || ''); }), d._anos).join(' '));
-      return '<div class="item" style="display:block" data-busca="' + esc(busca) + '" data-tags="' + esc(tags.join(' ')) + '"><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
+      MC_DOCS[d.itens.map(function(it){ return it.id; }).join(',')] = d;
+      return '<div class="item" style="display:block" data-busca="' + esc(busca) + '" data-tags="' + esc(tags.join(' ')) + '"><button type="button" class="link" data-certdel="' + esc(d.itens.map(function(it){ return it.id; }).join(',')) + '" title="Excluir este documento (carregou errado)" style="float:right;color:#8a1c1c">🗑️ excluir</button><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
         '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' + (d.noCiclo ? etq('📊 Progressão: ciclo atual', '#1a7a3c') : etq('📊 Progressão: fora do ciclo atual', '#5b6b86')) +
         (d.anos.length ? etq('📋 Relatório ' + d.anos.join(', '), '#17389C') : '') + lat + '</div>' +
         '<details style="margin-top:4px"' + (d.itens.some(function(it){ return it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2; }) ? ' open' : '') + '><summary class="aviso" style="cursor:pointer">' + d.itens.length + ' item(ns) da RAD · conferir ou corrigir</summary>' + d.itens.map(function(it){ MC_ITENS[it.id] = it; return '<div class="aviso" data-certrow="' + esc(it.id) + '" style="margin:2px 0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">· ' + descricaoItem(it) + etiquetaContestacao(it) + '</span>' + (typeof botaoPapel === 'function' ? botaoPapel(it) : '') + '<button type="button" class="link" data-certedit="' + esc(it.id) + '">✏️ corrigir</button><button type="button" class="link" data-certcont="' + esc(it.id) + '" title="' + esc(TXT_CONTESTAR) + '">⚖️ contestar</button></div>'; }).join('') + '</details></div>';
@@ -159,6 +160,7 @@ function carregarCertificados(){
     ligarFiltroMC(box);
     box.querySelectorAll('[data-certedit]').forEach(function(b){ b.addEventListener('click', function(){ editarCertificado(b.dataset.certedit); }); });
     box.querySelectorAll('[data-certcont]').forEach(function(b){ b.addEventListener('click', function(){ contestarCertificado(b.dataset.certcont); }); });
+    box.querySelectorAll('[data-certdel]').forEach(function(b){ b.addEventListener('click', function(){ excluirCertificado(b, MC_DOCS[b.dataset.certdel]); }); });
   }).catch(function(e){ var box = $('mcBox'); if(box) box.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
 }
 /* ---- Meus certificados: busca e filtros (no próprio aparelho) ---- */
@@ -192,7 +194,17 @@ function ligarFiltroMC(box){
   if(a) a.addEventListener('change', function(){ FILTRO_MC.ano = a.value; aplicarFiltroMC(box); });
   aplicarFiltroMC(box);
 }
-var MC_ITENS = {};
+var MC_ITENS = {}, MC_DOCS = {};
+// 🗑️ excluir um documento carregado errado: some da Progressão, do Relatório e do Lattes da plataforma; o arquivo vai para a lixeira do Drive
+function excluirCertificado(b, d){
+  if(!d) return;
+  if(!confirm('Excluir "' + d.documento + '"?\n\n' + d.itens.length + ' item(ns) da RAD saem da Progressão, do Relatório e da lista do Lattes da plataforma (nada é apagado do seu Currículo Lattes).\n\nO arquivo vai para a lixeira do Google Drive (dá para recuperar por 30 dias).')) return;
+  b.disabled = true; b.textContent = 'Excluindo…';
+  var lix = (proprio() && d.arquivoId) ? drvLixeira(d.arquivoId).catch(function(){}) : Promise.resolve();
+  lix.then(function(){ return api('progExcluirDocumento', {ids: d.itens.map(function(it){ return it.id; }), arquivoId: d.arquivoId || ''}); })
+    .then(function(){ R = null; api('progAbrir').then(function(r){ R = r; }).catch(function(){}); carregarCertificados(); })
+    .catch(function(e){ b.disabled = false; b.textContent = '🗑️ excluir'; alert(e.message); });
+}
 // ⚖️ Contestar: o mesmo sistema da avaliação da CCO (a IA confere nas regras; se procede, corrige e aprende; se não, você pode manter)
 var TXT_CONTESTAR = 'Contestar: discorda da IA? Explique com a regra ou o documento. A IA confere nas normas do CEFET: se você tiver razão, ela corrige e aprende; se não, explica por quê e você pode manter a sua decisão (fica marcada).';
 function etiquetaContestacao(it){
