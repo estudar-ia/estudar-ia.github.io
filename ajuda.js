@@ -10,7 +10,13 @@
   function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // a conta (e-mail do cabeçalho): o "já viu o tutorial" vale por pessoa, e não muda quando ela entra de novo
-  function quem() { var m = document.querySelector('.cabU .cabMail'); return m ? norm(m.textContent.split('·')[0]) : ''; }
+  // páginas sem o cabeçalho único (Estudar com IA, Sistema de Extensão): vale por aparelho, depois de entrar na conta
+  function quem() {
+    var m = document.querySelector('.cabU .cabMail'); if (m) return norm(m.textContent.split('·')[0]);
+    if (SEM_CAB.indexOf(pagina) === -1) return '';
+    try { return localStorage.getItem('ip_token') || sessionStorage.getItem('ip_token') || localStorage.getItem('ext_token') || sessionStorage.getItem('ext_token') ? 'aparelho' : ''; } catch (e) { return ''; }
+  }
+  var SEM_CAB = ['index.html', 'extensao.html', ''];
   function ler(k) { try { return JSON.parse(localStorage.getItem('ajuda:' + k) || 'null'); } catch (e) { return null; } }
   function gravar(k, v) { try { localStorage.setItem('ajuda:' + k, JSON.stringify(v)); } catch (e) { /* segue */ } }
 
@@ -51,11 +57,13 @@
   var DIC = [];
   function marcarDicas() {
     if (!DIC.length) return;
-    var els = document.querySelectorAll('#corpo h2, #corpo h3, #corpo h4, #corpo summary, #corpo label, #corpo .chip, #corpo .tag, #corpo .rot, .abas button');
+    var els = document.querySelectorAll('h2, h3, h4, summary, label, .chip, .tag, .rot, .abas button, .aba, .hubLinks button, button.mini, button.link, .grupoTitulo');
     for (var i = 0; i < els.length; i++) {
       var el = els[i]; if (el.getAttribute('data-aj')) continue;
-      if (el.closest('.ajCard') || el.closest('[data-semajuda]') || el.closest('.ajPop')) continue;
-      var t = norm(el.textContent); if (!t) continue;
+      if (el.closest('.ajCard') || el.closest('[data-semajuda]') || el.closest('.ajPop') || el.closest('.cabU') || el.closest('details.ajuda') || el.closest('.hubModos') || el.closest('.hubFaixa') || (pagina === 'aulas.html' && el.closest('.abas'))) continue;   // no Aula por IA as abas (muitas, no celular) não ganham "?": o título da seção ganha
+      // já tem a ajuda antiga ("?" do Aula por IA) colada: não duplica
+      if (el.querySelector('details.ajuda') || (el.nextElementSibling && el.nextElementSibling.matches && el.nextElementSibling.matches('details.ajuda'))) { el.setAttribute('data-aj', '1'); continue; }
+      var t = norm(el.textContent); if (!t || /^[←<]/.test(el.textContent.trim())) continue;
       for (var j = 0; j < DIC.length; j++) {
         if (t.indexOf(DIC[j].k) === -1) continue;
         el.setAttribute('data-aj', '1');
@@ -77,7 +85,7 @@
   function acharAlvo(sel) {
     if (!sel) return null;
     if (sel.indexOf('h2:') === 0 || sel.indexOf('txt:') === 0) {   // pelo texto do título: destaca a caixa inteira
-      var alvoT = norm(sel.replace(/^(h2|txt):/, '')), hs = document.querySelectorAll(sel.indexOf('h2:') === 0 ? 'h2, h3, h4' : 'h2, h3, h4, summary, label, button, a, p');
+      var alvoT = norm(sel.replace(/^(h2|txt):/, '')), hs = document.querySelectorAll(sel.indexOf('h2:') === 0 ? 'h2, h3, h4' : 'h2, h3, h4, summary, label, button, a, p, span');
       for (var i = 0; i < hs.length; i++) if (norm(hs[i].textContent).indexOf(alvoT) !== -1 && hs[i].offsetParent !== null) return sel.indexOf('h2:') === 0 ? (hs[i].closest('.caixa, details.caixa') || hs[i]) : hs[i];
       return null;
     }
@@ -205,6 +213,79 @@
         { alvo: 'txt:Currículos gerados', titulo: 'Histórico', texto: 'Cada currículo gerado fica guardado com o nome da empresa, para abrir de novo, fazer a carta de apresentação ou treinar a entrevista.' },
         { alvo: 'h2:Preencher o Currículo Lattes', titulo: 'Lattes', texto: 'Com a extensão do Chrome, o Lattes é preenchido com os seus certificados; você confere e clica em Salvar no site do CNPq.' }
       ] }
+    ],
+    // ---- resto da plataforma: só no primeiro acesso (sem reDias) ----
+    'aulas.html': [
+      { chave: 'estudoHub', quando: function () { return g('VISAO') === 'aluno' && !!acharAlvo('#hubCorpo'); }, passos: [
+        { titulo: '🎯 Estudar para esta prova', texto: 'Esta é a tela de estudo de uma matéria: tudo aqui é para você chegar bem na próxima prova. <b>Nada aqui vale nota.</b>' },
+        { alvo: 'txt:Seu preparo nos assuntos', titulo: 'Seu preparo', texto: 'A média do seu domínio nos assuntos que caem nesta prova. Sobe conforme você acerta as questões do estudo (e as de sala).' },
+        { alvo: '#hubProx', titulo: 'O jeito mais simples', texto: 'Não sabe por onde começar? Toque em <b>Começar →</b>: o app escolhe o próximo passo (assistir uma aula, responder questões, refazer o que errou) e você só vai seguindo.' },
+        { alvo: '.hubModos', titulo: 'Ou escolha o caminho', texto: '<b>🧭 Ver o plano</b>: os passos de hoje e tudo o que falta até a prova. <b>🎯 Escolher o assunto</b>: você escolhe o assunto, na ordem das aulas.' },
+        { alvo: '.hubLinks', titulo: 'Treinar e assistir', texto: '<b>📝 Treinar questões misturadas</b> de vários assuntos, como na prova, e <b>▶ as aulas</b> que caem nesta prova.' },
+        { alvo: '#hubFaixa', titulo: 'Os assuntos', texto: 'Cada assunto da prova, na ordem das aulas. A <b>cor</b> mostra o seu domínio (vermelho = fraco, verde = bom) e 🔑 = muito cobrado na profissão. Toque num para estudar só ele.' },
+        { alvo: 'txt:Já estudei: revisar', titulo: 'Modo revisão', texto: 'Quando já estudou quase tudo, ligue a <b>revisão</b>: os assuntos voltam antes de você esquecer, com simulado, revisão relâmpago e folha de véspera.' },
+        { alvo: '#hubDiag', titulo: 'Diagnóstico e respostas', texto: '<b>🔎 Diagnóstico</b>: onde você está forte e fraco, e por quê. <b>📒 Minhas respostas</b>: tudo o que você já respondeu, com a correção.' }
+      ] },
+      { chave: 'estudarProva', quando: function () { return g('VISAO') === 'aluno' && !!acharAlvo('#caixaDesemp') && !document.querySelector('#desempCorpo .carregando'); }, passos: [
+        { alvo: '#caixaDesemp', titulo: '🎯 Estudar para a prova', texto: 'Aqui aparecem as suas matérias, <b>a que pede mais atenção primeiro</b> (prova perto, nota baixa, assuntos fracos). Nada aqui vale nota: é um guia para estudar.' },
+        { alvo: '#desempCorpo', titulo: 'Cada matéria', texto: 'Mostra a próxima prova, quantos dias faltam e o seu preparo. Toque em <b>🎯 Estudar</b> para abrir o plano até a prova e os assuntos.' },
+        { alvo: '#revisaoBox', titulo: 'Revisão do curso', texto: 'Vai fazer ENADE, seleção de mestrado ou doutorado? Monte uma revisão de várias matérias do curso.' }
+      ] },
+      { chave: 'aulasAluno', quando: function () { return g('VISAO') === 'aluno' && !!acharAlvo('#tAluno .abas') && !acharAlvo('#hubCorpo') && !acharAlvo('#caixaDesemp'); }, passos: [
+        { titulo: '👋 Bem-vindo ao Aula por IA', texto: 'As aulas da sua matéria são gravadas e viram questões, resumos e um plano de estudo. Veja as partes principais.' },
+        { alvo: '[data-abaal="mat"]', titulo: 'Minhas matérias', texto: 'As questões que o professor libera nas aulas (essas valem nota), os resumos, a sua chamada e as notas.' },
+        { alvo: '[data-abaal="provas"]', titulo: 'Minhas provas', texto: 'As provas: data, nota, a vista da prova e o que você errou.' },
+        { alvo: '[data-abaal="desemp"]', titulo: '🎯 Estudar para a prova', texto: 'O seu treino até a prova: plano, questões e revisão. Não vale nota, mas é o que mais ajuda a ir bem.' },
+        { alvo: '#abaAlTrilha', titulo: '📚 Biblioteca de aulas', texto: 'Aulas em trilha (vídeo narrado, passo a passo) para assistir quando quiser.' },
+        { alvo: '[data-abaal="insc"]', titulo: 'Inscrever-se', texto: 'Para entrar numa matéria: escolha o professor e peça a inscrição.' },
+        { alvo: '#quem .cabMais', titulo: '☰ Mais funções', texto: 'Meus certificados, Estudar com IA, horas de extensão, treino de entrevista e currículo.' }
+      ] },
+      { chave: 'aulasProf', quando: function () { return g('VISAO') === 'prof' && !!acharAlvo('#tProf'); }, passos: [
+        { titulo: '👋 Bem-vindo ao Aula por IA', texto: 'Você grava a aula; a IA faz o resto: questões para a turma, chamada, resumo, diário, estudo dos alunos e provas. Veja as partes principais.' },
+        { alvo: '[data-aba="aula"]', titulo: 'Dar aula', texto: 'Escolha a disciplina e grave. Durante a aula você libera questões rápidas para a turma responder no celular.' },
+        { alvo: '[data-aba="quest"]', titulo: 'Questões', texto: 'As questões de cada aula, as respostas e as correções da IA (você pode revisar).' },
+        { alvo: '[data-aba="notas"]', titulo: 'Notas', texto: 'Notas das aulas, provas e trabalhos, com a média e a situação de cada aluno.' },
+        { alvo: '[data-aba="hist"]', titulo: 'Histórico', texto: 'Aulas gravadas, chamada, resumos e o <b>diário</b> pronto para o Portal do Professor.' },
+        { alvo: '[data-aba="estudo"]', titulo: 'Estudo dos alunos', texto: 'O treino dos alunos fora da aula: quem está estudando, o que a turma mais erra e o banco de questões.' },
+        { alvo: '[data-aba="disc"]', titulo: 'Disciplinas', texto: 'Cadastro das suas disciplinas, assuntos, apostila e regras de nota.' },
+        { alvo: '[data-aba="insc"]', titulo: 'Inscrições', texto: 'Aceite os alunos que pediram para entrar nas suas disciplinas.' },
+        { alvo: '[data-aba="cfg"]', titulo: 'Configurações', texto: 'A sua chave do Gemini, avisos no celular e as suas preferências.' },
+        { alvo: '#visao', titulo: 'Professor / Aluno', texto: 'Troque para <b>Aluno</b> para ver a plataforma como os seus alunos veem.' },
+        { alvo: '#quem .cabMais', titulo: '☰ Mais funções', texto: 'Prova por IA, diário automático, Meus certificados, Progressão / Relatório, Currículo e Lattes.' }
+      ] }
+    ],
+    'provas.html': [
+      { chave: 'provas', quando: function () { return !!acharAlvo('h2:Provas ·') || !!acharAlvo('h2:Gerar prova com IA'); }, passos: [
+        { titulo: '📝 Prova por IA', texto: 'A IA monta a prova com os assuntos das suas aulas (gráficos e cálculos conferidos), gera PDF e Word, e depois ajuda a corrigir e a dar vista.' },
+        { alvo: 'h2:Gerar prova com IA', titulo: 'Gerar a prova', texto: 'Escolha a disciplina, a etapa e o tipo de questão. Você revisa e edita tudo antes de imprimir.' },
+        { alvo: 'h2:Provas ·', titulo: 'Suas provas', texto: 'As provas da disciplina: notas, fotos das provas corrigidas e a vista de prova dos alunos.' }
+      ] }
+    ],
+    'index.html': [
+      { chave: 'estudarIA', quando: function () { return !!acharAlvo('#pCurriculo'); }, passos: [
+        { titulo: '🎙️ Estudar com IA', texto: 'Você explica um assunto em voz alta (ou escrevendo), como se fosse para um colega, e a IA faz perguntas de volta e dá uma nota de profundidade, para você saber o que já domina.' },
+        { alvo: '#pCurriculo', titulo: 'Seu mapa do curso', texto: 'Os assuntos do curso, com a sua nota e os gargalos de cada um. Escolha um assunto para fazer uma avaliação.' }
+      ] },
+      { chave: 'estudarIAFala', quando: function () { return !!acharAlvo('#pFala'); }, passos: [
+        { alvo: '#passos', titulo: 'As rodadas', texto: 'Primeiro você fala livre sobre o tema; nas rodadas seguintes a IA pede o que faltou. A nota acompanha o que você construir.' },
+        { alvo: '#blocoConvite', titulo: 'O que fazer agora', texto: 'Aqui aparece o pedido da rodada. Fale (ou escreva) e envie.' }
+      ] }
+    ],
+    'entrevista.html': [
+      { chave: 'entrevista', quando: function () { return !!acharAlvo('#btBriefing'); }, passos: [
+        { titulo: '💼 Treino de entrevista', texto: 'A IA pesquisa a empresa e a vaga, depois você conversa por voz com um especialista ou simula a entrevista, e recebe um relatório.' },
+        { alvo: 'h2:Nova preparação', titulo: 'A vaga', texto: 'Escreva a empresa e a vaga (e cole o anúncio, se tiver).' },
+        { alvo: '#fCv', titulo: 'Seu currículo (opcional)', texto: 'Escolha um currículo que você gerou para a IA perguntar sobre as suas experiências reais. Sem escolher, nada do currículo entra.' },
+        { alvo: '#btBriefing', titulo: 'Preparar', texto: 'A IA pesquisa e monta o briefing. Use fone de ouvido na conversa por voz.' }
+      ] }
+    ],
+    'extensao.html': [
+      { chave: 'extensao', quando: function () { return !!acharAlvo('#tela-ficha') && !!acharAlvo('#prog-horas'); }, passos: [
+        { titulo: '⏱️ Horas de extensão', texto: 'Aqui você junta as <b>150 horas</b> de extensão que o curso exige: envia os comprovantes e acompanha quanto falta.' },
+        { alvo: '#prog-horas', titulo: 'Quanto falta', texto: 'As horas já aprovadas e o caminho até as 150.' },
+        { alvo: '#ficha-tabela', titulo: 'Sua ficha', texto: 'As atividades por grupo (científica, produtiva, comunitária), com as horas de cada uma.' },
+        { titulo: 'Enviar comprovante', texto: 'Em <b>Enviar Comprovante</b>, escolha o tipo de atividade e envie o certificado. Uma cópia vai também para os seus <b>📂 Meus certificados</b> (para conferir), e serve no currículo e no Lattes.' }
+      ] }
     ]
   };
   var DICAS = {
@@ -251,7 +332,48 @@
       'preencher o curriculo lattes': 'A extensão do Chrome preenche os formulários do Lattes com os seus certificados. Você confere e salva no site do CNPq.'
     },
     'entrevista.html': {
-      'treinar com um curriculo seu': 'Opcional. Escolhendo um currículo gerado, a IA pergunta sobre as experiências que estão nele. Sem escolher, nada do currículo entra no treino.'
+      'treinar com um curriculo seu': 'Opcional. Escolhendo um currículo gerado, a IA pergunta sobre as experiências que estão nele. Sem escolher, nada do currículo entra no treino.',
+      'suas preparacoes': 'Cada empresa/vaga que você preparou, com as conversas e o relatório. Abra para treinar de novo.',
+      'anuncio da vaga': 'Opcional, mas ajuda muito: com o texto do anúncio a IA sabe exatamente o que a vaga pede.'
+    },
+    'aulas.html': {
+      // aluno
+      'minhas materias': 'As questões que o professor libera nas aulas (<b>valem nota</b>), os resumos, a sua presença e as notas de cada matéria.',
+      'minhas provas': 'As suas provas: data, nota, a vista da prova (pedir revisão) e o que você errou.',
+      'estudar para a prova': 'O seu treino até a prova: plano, questões e revisão. <b>Não vale nota</b>; é um guia para estudar. Comece pela matéria que aparece primeiro (a que pede mais atenção).',
+      'biblioteca de aulas': 'Aulas em trilha: vídeo narrado, passo a passo, com questões no fim. Assista quando quiser.',
+      'inscrever-se': 'Para entrar numa matéria: escolha o professor e peça a inscrição; ele aceita.',
+      'treinar questoes misturadas': 'Questões de vários assuntos desta prova, misturadas, como na prova de verdade. Ótimo para depois de estudar os assuntos um a um.',
+      'aulas desta prova': 'As aulas em trilha dos assuntos que caem nesta prova.',
+      'diagnostico': 'Onde você está forte e fraco em cada assunto, e por quê (o que você costuma errar).',
+      'minhas respostas': 'Tudo o que você já respondeu no estudo, com a correção e a resposta comentada. Bom para revisar antes da prova.',
+      'todas as materias': 'Volta para a lista das suas matérias em "Estudar para a prova".',
+      'simulado': 'Até 5 questões abertas, uma de cada assunto (os mais fracos primeiro), 10 minutos por questão. A IA corrige como o professor e mostra a nota que você tiraria hoje. <b>Não vale nota.</b>',
+      'relampago': 'Revisão relâmpago: 3 questões rápidas de assuntos diferentes, para manter tudo fresco.',
+      'folha de vespera': 'Um resumo de uma página com o que mais cai e o que você mais erra, para ler na véspera da prova.',
+      'explicar para um colega': 'Você explica o assunto em voz alta no Estudar com IA e a IA pergunta de volta. A nota (0 a 10) mostra se você sabe mesmo; <b>não entra na média</b>.',
+      'explicar de novo': 'Refaça a resposta com o que a correção apontou: é assim que o assunto fixa.',
+      'treinar questoes': 'Questões do estudo dirigido desta matéria, uma de cada vez, corrigidas na hora pela IA. Não vale nota.',
+      'meu relatorio': 'O seu desempenho na matéria: notas, presença e evolução nos assuntos.',
+      'resposta comentada': 'A resposta que o professor esperaria, explicada, para você comparar com a sua.',
+      'forma de pensar': 'Como montar o raciocínio da resposta (o caminho, não só o conteúdo).',
+      'estrutura da resposta': 'A ordem que deixa a resposta completa: definição, mecanismo, exemplo, conclusão…',
+      'conteudo tecnico': 'Os termos e conceitos técnicos que a resposta precisava ter.',
+      // professor
+      'dar aula': 'Escolha a disciplina e grave a aula. Durante a gravação você libera questões rápidas para a turma responder no celular.',
+      'estudo dos alunos': 'O treino dos alunos fora da aula (estudo dirigido): quem está estudando, o que a turma mais erra, o banco de questões e as regras que a IA segue.',
+      'questoes que a turma mais errou': 'As questões com mais erros da turma: um bom ponto para retomar em sala.',
+      'pedidos pendentes': 'Alunos que pediram para entrar nas suas disciplinas e esperam você aceitar.'
+    },
+    'provas.html': {
+      'gerar prova com ia': 'A IA monta a prova com os assuntos das suas aulas. Gráficos e cálculos são feitos por código (conferidos), e você revisa tudo antes de imprimir.',
+      'entregas': 'As provas entregues pelos alunos (fotos ou arquivos) e a correção.'
+    },
+    'extensao.html': {
+      'minha ficha de pontuacao': 'As suas atividades de extensão por grupo, com as horas aprovadas de cada uma. O curso exige 150 horas.',
+      'enviar comprovante': 'Escolha o tipo da atividade e envie o certificado. Uma cópia vai também para os seus Meus certificados (para conferir), e serve no currículo e no Lattes.',
+      'historico de envios': 'Tudo o que você enviou e a situação de cada um.',
+      'documentos pendentes': 'Comprovantes que faltam ou precisam de correção.'
     }
   };
   (TOURS[pagina] || []).forEach(function (t) { TS.push(t); });

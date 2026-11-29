@@ -1303,6 +1303,7 @@ function ehDoPrograma(it){ return !!it.sugestao && !/(apagar ou ligar|ligar (a|�
 function pedidoHTML(rid, it){
   var dc = it.decisao;
   if(dc && dc.decisao === 'dispensada') return '<p class="aviso" style="margin:6px 0 0">✋ Dispensada em ' + esc(dc.em) + (dc.nota ? ': ' + esc(dc.nota) : '') + '</p>';
+  if(dc && dc.decisao === 'discordo') return '<p class="aviso" style="margin:6px 0 0">👎 Você discordou desta correção em ' + esc(dc.em) + (dc.nota ? ': ' + esc(dc.nota) : '') + '. Ela não se repete; outros problemas continuam aparecendo.' + (it.feito ? ' Para desfazer o que já foi feito: Configurações → 🔎 Auditor da madrugada.' : '') + '</p>';
   var pd = it.pedido;
   if(pd){
     var txt = {liberado: '⏳ Pedido enviado em ' + esc(pd.em) + ': o Claude vai começar em instantes.', andamento: '🛠 O Claude está fazendo agora (pedido de ' + esc(pd.em) + ').',
@@ -1313,14 +1314,15 @@ function pedidoHTML(rid, it){
   var oque = prog ? '<div style="margin:8px 0 4px;padding:8px 10px;background:#fff7d6;border:1.5px solid #e0a800;border-radius:8px;font-size:14px"><b>👍 Se clicar em "Pode fazer", o Claude vai programar:</b> ' + esc(it.sugestao) + '<br><span class="aviso">A mudança volta em Mensagens para você aprovar antes de valer. O que está em "já feito" não muda com estes botões.</span></div>'
     : (it.sugestao ? '<div style="margin:8px 0 4px;padding:8px 10px;background:#eef3fc;border:1.5px solid #2E62C6;border-radius:8px;font-size:14px"><b>👉 Esta sugestão é sobre os seus dados</b> (não é mudança no programa): quem decide e faz é você, na tela indicada. "Dispensar" só avisa as próximas revisões que você não quer.</div>' : '');
   return oque + '<div style="margin-top:6px"><textarea data-pedcom="' + esc(rid + '|' + it._i) + '" rows="2" placeholder="' + (prog ? 'Comentário (opcional): como você quer, o que não pode mudar… ou, se for dispensar, o porquê' : 'Se discordar, diga o porquê (opcional): as próximas revisões levam em conta') + '" style="width:100%;font-size:14px"></textarea>' +
-    '<div class="botoes" style="margin-top:4px">' + (prog ? '<button type="button" class="mini" data-pedir="' + esc(rid + '|' + it._i) + '">👍 Pode fazer</button>' : '') + '<button type="button" class="mini secundario" data-dispensar="' + esc(rid + '|' + it._i) + '">✋ Dispensar</button></div></div>';
+    '<div class="botoes" style="margin-top:4px">' + (prog ? '<button type="button" class="mini" data-pedir="' + esc(rid + '|' + it._i) + '">👍 Pode fazer</button>' : '') + '<button type="button" class="mini secundario" data-discordo="' + esc(rid + '|' + it._i) + '" title="Discordo SÓ desta correção: ela não se repete; outros problemas continuam aparecendo">👎 Discordo</button><button type="button" class="mini secundario" data-dispensar="' + esc(rid + '|' + it._i) + '">✋ Dispensar</button>' + ajuda('<b>👍 Pode fazer</b>: o Claude programa a sugestão (volta para você aprovar).<br><b>👎 Discordo</b>: você acha que <b>esta</b> correção está errada. Só ela não se repete; qualquer outro problema, mesmo no mesmo assunto, continua aparecendo. Escreva o porquê no comentário.<br><b>✋ Dispensar</b>: não quer esta sugestão agora; as próximas revisões evitam apontar a mesma coisa.') + '</div></div>';
 }
 function ligarPedidos(el, depois){
-  el.querySelectorAll('[data-dispensar]').forEach(function(b){ b.addEventListener('click', function(){
-    var p = b.dataset.dispensar.split('|'), com = el.querySelector('[data-pedcom="' + b.dataset.dispensar + '"]');
+  el.querySelectorAll('[data-dispensar],[data-discordo]').forEach(function(b){ b.addEventListener('click', function(){
+    var disc = !!b.dataset.discordo, chave = disc ? b.dataset.discordo : b.dataset.dispensar, p = chave.split('|'), com = el.querySelector('[data-pedcom="' + chave + '"]'), txt = b.textContent;
+    if(disc && com && !com.value.trim()){ com.focus(); com.placeholder = 'Escreva por que discorda desta correção (é com isso que a revisão aprende)'; return; }
     b.disabled = true; b.textContent = 'Enviando…';
-    api('auditorDispensar', {relatorioId: p[0], indice: Number(p[1]), motivo: com ? com.value : ''}).then(function(){ depois(); })
-      .catch(function(e){ b.disabled = false; b.textContent = '✋ Dispensar'; erroGeral(e.message); });
+    api('auditorDispensar', {relatorioId: p[0], indice: Number(p[1]), motivo: com ? com.value : '', tipo: disc ? 'discordo' : ''}).then(function(){ depois(); })
+      .catch(function(e){ b.disabled = false; b.textContent = txt; erroGeral(e.message); });
   }); });
   el.querySelectorAll('[data-pedir]').forEach(function(b){ b.addEventListener('click', function(){
     var p = b.dataset.pedir.split('|'), com = el.querySelector('[data-pedcom="' + b.dataset.pedir + '"]');
@@ -6344,6 +6346,7 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="cabecalho.js?v=7"></script>
+<script src="ajuda.js?v=2"></script>
 <script src="avisos.js?v=6"></script>
 </body>
 </html>
