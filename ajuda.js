@@ -240,6 +240,18 @@
     ],
     // ---- resto da plataforma: só no primeiro acesso (sem reDias) ----
     'aulas.html': [
+      { chave: 'estudoTurmaPainel', quando: function () { return g('VISAO') === 'prof' && !!acharAlvo('#estTurma [data-escopo]'); }, passos: [
+        { titulo: '📊 Estudo dos alunos', texto: 'Aqui você acompanha o estudo da turma fora da aula: vídeo das aulas em trilha, questões do estudo, questões de sala e Estudar com IA.' },
+        { alvo: '#estTurma [data-escopo]', titulo: 'Duas visões', texto: '<b>👥 Turma toda</b> ou <b>🔥 Só quem usa</b> (quem estudou em pelo menos 2 dias das últimas 2 semanas). Todos os números da tela mudam com a chave. Quem não usa entra como "sem dado", não como zero.' },
+        { alvo: '#estTurma [data-proj]', titulo: 'Modo projetor', texto: 'Esconde os nomes (vira Aluno 1, Aluno 2…) para mostrar os gráficos em sala sem expor ninguém.' },
+        { alvo: 'h2:Retomar na próxima aula', titulo: '🎯 O que retomar', texto: 'Os temas que mais pesam: quantos alunos estão abaixo de 50, ⭐ importância e se cai na próxima prova. Quando a revisão da madrugada já resumiu, aparece o <b>erro comum</b> da turma. O botão manda um reforço só para quem está abaixo.' },
+        { alvo: 'h2:Preparo para a', titulo: '🏁 Preparo para a prova', texto: 'Prontos, a caminho, em risco e sem dado: o mesmo preparo que cada aluno vê na tela dele. Dá para mandar um reforço para quem está em risco ou convidar quem ainda não usa.' },
+        { alvo: 'h2:Achavam que sabiam', titulo: '🤔 Conceito mal entendido', texto: 'Temas em que alunos marcaram "sei" e erraram: o sinal mais forte de confusão de conceito.' },
+        { alvo: 'h2:Quem usa × quem não usa', titulo: '📈 O estudo faz diferença?', texto: 'Média nas questões de sala de quem usa a plataforma e de quem não usa. Com poucos alunos é um indício, não uma prova.' },
+        { alvo: 'h2:Últimas 6 semanas', titulo: '📅 Tendência', texto: 'Se a turma está estudando mais ou menos, e se a média sobe.' },
+        { alvo: 'h2:Onde param de assistir', titulo: '⏸ Aulas em trilha', texto: 'Em que trecho de cada aula os alunos param: bom para melhorar a aula.' },
+        { alvo: '#estTurma [data-lemb]', titulo: '📲 Lembretes', texto: 'Os botões de lembrete mandam um aviso no celular só para os alunos daquele grupo. Você edita a mensagem antes de enviar.' }
+      ] },
       { chave: 'estudoHub', quando: function () { return g('VISAO') === 'aluno' && !!acharAlvo('#hubCorpo'); }, passos: [
         { titulo: '🎯 Estudar para esta prova', texto: 'Esta é a tela de estudo de uma matéria: tudo aqui é para você chegar bem na próxima prova. <b>Nada aqui vale nota.</b>' },
         { alvo: 'txt:Seu preparo nos assuntos', titulo: 'Seu preparo', texto: 'A média do seu domínio nos assuntos que caem nesta prova. Sobe conforme você acerta as questões do estudo (e as de sala).' },
@@ -383,7 +395,15 @@
       'forma de pensar': 'Como montar o raciocínio da resposta (o caminho, não só o conteúdo).',
       'estrutura da resposta': 'A ordem que deixa a resposta completa: definição, mecanismo, exemplo, conclusão…',
       'conteudo tecnico': 'Os termos e conceitos técnicos que a resposta precisava ter.',
-      // professor
+      // professor · painel do estudo dos alunos
+      'retomar na proxima aula': 'Os temas em que mais alunos estão abaixo de 50 (contando só quem tem dado no tema), com ⭐ importância e se caem na próxima prova. O "erro comum" é resumido pela revisão da madrugada a partir das respostas corrigidas.',
+      'preparo para a': 'O preparo de cada aluno nos assuntos da próxima prova, calculado igual ao que o aluno vê em Estudar para a prova: questões do estudo (pesam mais) e de sala. Prontos = 70+, a caminho = 50 a 69, em risco = abaixo de 50.',
+      'achavam que sabiam': 'Antes de responder uma questão do estudo, o aluno marca se acha que sabe. Aqui entram os temas em que ele marcou "sei" e tirou menos de 6: confusão de conceito, ótimo para retomar em sala.',
+      'quem usa × quem nao usa': 'Compara a média nas questões de SALA (que todos respondem) entre quem usa a plataforma e quem não usa. "Usa" = estudou em pelo menos 2 dias das últimas 2 semanas. Com poucos alunos é só um indício.',
+      'ultimas 6 semanas': 'Linha azul: quantos alunos estudaram em cada semana. Linha verde tracejada: a média das questões do estudo na semana.',
+      'aprendeu na aula, esqueceu depois': 'Tema com média 70+ nas questões de sala e abaixo de 55 no estudo feito depois: a turma entendeu na hora, mas esqueceu. Pede revisão espaçada, não uma nova explicação.',
+      'vespera × espalhado': 'Como cada aluno estudou nas 2 semanas antes da última prova: espalhado (3 dias ou mais), só na véspera (últimos 2 dias) ou pouco. Estudo espalhado fixa mais.',
+      'onde param de assistir': 'Em cada aula em trilha, entre os alunos que começaram: quantos terminaram e o trecho em que mais alunos pararam.',
       'dar aula': 'Escolha a disciplina e grave a aula. Durante a gravação você libera questões rápidas para a turma responder no celular.',
       'estudo dos alunos': 'O treino dos alunos fora da aula (estudo dirigido): quem está estudando, o que a turma mais erra, o banco de questões e as regras que a IA segue.',
       'questoes que a turma mais errou': 'As questões com mais erros da turma: um bom ponto para retomar em sala.',
