@@ -498,7 +498,8 @@ function caixaCarta(){
   return '<div class="detalhe" style="margin-top:12px"><h4 style="margin-top:0">✉️ Carta de apresentação' + (CV.empresa ? ' — ' + esc(CV.empresa) : '') + '</h4>' +
     (CV.carta ? '<textarea id="cartaTexto" style="min-height:220px">' + esc(CV.carta) + '</textarea><div class="botoes" style="margin-top:8px"><button type="button" class="mini" id="btCartaCopiar">📋 Copiar</button><button type="button" class="mini secundario" id="btCartaPdf">🖨️ PDF</button><button type="button" class="link" id="btCarta">gerar outra</button></div><p class="aviso" style="margin:6px 0 0">Você pode editar o texto aqui antes de copiar. Use no corpo do e-mail ou no campo "carta de apresentação" do site da vaga.</p>'
       : '<p style="margin:0 0 8px">Uma carta curta, para esta vaga, com os pontos do seu currículo que mais combinam com ela.</p><button type="button" class="mini" id="btCarta"' + (CV.vagaTexto ? '' : ' disabled title="Gere o currículo com uma vaga alvo"') + '>✉️ Gerar carta de apresentação</button>') +
-    '<div id="msgCarta"></div></div>';
+    '<div id="msgCarta"></div></div>' +
+    (R.professor ? '' : '<div class="detalhe" style="margin-top:12px"><h4 style="margin-top:0">🎙️ Treinar a entrevista desta vaga</h4><p style="margin:0 0 8px">Quer treinar com a IA? Ela pesquisa a empresa e faz perguntas sobre as experiências deste currículo. <span class="aviso">Só vai para o treino se você clicar.</span></p><a class="mini" href="entrevista.html?cv=' + encodeURIComponent(CV.id) + '" style="display:inline-block;text-decoration:none">🎙️ Treinar com este currículo</a></div>');
 }
 function ligarCarta(){
   var b = $('btCarta'); if(b) b.addEventListener('click', function(){

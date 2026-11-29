@@ -314,6 +314,9 @@ function desenharInicio(){
     '<div class="campos"><div><label class="rot" for="fEmp">Empresa</label><input type="text" id="fEmp" placeholder="ex.: Nestlé"></div>' +
       '<div><label class="rot" for="fVaga">Vaga</label><input type="text" id="fVaga" placeholder="ex.: Estágio em Controle de Qualidade"></div>' +
       '<div><label class="rot" for="fNivel">Nível</label><select id="fNivel"><option>Estágio</option><option>Trainee</option><option>Júnior</option><option>Pleno</option></select></div>' +
+      ((INI.curriculos || []).length ? '<div class="campoLargo"><label class="rot" for="fCv">Treinar com um currículo seu? (opcional)</label><select id="fCv"><option value="">Não usar currículo</option>' +
+        INI.curriculos.map(function(v){ return '<option value="' + esc(v.id) + '"' + (CV_PEDIDO === v.id ? ' selected' : '') + '>' + esc((v.empresa || 'Sem empresa') + (v.cargo ? ' — ' + v.cargo : '') + ' (' + v.em + ')') + '</option>'; }).join('') +
+        '</select><span class="aviso">Escolhendo um, a IA faz perguntas sobre as suas experiências reais e o que a vaga pede além delas. Sem escolher, nada do seu currículo entra no treino.</span></div>' : '') +
       '<div class="campoLargo"><label class="rot" for="fAnuncio">Anúncio da vaga (opcional: cole o texto)</label><textarea id="fAnuncio" style="min-height:70px" placeholder="Requisitos, atividades, benefícios…"></textarea></div></div>' +
     '<div class="botoes" style="margin-top:0"><button type="button" id="btBriefing">🔎 Pesquisar a empresa e preparar</button><span class="aviso">' + esc(limitesTxt()) + '</span></div><div id="msgIni"></div>' +
     '<p class="aviso" style="margin:12px 0 0">Como funciona: a IA pesquisa a empresa e a vaga na internet (com as fontes), depois você conversa por voz com um especialista em entrevistas ou simula a entrevista, e no fim recebe um relatório. ' +
@@ -322,11 +325,13 @@ function desenharInicio(){
       return '<div class="linha"><div><b>' + esc(h.empresa) + '</b> · ' + esc(h.vaga) + ' <span class="aviso">(' + esc(h.nivel) + ')</span><div class="aviso">' + esc(h.criado) + ' · ' + h.conversas + ' conversa(s)' + (h.temRelatorio ? ' · com relatório' : '') + '</div></div>' +
         '<span class="botoes" style="margin:0"><button type="button" class="mini" data-abrir="' + esc(h.id) + '">Abrir</button><button type="button" class="secundario mini" data-apagar="' + esc(h.id) + '">Apagar</button></span></div>';
     }).join('') + '</div>' : '');
+  var fcv = $('fCv'); if(fcv){ var preencher = function(){ var v = (INI.curriculos || []).filter(function(x){ return x.id === fcv.value; })[0]; if(!v) return; if(!$('fEmp').value.trim() && v.empresa) $('fEmp').value = v.empresa; if(!$('fVaga').value.trim() && v.cargo) $('fVaga').value = v.cargo; };
+    fcv.addEventListener('change', preencher); if(fcv.value) preencher(); }
   $('btBriefing').addEventListener('click', function(){
     var b = this, emp = $('fEmp').value.trim(), vaga = $('fVaga').value.trim();
     if(emp.length < 2 || vaga.length < 3){ $('msgIni').innerHTML = '<div class="erro">Informe a empresa e a vaga.</div>'; return; }
     b.disabled = true; $('msgIni').innerHTML = '<p class="carregando">Pesquisando a empresa e a vaga na internet… (até 1 minuto)</p>';
-    api('entrevistaBriefing', {empresa: emp, vaga: vaga, nivel: $('fNivel').value, anuncio: $('fAnuncio').value}).then(function(r){
+    api('entrevistaBriefing', {empresa: emp, vaga: vaga, nivel: $('fNivel').value, anuncio: $('fAnuncio').value, cvId: $('fCv') ? $('fCv').value : ''}).then(function(r){
       INI.usadas.briefings++; abrirTreino(r);
     }).catch(function(e){ b.disabled = false; $('msgIni').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
   });
@@ -353,10 +358,11 @@ function textoParaHtml(t){
 }
 function negrito(x){ return esc(x).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
 
+var CV_PEDIDO = (location.search.match(/[?&]cv=([A-Za-z0-9_-]+)/) || [])[1] || '';   // vindo do Currículo: "Treinar a entrevista desta vaga"
 function abrirTreino(r){
   ATUAL = r;
   $('corpo').innerHTML = '<div class="caixa naoImprime"><button type="button" class="link" id="btVoltar">&#8592; minhas preparações</button>' +
-      '<h2 style="margin-top:8px">' + esc(r.empresa) + ' · ' + esc(r.vaga) + ' <span class="aviso" style="text-transform:none;letter-spacing:0">(' + esc(r.nivel) + ')</span></h2>' +
+      '<h2 style="margin-top:8px">' + esc(r.empresa) + ' · ' + esc(r.vaga) + ' <span class="aviso" style="text-transform:none;letter-spacing:0">(' + esc(r.nivel) + ')' + (r.comCurriculo ? ' · 📄 com o seu currículo' : '') + '</span></h2>' +
       '<details' + (r.conversas.length ? '' : ' open') + '><summary class="link" style="cursor:pointer">Briefing: o que saber sobre a empresa e a vaga</summary><div class="briefing">' + textoParaHtml(r.briefing) + '</div>' +
       (r.fontes.length ? '<p class="aviso" style="margin-top:10px"><b>Fontes da pesquisa:</b> ' + r.fontes.map(function(f){ return '<a class="link" style="font-size:12.5px;font-weight:normal" target="_blank" rel="noopener" href="' + esc(f.url) + '">' + esc(f.titulo) + '</a>'; }).join(' · ') + '</p>' : '') +
       '<p class="aviso">Informações públicas encontradas na internet: podem estar incompletas ou desatualizadas. Confira no site da empresa.</p></details></div>' +
