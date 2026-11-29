@@ -396,6 +396,10 @@
       'estrutura da resposta': 'A ordem que deixa a resposta completa: definição, mecanismo, exemplo, conclusão…',
       'conteudo tecnico': 'Os termos e conceitos técnicos que a resposta precisava ter.',
       // professor · painel do estudo dos alunos
+      'mandar reforco': 'Manda um aviso no celular SÓ para os alunos daquele grupo (ex.: os que estão abaixo de 50 naquele tema). A mensagem vem pronta, com a aula do assunto e um convite para fazer 2 questões em Estudar para a prova; você pode editar antes de enviar. Não muda nota, não abre tarefa obrigatória e só chega a quem ligou os avisos no celular (a tela diz em quantos celulares chegou).',
+      'mandar lembrete': 'Manda um aviso no celular para os alunos que estão sem estudar há 7 dias ou mais, convidando a voltar. Você edita a mensagem antes; só chega a quem ligou os avisos.',
+      'convidar a usar': 'Manda um aviso no celular para os alunos que ainda não usaram o estudo da matéria, dizendo que o estudo para a prova está pronto. Você edita antes de enviar.',
+      'modo projetor': 'Troca os nomes por Aluno 1, Aluno 2… em toda a tela, para mostrar os gráficos em sala sem expor ninguém. Clique de novo para ver os nomes.',
       'retomar na proxima aula': 'Os temas em que mais alunos estão abaixo de 50 (contando só quem tem dado no tema), com ⭐ importância e se caem na próxima prova. O "erro comum" é resumido pela revisão da madrugada a partir das respostas corrigidas.',
       'preparo para a': 'O preparo de cada aluno nos assuntos da próxima prova, calculado igual ao que o aluno vê em Estudar para a prova: questões do estudo (pesam mais) e de sala. Prontos = 70+, a caminho = 50 a 69, em risco = abaixo de 50.',
       'achavam que sabiam': 'Antes de responder uma questão do estudo, o aluno marca se acha que sabe. Aqui entram os temas em que ele marcou "sei" e tirou menos de 6: confusão de conceito, ótimo para retomar em sala.',
