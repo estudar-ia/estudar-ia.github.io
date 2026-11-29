@@ -243,6 +243,8 @@
       { chave: 'estudoTurmaPainel', quando: function () { return g('VISAO') === 'prof' && !!acharAlvo('#estTurma [data-escopo]'); }, passos: [
         { titulo: '📊 Estudo dos alunos', texto: 'Aqui você acompanha o estudo da turma fora da aula: vídeo das aulas em trilha, questões do estudo, questões de sala e Estudar com IA.' },
         { alvo: '#estTurma [data-escopo]', titulo: 'Duas visões', texto: '<b>👥 Turma toda</b> ou <b>🔥 Só quem usa</b> (quem estudou em pelo menos 2 dias das últimas 2 semanas). Todos os números da tela mudam com a chave. Quem não usa entra como "sem dado", não como zero.' },
+        { alvo: 'h2:A plataforma está ajudando', titulo: '💡 A plataforma está ajudando?', texto: 'Média na matéria de quem usa × quem não usa, a nota em sala antes × depois de começar a usar, e quanto a nota sobe ao refazer uma questão.' },
+        { alvo: '#estTurma [data-relaluno]', titulo: '👤 Cada aluno', texto: 'Na tabela, clique em <b>ver aluno</b> para abrir a ficha completa: dificuldades, evolução, pontos fortes e o relatório do estudo.' },
         { alvo: '#estTurma [data-proj]', titulo: 'Modo projetor', texto: 'Esconde os nomes (vira Aluno 1, Aluno 2…) para mostrar os gráficos em sala sem expor ninguém.' },
         { alvo: 'h2:Retomar na próxima aula', titulo: '🎯 O que retomar', texto: 'Os temas que mais pesam: quantos alunos estão abaixo de 50, ⭐ importância e se cai na próxima prova. Quando a revisão da madrugada já resumiu, aparece o <b>erro comum</b> da turma. O botão manda um reforço só para quem está abaixo.' },
         { alvo: 'h2:Preparo para a', titulo: '🏁 Preparo para a prova', texto: 'Prontos, a caminho, em risco e sem dado: o mesmo preparo que cada aluno vê na tela dele. Dá para mandar um reforço para quem está em risco ou convidar quem ainda não usa.' },
@@ -396,6 +398,10 @@
       'estrutura da resposta': 'A ordem que deixa a resposta completa: definição, mecanismo, exemplo, conclusão…',
       'conteudo tecnico': 'Os termos e conceitos técnicos que a resposta precisava ter.',
       // professor · painel do estudo dos alunos
+      'a plataforma esta ajudando': 'Três comparações: (1) média oficial na matéria de quem usa × quem não usa; (2) nota nas questões de sala do mesmo aluno ANTES e DEPOIS de começar a estudar pela plataforma; (3) a mesma questão do estudo na 1ª vez × ao refazer. Quem usa costuma ser quem já se dedica mais: é um sinal, não uma prova.',
+      'dificuldades': 'Temas da próxima prova em que o aluno está abaixo de 50 (domínio = estudo e questões de sala, como ele vê), do mais fraco ao menos fraco, com a aula do assunto.',
+      'evolucao': 'À esquerda: semana a semana, quantas questões fez (barra azul = estudou naquela semana) e a média. À direita: a nota em cada aula nas questões de sala.',
+      'ver aluno': 'Abre a ficha do aluno: médias, preparo, dificuldades, conceitos mal entendidos, pontos fortes, evolução e o relatório completo do estudo.',
       'mandar reforco': 'Manda um aviso no celular SÓ para os alunos daquele grupo (ex.: os que estão abaixo de 50 naquele tema). A mensagem vem pronta, com a aula do assunto e um convite para fazer 2 questões em Estudar para a prova; você pode editar antes de enviar. Não muda nota, não abre tarefa obrigatória e só chega a quem ligou os avisos no celular (a tela diz em quantos celulares chegou).',
       'mandar lembrete': 'Manda um aviso no celular para os alunos que estão sem estudar há 7 dias ou mais, convidando a voltar. Você edita a mensagem antes; só chega a quem ligou os avisos.',
       'convidar a usar': 'Manda um aviso no celular para os alunos que ainda não usaram o estudo da matéria, dizendo que o estudo para a prova está pronto. Você edita antes de enviar.',

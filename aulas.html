@@ -2951,6 +2951,21 @@ function htmlPainelTurma(disc, r){
   var P = r.painel; if(!P) return '';
   var V = P[EST_ESC === 'engajados' ? 'engajados' : 'todos'], nm = nomeTurma(r), prova = P.prova, h = '';
   var pr = prova ? (prova.titulo + (prova.estimada ? ' (data estimada)' : '') + ' · ' + (prova.dias === 0 ? 'hoje' : 'em ' + prova.dias + ' dia' + (prova.dias === 1 ? '' : 's'))) : 'próxima prova';
+  // 💡 a plataforma está ajudando?
+  var I = P.impacto;
+  if(I){
+    var caixaN = function(rot, a, b, ra, rb, escala){ var f = function(v){ return v === null || v === undefined ? '—' : escala === 10 ? String(Math.round(v * 10) / 10).replace('.', ',') : dez(v); };
+      var dif = a !== null && a !== undefined && b !== null && b !== undefined ? (escala === 10 ? a - b : (a - b) / 10) : null;
+      return '<div style="background:#f5f8fe;border-radius:8px;padding:10px"><div class="aviso" style="margin:0 0 4px"><b>' + rot + '</b></div>' +
+        '<div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap"><span><span class="aviso">' + ra + '</span> <b style="font-size:20px">' + f(a) + '</b></span><span><span class="aviso">' + rb + '</span> <b style="font-size:20px">' + f(b) + '</b></span>' +
+        (dif !== null ? '<span style="font-weight:bold;color:' + (dif > 0.2 ? '#1a6b3a' : dif < -0.2 ? '#9a2318' : '#5b6b86') + '">' + (dif > 0 ? '▲ +' : dif < 0 ? '▼ ' : '') + String(Math.round(dif * 10) / 10).replace('.', ',') + '</span>' : '') + '</div></div>'; };
+    h += '<div class="caixa" style="margin:0 0 12px;border-left:4px solid #1a7a3c"><h3 style="margin:0">💡 A plataforma está ajudando?</h3><p class="aviso" style="margin:4px 0 8px">Três comparações com os dados da própria turma. Quem usa costuma ser quem já se dedica mais: leia como um sinal, não como prova.</p>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">' +
+      caixaN('Média na matéria (notas oficiais)', I.media.usam, I.media.naoUsam, '🔥 usam (' + I.media.nUsam + ')', 'não usam (' + I.media.nNao + ')', 10) +
+      (I.antesDepois.alunos ? caixaN('Questões de sala: antes × depois de começar a usar', I.antesDepois.depois, I.antesDepois.antes, 'depois', 'antes', 100) + '' : '<div style="background:#f5f8fe;border-radius:8px;padding:10px" class="aviso"><b>Questões de sala: antes × depois</b><br>ainda sem dados suficientes</div>') +
+      (I.refazer.questoes ? caixaN('Refazer ensina (mesma questão do estudo)', I.refazer.depois, I.refazer.primeira, 'ao refazer', '1ª vez', 100) : '<div style="background:#f5f8fe;border-radius:8px;padding:10px" class="aviso"><b>Refazer ensina</b><br>ninguém refez questões ainda</div>') + '</div>' +
+      '<p class="aviso" style="margin:8px 0 0">' + (I.antesDepois.alunos ? 'Antes × depois: ' + I.antesDepois.alunos + ' aluno(s) com questões de sala nos dois períodos. ' : '') + (I.refazer.questoes ? 'Refazer: ' + I.refazer.questoes + ' questão(ões) refeitas.' : '') + '</p></div>';
+  }
   // 1 · retomar na próxima aula
   var linhaTema = function(t){ var p = t.com ? Math.round(t.abaixo / t.com * 100) : 0, cor = p >= 50 ? '#E24B4A' : '#EF9F27';
     return '<div style="display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;align-items:center;border-top:1px solid var(--linha);padding:8px 0"><div><b>' + (t.importante ? '⭐ ' : '') + esc(t.nome) + '</b>' +
@@ -2996,6 +3011,42 @@ function htmlPainelTurma(disc, r){
     P.abandono.map(function(a){ return '<div style="font-size:14px;margin:4px 0"><b>' + esc(a.titulo) + '</b><div class="aviso">' + a.terminaram + ' de ' + a.comecaram + ' terminaram' + (a.parada ? ' · ' + a.paradaN + ' pararam em "' + esc(a.parada) + '"' : '') + '</div></div>'; }).join('') + '</div>');
   if(extras.length) h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 14px">' + extras.join('') + '</div>';
   return h;
+}
+function abrirFichaAluno(disc, r, id){
+  var P = r.painel || {}, F = (P.fichas || {})[id], a = r.alunos.filter(function(x){ return x.id === id; })[0], x = ((r.compilado || {}).porAluno || {})[id] || {}, nm = nomeTurma(r), box = $('estRel');
+  if(!a) return;
+  var cartao = function(ic, tit, val, sub){ return '<div style="background:#f5f8fe;border:1px solid var(--linha);border-radius:10px;padding:8px 10px;flex:1 1 130px"><div class="aviso">' + ic + ' ' + tit + '</div><div style="font-size:20px;font-weight:bold">' + val + '</div><div class="aviso">' + (sub || '') + '</div></div>'; };
+  var nv = function(v){ return v === null || v === undefined ? '—' : dez(v); };
+  var h = '<div class="caixa"><div class="linha" style="border:0;padding:0"><h2 style="margin:0">👤 ' + esc(nm(a.id, a.nome)) + (F && F.usa ? ' <span title="usa a plataforma">🔥</span>' : '') + '</h2><button type="button" class="link" id="fecharRel">fechar</button></div>';
+  if(!F){ h += '<p class="aviso">Sem dados do painel para este aluno.</p></div>'; box.innerHTML = h; $('fecharRel').addEventListener('click', function(){ box.innerHTML = ''; }); return; }
+  h += '<p class="aviso" style="margin:4px 0 10px">' + (F.usa ? '🔥 Usa a plataforma' : 'Ainda usa pouco a plataforma') + ' · estudou em ' + F.dias14 + ' dia(s) nas últimas 2 semanas</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
+    cartao('📊', 'Média na matéria', F.media === null || F.media === undefined ? '—' : String(F.media).replace('.', ','), 'notas oficiais') +
+    cartao('🏁', 'Preparo p/ ' + esc(P.prova ? P.prova.titulo : 'prova'), F.preparo === null ? '—' : F.preparo + '%', F.preparo === null ? 'sem dado' : F.preparo >= 70 ? 'pronto' : F.preparo >= 50 ? 'a caminho' : 'em risco') +
+    cartao('✋', 'Questões de sala', nv(F.sala), F.salaN + ' respondida(s)') +
+    cartao('📝', 'Questões do estudo', F.estudoN, F.estudoMedia !== null ? 'média ' + dez(F.estudoMedia) : 'nenhuma') +
+    (x.video !== undefined ? cartao('📺', 'Aulas em trilha', x.video === null ? '—' : x.video + '%', x.tempo ? tempoCurto(x.tempo) + ' assistidos' : '') : '') +
+    (x.avaliacoes !== undefined ? cartao('🎤', 'Estudar com IA', x.avaliacoes || 0, x.mediaAv !== null && x.mediaAv !== undefined ? 'índice médio ' + x.mediaAv : '') : '') + '</div>';
+  // dificuldades
+  h += '<h3 style="margin:8px 0 4px">🔴 Dificuldades</h3>' + (F.fracos.length ? '<div class="tabelaBox"><table><thead><tr><th>Tema</th><th>Domínio</th><th>Estudo</th><th>Sala</th><th>Aula</th></tr></thead><tbody>' +
+      F.fracos.map(function(t){ return '<tr><td>' + (t.imp ? '⭐ ' : '') + esc(t.nome) + '</td>' + celNivel(t.est, t.est + '%') + celNivel(t.dom, nv(t.dom)) + celNivel(t.sala, nv(t.sala)) + '<td class="aviso">' + esc(t.aula || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+      : '<p class="aviso" style="margin:0">Nenhum tema abaixo de 50' + (F.semDado ? ' entre os que têm dado (' + F.semDado + ' de ' + F.totalTemas + ' temas da prova ainda sem dado)' : '') + '.</p>') +
+    (F.enganos.length ? '<p style="margin:8px 0 0">🤔 <b>Achava que sabia e errou:</b> ' + F.enganos.map(esc).join(', ') + ' <span class="aviso">(conceito mal entendido)</span></p>' : '') +
+    (F.esqueceu.length ? '<p style="margin:6px 0 0">🧠 <b>Foi bem na aula, caiu no estudo depois:</b> ' + F.esqueceu.map(function(t){ return esc(t.nome) + ' <span class="aviso">(sala ' + dez(t.sala) + ' → estudo ' + dez(t.dom) + ')</span>'; }).join(', ') + '</p>' : '') +
+    (F.fortes.length ? '<p style="margin:8px 0 0">🟢 <b>Pontos fortes:</b> ' + F.fortes.map(function(t){ return esc(t.nome) + ' <span class="aviso">(' + t.est + '%)</span>'; }).join(', ') + '</p>' : '');
+  // evolução
+  var sm = F.semanas, mxQ = Math.max.apply(null, sm.map(function(w){ return w.questoes; }).concat([1]));
+  h += '<h3 style="margin:14px 0 4px">📈 Evolução</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">' +
+    '<div><div class="aviso" style="margin:0 0 4px">Semana a semana (últimas 6): dias de estudo, questões e média</div><div style="display:flex;gap:6px;align-items:flex-end;height:90px">' +
+      sm.map(function(w, i){ var hgt = Math.max(4, Math.round(w.questoes / mxQ * 60)); return '<div style="flex:1;text-align:center;font-size:11px"><div class="aviso" style="margin:0">' + (w.media === null ? '' : dez(w.media)) + '</div><div style="height:' + hgt + 'px;background:' + (w.dias ? '#4f86d9' : '#e3e8f2') + ';border-radius:4px 4px 0 0" title="' + w.dias + ' dia(s), ' + w.questoes + ' questão(ões)"></div><div class="aviso" style="margin:0">' + (i === 5 ? 'agora' : '-' + (5 - i) + 's') + '</div></div>'; }).join('') + '</div></div>' +
+    '<div><div class="aviso" style="margin:0 0 4px">Questões de sala, aula a aula</div>' + (F.porAula.length ? '<div style="display:flex;gap:3px;align-items:flex-end;height:90px">' +
+      F.porAula.map(function(p){ var c = corNivel(p.nota); return '<div style="flex:1;min-width:8px;text-align:center;font-size:10px"><div style="height:' + Math.max(4, Math.round(p.nota * 0.7)) + 'px;background:' + c[1] + ';opacity:.75;border-radius:3px 3px 0 0" title="aula ' + p.aula + ': ' + dez(p.nota) + '"></div><div class="aviso" style="margin:0">' + p.aula + '</div></div>'; }).join('') + '</div>' : '<p class="aviso">Sem questões de sala ainda.</p>') + '</div></div>';
+  h += '<div class="botoes" style="margin-top:12px">' + '<button type="button" class="secundario mini" id="btRelCompleto">📄 relatório completo do estudo</button>' + botaoAviso([id], 'Oi! Passando para lembrar do estudo de ' + disc.nome + (F.fracos.length ? ': vale reforçar ' + F.fracos[0].nome : '') + '. Abra Estudar para a prova e toque em Começar.', '📲 mandar mensagem só para este aluno') + '</div><div id="relCompleto"></div></div>';
+  box.innerHTML = h; box.scrollIntoView({behavior: 'smooth', block: 'start'});
+  $('fecharRel').addEventListener('click', function(){ box.innerHTML = ''; });
+  ligarPainelTurma(box, disc, r);
+  $('btRelCompleto').addEventListener('click', function(){ var b = this; b.disabled = true; $('relCompleto').innerHTML = '<p class="carregando">Preparando o relatório… (pode levar uns 15 s na primeira vez)</p>';
+    api('relatorioAlunoProf', {disciplinaId: disc.id, alunoId: id}).then(function(rel){ $('relCompleto').innerHTML = htmlRelatorio(rel); }).catch(function(e){ b.disabled = false; $('relCompleto').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; }); });
 }
 function ligarPainelTurma(el, disc, r){
   el.querySelectorAll('[data-escopo]').forEach(function(b){ b.addEventListener('click', function(){ EST_ESC = b.dataset.escopo; desenharEstudoTurma(disc, r); }); });
@@ -3075,20 +3126,25 @@ function desenharEstudoTurma(disc, r){
     }).join('') + '</span>';
   };
   h += '<p style="margin:4px 0 6px"><b>👩‍🎓 Cada aluno</b> <span class="aviso">a barrinha é a última semana, dia a dia (quanto mais escuro, mais frentes estudadas no dia)</span></p>';
-  h += r.alunos.filter(naVisao).length ? '<div class="tabelaBox"><table><thead><tr><th>Aluno</th><th>Semana</th>' + (temV ? '<th>📺 Aulas em trilha</th>' : '') + '<th>📝 Questões</th><th>Evolução</th>' + (temA ? '<th>🎤 Estudar com IA</th>' : '') + '<th>Ponto fraco</th><th>Última atividade</th><th></th></tr></thead><tbody>' + r.alunos.map(function(a){
+  var FI = (P && P.fichas) || {};
+  h += r.alunos.filter(naVisao).length ? '<div class="tabelaBox"><table><thead><tr><th>Aluno</th>' + (P ? '<th>Média</th><th>Preparo</th><th>Sala</th>' : '') + '<th>Semana</th>' + (temV ? '<th>📺 Aulas em trilha</th>' : '') + '<th>📝 Questões</th><th>Evolução</th>' + (temA ? '<th>🎤 Estudar com IA</th>' : '') + '<th>Ponto fraco</th><th>Última atividade</th><th></th></tr></thead><tbody>' + r.alunos.map(function(a){
     var x = pa[a.id] || {};
     if(!naVisao(a)) return '';
-    return '<tr><td><b>' + esc(nmA(a.id, a.nome)) + '</b>' + (P && P.usam.indexOf(a.id) !== -1 ? ' <span title="usa a plataforma">🔥</span>' : '') + '</td><td>' + semana(x.dias) + '</td>' +
+    var fi = FI[a.id];
+    return '<tr><td><b>' + esc(nmA(a.id, a.nome)) + '</b>' + (P && P.usam.indexOf(a.id) !== -1 ? ' <span title="usa a plataforma">🔥</span>' : '') + '</td>' +
+      (P ? '<td>' + (fi && fi.media !== null && fi.media !== undefined ? String(fi.media).replace('.', ',') : '—') + '</td>' + (fi && fi.preparo !== null ? celNivel(fi.preparo, fi.preparo + '%') : '<td class="aviso">sem dado</td>') + (fi && fi.sala !== null ? celNivel(fi.sala, dez(fi.sala)) : '<td class="aviso">—</td>') : '') +
+      '<td>' + semana(x.dias) + '</td>' +
       (temV ? '<td>' + (x.video ? x.video + '% <span class="aviso">· ' + tempoCurto(x.tempo) + '</span>' : '<span class="aviso">não assistiu</span>') + '</td>' : '') +
       '<td>' + (a.questoes ? a.questoes + ' <span class="aviso">· média ' + dez(a.media) + '</span>' : '<span class="aviso">nenhuma</span>') + '</td>' +
       '<td>' + (a.inicio === null ? '—' : dez(a.inicio) + ' → ' + dez(a.fim) + (a.fim > a.inicio ? ' ▲' : a.fim < a.inicio ? ' ▼' : '')) + '</td>' +
       (temA ? '<td>' + (x.avaliacoes ? 'melhor ' + x.melhorAv + ' <span class="aviso">· ' + x.avaliacoes + ' aval.</span>' : '<span class="aviso">nenhuma</span>') + '</td>' : '') +
       '<td>' + esc(a.temaFraco || '—') + '</td><td>' + (x.ultima ? esc(x.ultima) + (x.diasSem >= 7 ? ' <span class="tag t-warn">parado</span>' : '') : '<span class="tag t-warn">não estudou</span>') + '</td>' +
-      '<td>' + (a.questoes ? '<button type="button" class="link" data-relaluno="' + esc(a.id) + '">relatório</button>' : '') + '</td></tr>';
+      '<td><button type="button" class="link" data-relaluno="' + esc(a.id) + '">👤 ver aluno</button></td></tr>';
   }).join('') + '</tbody></table></div>' : '<p class="aviso">Nenhum aluno inscrito.</p>';
   $('estTurma').innerHTML = h;
   ligarPainelTurma($('estTurma'), disc, r);
   $('estTurma').querySelectorAll('[data-relaluno]').forEach(function(b){ b.addEventListener('click', function(){
+    if(r.painel){ abrirFichaAluno(disc, r, b.dataset.relaluno); return; }
     var box = $('estRel'); box.innerHTML = '<div class="caixa"><p class="carregando">Preparando o relatório… (pode levar uns 15 s na primeira vez)</p></div>';
     box.scrollIntoView({behavior:'smooth', block:'start'});
     api('relatorioAlunoProf', {disciplinaId: disc.id, alunoId: b.dataset.relaluno}).then(function(rel){
@@ -6429,7 +6485,7 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="cabecalho.js?v=7"></script>
-<script src="ajuda.js?v=5"></script>
+<script src="ajuda.js?v=6"></script>
 <script src="avisos.js?v=6"></script>
 </body>
 </html>
