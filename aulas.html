@@ -3235,7 +3235,18 @@ function desenharBancoEstudo(disc){
         : (q.status !== 'boa' ? '<button type="button" class="secundario mini" data-bacao="boa" data-bq="' + esc(q.id) + '">✓ boa</button>' : '') +
           '<button type="button" class="secundario mini" style="color:#c62828" data-bacao="banir" data-bq="' + esc(q.id) + '">🚫 banir</button>') + '</span></div>';
   });
+  // fica minimizado (abre ao clicar); dentro, quantas questões cada assunto tem e quantas ninguém respondeu ainda
+  var porT = {}; b.forEach(function(q){ var t = porT[q.tema || 'Sem assunto'] = porT[q.tema || 'Sem assunto'] || {uso: 0, nunca: 0, banidas: 0, respondidas: 0};
+    if(q.status === 'banida') t.banidas++; else if(q.status !== 'pausada'){ t.uso++; if(q.alunos) t.respondidas++; else t.nunca++; } });
+  var nomesT = Object.keys(porT).sort(function(a, c){ return porT[c].uso - porT[a].uso; });
+  var sobrando = nomesT.filter(function(k){ return porT[k].nunca >= 5; }).length;
+  var resumo = '<details style="margin:0 0 10px"><summary class="link" style="cursor:pointer">📊 Questões por assunto (' + nomesT.length + ' assuntos' + (sobrando ? ' · ' + sobrando + ' com 5 ou mais que ninguém respondeu' : '') + ')</summary>' +
+    '<p class="aviso" style="margin:6px 0">A plataforma reaproveita as questões que já existem: cada aluno recebe primeiro as do banco que ele ainda não fez. Só cria novas quando ele já fez todas do assunto, ou quando nenhuma serve para o nível dele.</p>' +
+    '<div class="tabelaBox"><table><thead><tr><th>Assunto</th><th>Em uso</th><th>Já respondidas</th><th>Ninguém respondeu</th><th>Banidas</th></tr></thead><tbody>' +
+    nomesT.map(function(k){ var t = porT[k]; return '<tr><td>' + esc(k) + '</td><td>' + t.uso + '</td><td>' + t.respondidas + '</td><td' + (t.nunca >= 5 ? ' style="color:#7a5800;font-weight:bold"' : '') + '>' + t.nunca + '</td><td class="aviso">' + t.banidas + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
+  h = '<details id="detBanco"' + (EST_PROF.bancoAberto ? ' open' : '') + '><summary style="cursor:pointer;list-style:none"><h2 style="display:inline;margin:0">📚 Banco de questões do estudo</h2> <span class="aviso">' + n.todas + ' no total · ' + (n.nova || 0) + ' não revisada(s) · clique para ' + (EST_PROF.bancoAberto ? 'fechar' : 'abrir') + '</span></summary><div style="margin-top:10px">' + resumo + h.replace(/^<h2>Banco de questões do estudo ([\s\S]*?)<\/h2>/, '<div style="margin:0 0 6px"><b>Como funciona</b> $1</div>') + '</div></details>';
   $('estBanco').innerHTML = h;
+  var dbn = $('detBanco'); if(dbn) dbn.addEventListener('toggle', function(){ EST_PROF.bancoAberto = dbn.open; });
   var box = $('estBanco');
   box.querySelectorAll('[data-bfiltro]').forEach(function(c){ c.addEventListener('click', function(){ EST_PROF.filtro = c.dataset.bfiltro; desenharBancoEstudo(disc); }); });
   box.querySelectorAll('[data-bver]').forEach(function(c){ c.addEventListener('click', function(){ EST_PROF.abertos[c.dataset.bver] = !EST_PROF.abertos[c.dataset.bver]; desenharBancoEstudo(disc); }); });
