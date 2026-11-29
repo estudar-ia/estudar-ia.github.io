@@ -37,11 +37,13 @@
   }
   function montar(el, s) {
     if (!el || !s || !s.logado) return;
-    var prof = !!s.professor;
+    var comoAluno = false; try { comoAluno = !!s.professor && sessionStorage.getItem('ip_como_aluno') === '1'; } catch (e) { /* segue */ }
+    var prof = !!s.professor && !comoAluno;
     var atalho = pagina === 'aulas.html' ? (prof ? '<a href="provas.html">Prova por IA</a> · ' : '<a href="curriculo.html?docs=1">📂 Meus certificados</a> · ') : '<a href="aulas.html">Aula por IA</a> · ';
     var aqui = pagina + location.search; var lista = itensMais(prof).filter(function (x) { return x[0] !== aqui && !(x[0] === pagina && !location.search); });
     el.innerHTML = '<div class="cabU"><button type="button" class="cabSair">Sair</button>' +
-      '<span class="cabNome">' + esc(s.nome) + '</span>' + (s.email ? '<span class="cabMail">' + esc(s.email) + (prof ? ' · professor' : ' · conta de aluno') + '</span>' : '') +
+      '<span class="cabNome">' + esc(s.nome) + '</span>' + (s.email ? '<span class="cabMail">' + esc(s.email) + (prof ? ' · professor' : comoAluno ? ' · <b>👁️ vendo como aluno</b>' : ' · conta de aluno') + '</span>' : '') +
+      (comoAluno ? '<button type="button" class="cabVoltarProf" style="display:block;margin:2px 0 4px auto;background:#F5C518;color:#0E2A5C;border:1.5px solid #0E2A5C;border-radius:4px;padding:3px 10px;font-size:12.5px;font-weight:bold;cursor:pointer">↩ Voltar à visão de professor</button>' : '') +
       atalho + '<details class="cabMais"><summary>☰ Mais funções</summary><div class="cabLista">' + lista.map(function (x) { return '<a href="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div></details>' +
       (pagina === 'aulas.html' || document.getElementById('btMensagens') ? '' : '<div class="cabBts"><a href="aulas.html?msgs=1">✉️ Mensagens</a><a href="' + (prof ? 'aulas.html?aba=cfg' : 'index.html?conta=1') + '">⚙️ Configurações</a></div>') + '</div>';
     // a página já tem o seu "Mensagens" (ex.: Prova por IA): Configurações vai ao lado dele
@@ -52,6 +54,11 @@
       if (bm.parentNode.classList && !bm.parentNode.classList.contains('btsTopo')) { var w = document.createElement('div'); w.className = 'btsTopo'; w.style.cssText = 'margin-left:auto;display:flex;gap:8px;flex-wrap:wrap'; bm.parentNode.insertBefore(w, bm); w.appendChild(bm); w.appendChild(cfg); bm.style.marginLeft = '0'; cfg.style.marginLeft = '0'; }
       else bm.parentNode.insertBefore(cfg, bm.nextSibling);
     }
+    var vp = el.querySelector('.cabVoltarProf');
+    if (vp) vp.addEventListener('click', function () {
+      try { sessionStorage.removeItem('ip_como_aluno'); localStorage.setItem('aulas_visao', 'prof'); } catch (e) { /* segue */ }
+      if (pagina === 'aulas.html' && typeof window.trocarVisao === 'function') window.trocarVisao('prof'); else location.href = 'aulas.html';
+    });
     var det = el.querySelector('details.cabMais');
     document.addEventListener('click', function (e) { if (det.open && !det.contains(e.target)) det.open = false; });
     // o menu nunca sai da tela: abre colado no link e, se não couber, encosta na borda direita da tela
@@ -67,7 +74,7 @@
     window.addEventListener('scroll', function () { if (det.open && det.querySelector('.cabLista').style.position === 'fixed') det.open = false; }, { passive: true });
     el.querySelector('.cabSair').addEventListener('click', function () {
       try { if (typeof window.desligarAvisosAoSair === 'function') window.desligarAvisosAoSair(token()); } catch (e) { /* segue */ }
-      try { localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); localStorage.removeItem('aulas_visao'); } catch (e) { /* segue */ }
+      try { localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); localStorage.removeItem('aulas_visao'); sessionStorage.removeItem('ip_como_aluno'); } catch (e) { /* segue */ }
       location.href = 'index.html';
     });
   }
