@@ -442,7 +442,7 @@ function linhaEditavel(it, i){
   var campos = it.aba === 'doc' ? inp('disciplina', 'disciplina', 200) + inp('semestre', 'semestre', 80) + inp('nivel', 'nível', 60) + inp('ch', 'h-a/sem', 70) + inp('duracao', 'duração', 80) + inp('alunos', 'alunos', 70) + inp('docentes', 'docentes', 70)
     : it.aba === 'ori' ? inp('nome', 'aluno', 200) + inp('orientadores', 'nº orient.', 80) + inp('inicio', 'início', 100) + inp('fim', 'fim', 100)
     : R.catalogo.cargos[k] ? inp('descricao', 'descrição', 220) + inp('carga', 'h/semana', 80) + inp('semanas', 'semanas no período', 120)
-    : inp('descricao', 'descrição', 220) + inp('quantidade', 'quantidade', 80) + inp('inicio', 'início', 100) + inp('fim', 'fim', 100);
+    : inp('descricao', 'descrição', 220) + inp('quantidade', 'quantidade', 80) + inp('inicio', 'início', 100) + inp('fim', 'fim', 100) + (/_pub|_anais/.test(k) ? inp('doi', 'DOI (ex.: 10.34117/…; se a IA não achou)', 220) : '');
   return '<div style="border-top:1px dashed var(--linha);padding:6px 0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="checkbox" data-usar="' + i + '" checked style="width:18px;height:18px">' +
     '<select data-chave="' + i + '" style="max-width:420px">' + opcoesChave(k) + '</select><b data-pts="' + i + '">' + num(it.pts, 3) + ' pts</b>' + (it.info && it.info.semCal ? ' <span class="aviso">(sem o calendário deste semestre: considerei o semestre inteiro)</span>' : '') + '</div><div style="margin:4px 0 0 26px">' + campos + '</div>' + blocoIndexacao(it, i) + '</div>';
 }

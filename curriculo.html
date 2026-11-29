@@ -709,12 +709,12 @@ function formItem(d, pref){
     '<div><label class="rot" for="' + pref + 'tipo">Tipo</label><select id="' + pref + 'tipo">' + Object.keys(TIPOS).map(function(t){ return '<option value="' + t + '"' + (t === d.tipo ? ' selected' : '') + '>' + TIPOS[t] + '</option>'; }).join('') + '</select></div>' +
     '<div class="campoLargo"><label class="rot" for="' + pref + 'titulo">Título</label><input type="text" id="' + pref + 'titulo" value="' + esc(d.titulo) + '"></div>' +
     c('instituicao', 'Instituição', d.instituicao) + c('evento', 'Evento', d.evento) + c('papel', 'Papel', d.papel) + c('ch', 'Carga horária (h)', d.cargaHoraria || '', 'number') +
-    c('inicio', 'Início', d.inicio, /^\d{4}-\d\d-\d\d$/.test(d.inicio || '') || !d.inicio ? 'date' : 'text') + c('fim', 'Fim', d.fim, /^\d{4}-\d\d-\d\d$/.test(d.fim || '') || !d.fim ? 'date' : 'text') + c('cidade', 'Cidade', d.cidade) +
+    c('inicio', 'Início', d.inicio, /^\d{4}-\d\d-\d\d$/.test(d.inicio || '') || !d.inicio ? 'date' : 'text') + c('fim', 'Fim', d.fim, /^\d{4}-\d\d-\d\d$/.test(d.fim || '') || !d.fim ? 'date' : 'text') + c('cidade', 'Cidade', d.cidade) + c('doi', 'DOI (artigo/publicação; se a IA não achou)', d.doi || '') +
     '<div class="campoLargo"><label class="rot" for="' + pref + 'pessoas">Pessoas no certificado (separe por vírgula)</label><input type="text" id="' + pref + 'pessoas" value="' + esc((d.pessoas || []).join(', ')) + '"></div></div>';
 }
 function lerForm(pref, base){
   var v = function(id){ var e = $(pref + id); return e ? e.value.trim() : ''; };
-  return {tipo: v('tipo'), titulo: v('titulo'), instituicao: v('instituicao'), evento: v('evento'), papel: v('papel'), cargaHoraria: Number(v('ch')) || 0, inicio: v('inicio'), fim: v('fim'), cidade: v('cidade'),
+  return {tipo: v('tipo'), titulo: v('titulo'), instituicao: v('instituicao'), evento: v('evento'), papel: v('papel'), cargaHoraria: Number(v('ch')) || 0, inicio: v('inicio'), fim: v('fim'), cidade: v('cidade'), doi: v('doi'),
     pessoas: v('pessoas').split(',').map(function(s){ return s.trim(); }).filter(Boolean), resumo: (base && base.resumo) || ''};
 }
 function desenharLidos(){
