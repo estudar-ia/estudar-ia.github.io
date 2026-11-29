@@ -2978,10 +2978,10 @@ function htmlPainelTurma(disc, r){
       : '<p class="ok" style="margin:6px 0 0">Nenhum tema com alunos abaixo de 50 nesta visão. 👏</p>') + '</div>';
   // 2 · preparo  e  3 · achavam que sabiam
   var pp = V.preparo, tot = pp.prontos.length + pp.caminho.length + pp.risco.length + pp.semDado.length;
-  var faixa = function(n, rot, bg, fg){ return n ? '<div style="flex:' + n + ';background:' + bg + ';color:' + fg + ';display:flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 4px">' + n + ' ' + rot + '</div>' : ''; };
+  var faixa = function(l, rot, bg, fg){ var n = l.length; return n ? '<div title="' + esc(rot + ': ' + l.map(function(x){ return nm(x.id, x.nome) + (x.preparo !== undefined && x.preparo !== null ? ' (' + x.preparo + '%)' : ''); }).join(', ')) + '" style="flex:' + n + ';background:' + bg + ';color:' + fg + ';display:flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 4px;cursor:help">' + n + ' ' + rot + '</div>' : ''; };
   h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 12px">' +
     '<div class="caixa" style="margin:0"><h3 style="margin:0">🏁 Preparo para a ' + esc(prova ? prova.titulo : 'próxima prova') + '</h3><p class="aviso" style="margin:4px 0 8px">' + esc(pr) + ' · preparo de cada aluno nos temas da prova em que ele <b>respondeu</b> questões. Quem só assistiu às aulas fica em "sem dado", não em risco.</p>' +
-      (tot ? '<div style="display:flex;height:24px;border-radius:6px;overflow:hidden;font-size:12px">' + faixa(pp.prontos.length, 'prontos', '#C0DD97', '#27500A') + faixa(pp.caminho.length, 'a caminho', '#FAC775', '#633806') + faixa(pp.risco.length, 'em risco', '#F7C1C1', '#791F1F') + faixa(pp.semDado.length, 'sem dado', '#e3e8f2', '#5b6b86') + '</div>' : '') +
+      (tot ? '<div style="display:flex;height:24px;border-radius:6px;overflow:hidden;font-size:12px">' + faixa(pp.prontos, 'prontos', '#C0DD97', '#27500A') + faixa(pp.caminho, 'a caminho', '#FAC775', '#633806') + faixa(pp.risco, 'em risco', '#F7C1C1', '#791F1F') + faixa(pp.semDado, 'sem dado', '#e3e8f2', '#5b6b86') + '</div><div class="aviso" style="margin:3px 0 0;font-size:11.5px">passe o mouse (ou toque) na faixa para ver os nomes</div>' : '') +
       (pp.risco.length ? '<p style="margin:8px 0 0;font-size:13.5px">⚠ <b>Em risco:</b> ' + pp.risco.map(function(x){ return esc(nm(x.id, x.nome)) + ' <span class="aviso">(' + x.preparo + '% em ' + x.com + ' de ' + x.total + ' temas' + (x.fraco ? ' · mais fraco: ' + esc(x.fraco) : '') + ')</span>'; }).join(' · ') + botaoAviso(pp.risco.map(function(x){ return x.id; }), 'Faltam poucos dias para a ' + (prova ? prova.titulo : 'prova') + '. Abra Estudar para a prova e toque em Começar: o app mostra o que estudar primeiro.', '📲 mandar reforço') + '</p>' : '') +
       (pp.semDado.length ? '<p class="aviso" style="margin:6px 0 0">Sem dado: ' + pp.semDado.length + ' aluno(s) ainda não usaram o estudo.' + botaoAviso(pp.semDado.map(function(x){ return x.id; }), 'O estudo para a ' + (prova ? prova.titulo : 'prova') + ' já está pronto no Aula por IA: abra Estudar para a prova e toque em Começar.', '📲 convidar a usar') + '</p>' : '') + '</div>' +
     '<div class="caixa" style="margin:0"><h3 style="margin:0">🤔 Achavam que sabiam</h3><p class="aviso" style="margin:4px 0 8px">marcaram "sei" antes de responder e erraram: sinal de conceito mal entendido</p>' +
@@ -3008,7 +3008,9 @@ function htmlPainelTurma(disc, r){
     '<div style="font-size:14px;display:grid;gap:3px"><div>📆 espalhado (3 dias ou mais): <b>' + vv.espalhado + '</b></div><div>⏰ só na véspera (últimos 2 dias): <b>' + vv.vespera + '</b></div><div>🙂 pouco (1 a 2 dias): <b>' + vv.pouco + '</b></div><div class="aviso">não estudou pela plataforma: ' + vv.nada + '</div></div>' +
     '<p class="aviso" style="margin:8px 0 0">Estudo espalhado fixa mais que estudo de véspera: vale comentar com a turma.</p></div>'); }
   if((P.abandono || []).length) extras.push('<div class="caixa" style="margin:0"><h3 style="margin:0">⏸ Onde param de assistir</h3><p class="aviso" style="margin:4px 0 8px">em cada aula em trilha: o trecho em que mais alunos pararam (entre os que começaram)</p>' +
-    P.abandono.map(function(a){ return '<div style="font-size:14px;margin:4px 0"><b>' + esc(a.titulo) + '</b><div class="aviso">' + a.terminaram + ' de ' + a.comecaram + ' terminaram' + (a.parada ? ' · ' + a.paradaN + ' pararam em "' + esc(a.parada) + '"' : '') + '</div></div>'; }).join('') + '</div>');
+    (function(){ var it = function(a){ return '<div style="font-size:14px;margin:4px 0"><b>' + esc(a.titulo) + '</b><div class="aviso">' + a.terminaram + ' de ' + a.comecaram + ' terminaram' + (a.parada ? ' · ' + a.paradaN + ' pararam em "' + esc(a.parada) + '"' : '') + '</div></div>'; };
+      var l = P.abandono.slice().sort(function(a, b){ return (b.comecaram - b.terminaram) - (a.comecaram - a.terminaram); });
+      return l.slice(0, 3).map(it).join('') + (l.length > 3 ? '<details><summary class="link" style="cursor:pointer">ver mais (' + (l.length - 3) + ')</summary>' + l.slice(3).map(it).join('') + '</details>' : ''); })() + '</div>');
   if(extras.length) h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 14px">' + extras.join('') + '</div>';
   // 📋 conselho de classe: esforço × desempenho
   var C = P.conselho;
@@ -3148,14 +3150,15 @@ function desenharEstudoTurma(disc, r){
     var grupos = [], porG = {};
     comDado.forEach(function(tm){ if(!porG[tm.grupo]){ porG[tm.grupo] = []; grupos.push(tm.grupo); } porG[tm.grupo].push(tm); });
     var med = function(l){ l = l.filter(function(x){ return x !== null && x !== undefined; }); return l.length ? Math.round(l.reduce(function(a, b){ return a + b; }, 0) / l.length) : null; };
-    h += '<p style="margin:4px 0 6px"><b>🗺 Mapa da turma por tema</b> <span class="aviso">turma toda · na ordem do curso · verde 70+ · amarelo 50–69 · vermelho abaixo de 50 · o vídeo conta quem não assistiu como 0%</span></p>' +
+    h += '<p style="margin:4px 0 6px"><b>🗺 Mapa da turma por tema</b> <span class="aviso">clique num grande tema para ver os assuntos · turma toda · na ordem do curso · verde 70+ · amarelo 50–69 · vermelho abaixo de 50 · o vídeo conta quem não assistiu como 0%</span></p>' +
       '<div class="tabelaBox" style="margin-bottom:16px"><table><thead><tr><th>Tema</th>' + (temV ? '<th style="text-align:center">📺 vídeo</th>' : '') + '<th style="text-align:center">📝 questões</th>' + (temA ? '<th style="text-align:center">🎤 Estudar com IA</th>' : '') + '</tr></thead><tbody>' +
       grupos.map(function(g){
         var l = porG[g];
-        return '<tr style="background:#f5f8fe"><td><b>' + esc(g) + '</b></td>' + (temV ? celNivel(med(l.map(function(x){ return x.video; })), med(l.map(function(x){ return x.video; })) + '%') : '') +
+        var gi = grupos.indexOf(g);
+        return '<tr style="background:#f5f8fe;cursor:pointer" data-grp="' + gi + '" title="clique para ver os assuntos"><td><b><span data-seta>▸</span> ' + esc(g) + '</b> <span class="aviso">(' + l.length + ')</span></td>' + (temV ? celNivel(med(l.map(function(x){ return x.video; })), med(l.map(function(x){ return x.video; })) + '%') : '') +
           celNivel(med(l.map(function(x){ return x.questoes; })), dez(med(l.map(function(x){ return x.questoes; })))) + (temA ? celNivel(med(l.map(function(x){ return x.aval; })), med(l.map(function(x){ return x.aval; }))) : '') + '</tr>' +
           l.map(function(tm){
-            return '<tr><td style="padding-left:20px">' + (fracos.indexOf(tm) !== -1 ? '⚠ ' : '') + esc(tm.nome) + '</td>' + (temV ? (tm.temTrilha ? celNivel(tm.video, tm.video + '%') : '<td style="text-align:center" class="aviso">sem aula em trilha</td>') : '') +
+            return '<tr data-de="' + gi + '" style="display:none"><td style="padding-left:20px">' + (fracos.indexOf(tm) !== -1 ? '⚠ ' : '') + esc(tm.nome) + '</td>' + (temV ? (tm.temTrilha ? celNivel(tm.video, tm.video + '%') : '<td style="text-align:center" class="aviso">sem aula em trilha</td>') : '') +
               celNivel(tm.questoes, dez(tm.questoes), tm.respostas ? tm.alunosQ + ' aluno(s) · ' + tm.respostas + ' resp.' : '') + (temA ? celNivel(tm.aval, tm.aval, tm.avaliacoes ? tm.avaliacoes + ' aval.' : '') : '') + '</tr>';
           }).join('');
       }).join('') + '</tbody></table></div>';
@@ -3197,6 +3200,9 @@ function desenharEstudoTurma(disc, r){
   $('estTurma').innerHTML = h;
   ligarPainelTurma($('estTurma'), disc, r);
   ligarTabelao($('estTurma'));
+  $('estTurma').querySelectorAll('[data-grp]').forEach(function(tr){ tr.addEventListener('click', function(){
+    var filhos = $('estTurma').querySelectorAll('[data-de="' + tr.dataset.grp + '"]'), abrir = filhos.length && filhos[0].style.display === 'none';
+    filhos.forEach(function(f){ f.style.display = abrir ? '' : 'none'; }); var sp = tr.querySelector('[data-seta]'); if(sp) sp.textContent = abrir ? '▾' : '▸'; }); });
   $('estTurma').querySelectorAll('[data-relaluno]').forEach(function(b){ b.addEventListener('click', function(){
     if(r.painel){ abrirFichaAluno(disc, r, b.dataset.relaluno); return; }
     var box = $('estRel'); box.innerHTML = '<div class="caixa"><p class="carregando">Preparando o relatório… (pode levar uns 15 s na primeira vez)</p></div>';
