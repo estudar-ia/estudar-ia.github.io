@@ -405,14 +405,14 @@ function desenhar(){
     R.transicao.map(function(t){ return '<div class="linha"><div><b>' + esc(t.titulos.join(' · ') || t.arquivoNome) + '</b><div class="aviso">' + esc(t.pessoas.join(', ')) + '</div></div><div class="botoes" style="margin:0">' +
       '<button type="button" class="mini" data-trazer="' + esc(t.id) + '"' + (driveLigado() ? '' : ' disabled title="Conecte o seu Drive"') + '>Trazer para mim</button><button type="button" class="link" data-dispensar="' + esc(t.id) + '">não sou eu</button></div></div>'; }).join('') + '</div>';
   // 5. meus certificados
-  h += '<div class="caixa"><h2>' + (MODO_DOCS ? '🗂️ Seus certificados' : 'Meus certificados') + ' (' + R.itens.length + ')</h2>' + (R.itens.length ? listaMeus() : '<p class="aviso">Nenhum ainda.</p>') + '</div>';
+  h += '<div class="caixa" id="cxListaMC"><h2>' + (MODO_DOCS ? '🗂️ Seus certificados' : 'Meus certificados') + ' (' + R.itens.length + ')</h2>' + (R.itens.length ? listaMeus() : '<p class="aviso">Nenhum ainda.</p>') + '</div>';
   }
   var pi = R.progItens || [];
   if(pi.length) h += '<div class="caixa"><h2>📊 Da sua Progressão (' + pi.length + ')</h2><p class="aviso" style="margin-top:0">Documentos que você já lançou na Progressão/relatório: não precisa carregar de novo. Eles também aparecem na extensão do Lattes. Para mudar, use a página da Progressão.</p>' +
     pi.map(function(i){ return '<div class="linha"><div style="flex:1;min-width:200px">' + resumoItem(i.dados) + '</div>' + etiquetaLt(i) + '</div>'; }).join('') + '</div>';
   if(MODO_DOCS && !R.professor){
     h += '<div class="caixa"><h2>Depois de carregar</h2><p style="margin:0 0 8px">Com os certificados aqui, a plataforma monta o currículo para cada vaga e ajuda a preencher o Lattes.</p><a href="curriculo.html" class="mini" style="display:inline-block;background:#fff;color:#0E2A5C;border:2.5px solid #0E2A5C;border-radius:14px;padding:10px 18px;font-weight:bold;text-decoration:none">📄 Ir para Currículo e Lattes</a></div>';
-    $('corpo').innerHTML = h + '<div class="oculto">' + caixaCv() + '</div>'; ligar(); ligarCv(); desenharLidos(); return;
+    $('corpo').innerHTML = h + '<div class="oculto">' + caixaCv() + '</div>'; ligar(); ligarCv(); desenharLidos(); if($('cxListaMC')) ligarFiltroMC($('cxListaMC')); return;
   }
   h += caixaCv();
   h += '<div class="caixa"><h2>🎓 Preencher o Currículo Lattes</h2><p style="margin-top:0">Uma extensão do Chrome preenche os formulários do Lattes com os seus certificados. <b>Você confere e clica em Salvar</b> no site do CNPq: a extensão nunca salva sozinha, e a sua senha do gov.br nunca passa pelo Aula por IA.</p>' +
@@ -424,6 +424,7 @@ function desenhar(){
     '<p style="margin:10px 0 0;font-size:14px"><b>Usar:</b> entre no <a class="link" href="https://lattes.cnpq.br" target="_blank" rel="noopener">Lattes</a> › Atualizar currículo. No canto da tela aparece <b>🎓 Preencher com IA</b> com os seus certificados e onde cada um entra; clique em <b>Abrir e preencher</b>, confira e clique em <b>Salvar</b>. O certificado fica marcado aqui como <span class="tag t-ok">no Lattes</span>.</p>' +
     '<p class="aviso" style="margin:6px 0 0">Monitoria, iniciação científica, estágio, extensão e voluntariado entram em "Atuação profissional": a extensão preenche o vínculo e a atividade; só a <b>instituição</b> você escolhe na busca do CNPq (o nome já vem digitado).</p></div>';
   $('corpo').innerHTML = h + cxDrive;
+  if($('cxListaMC')) ligarFiltroMC($('cxListaMC'));
   ligar();
   ligarCv();
   desenharLidos();
@@ -652,16 +653,51 @@ function etiquetaExt(i){   // certificados de extensão: veio do Sistema de Exte
   if((i.dados || {}).tipo === 'extensao') return '<a class="link" href="extensao.html" title="Lance as horas no Sistema de Extensão">⏱️ lançar horas de extensão</a>';
   return '';
 }
+/* ---- Meus certificados: busca e filtros (no próprio aparelho) ---- */
+var FILTRO_MC = {q: '', f: '', ano: ''};
+function semAcentoMC(t){ return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function anosDoTextoMC(t){ var v = {}; (String(t || '').match(/\b(19[89]\d|20[0-4]\d)\b/g) || []).forEach(function(a){ v[a] = 1; }); return Object.keys(v); }
+function barraFiltroMC(opcoes, anos){
+  return '<div data-filtromc style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px">' +
+    '<input type="search" data-fq placeholder="🔎 Buscar: nome, evento, aluno, instituição…" value="' + esc(FILTRO_MC.q) + '" style="flex:1 1 200px;min-width:0">' +
+    (opcoes.length ? '<select data-ff style="flex:0 1 auto;max-width:100%"><option value="">Mostrar todos</option>' + opcoes.map(function(o){ return '<option value="' + esc(o[0]) + '"' + (FILTRO_MC.f === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' : '') +
+    (anos.length > 1 ? '<select data-fa style="flex:0 1 auto"><option value="">Todos os anos</option>' + anos.map(function(a){ return '<option value="' + a + '"' + (FILTRO_MC.ano === a ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>' : '') +
+    '<span data-fn class="aviso"></span></div>';
+}
+function aplicarFiltroMC(box){
+  var ws = semAcentoMC(FILTRO_MC.q).trim().split(/\s+/).filter(Boolean), cards = box.querySelectorAll('[data-busca]'), n = 0;
+  cards.forEach(function(c){
+    var tg = ' ' + (c.getAttribute('data-tags') || '') + ' ', b = c.getAttribute('data-busca') || '';
+    var ok = ws.every(function(w){ return b.indexOf(w) !== -1; }) && (!FILTRO_MC.f || tg.indexOf(' ' + FILTRO_MC.f + ' ') !== -1) && (!FILTRO_MC.ano || tg.indexOf(' a' + FILTRO_MC.ano + ' ') !== -1);
+    c.style.display = ok ? '' : 'none'; if(ok) n++;
+  });
+  box.querySelectorAll('[data-grupomc]').forEach(function(g){ var algum = Array.prototype.some.call(g.querySelectorAll('[data-busca]'), function(c){ return c.style.display !== 'none'; }); g.style.display = algum ? '' : 'none'; });
+  var filtrando = ws.length || FILTRO_MC.f || FILTRO_MC.ano, el = box.querySelector('[data-fn]');
+  if(el) el.innerHTML = filtrando ? 'mostrando ' + n + ' de ' + cards.length + ' · <button type="button" class="link" data-flimpa>limpar</button>' : '';
+  var lp = box.querySelector('[data-flimpa]'); if(lp) lp.addEventListener('click', function(){ FILTRO_MC = {q: '', f: '', ano: ''}; ['[data-fq]', '[data-ff]', '[data-fa]'].forEach(function(s){ var x = box.querySelector(s); if(x) x.value = ''; }); aplicarFiltroMC(box); });
+  var nada = box.querySelector('[data-fnada]'); if(nada) nada.style.display = filtrando && !n ? '' : 'none';
+}
+function ligarFiltroMC(box){
+  var q = box.querySelector('[data-fq]'), f = box.querySelector('[data-ff]'), a = box.querySelector('[data-fa]');
+  if(q) q.addEventListener('input', function(){ FILTRO_MC.q = q.value; aplicarFiltroMC(box); });
+  if(f) f.addEventListener('change', function(){ FILTRO_MC.f = f.value; aplicarFiltroMC(box); });
+  if(a) a.addEventListener('change', function(){ FILTRO_MC.ano = a.value; aplicarFiltroMC(box); });
+  aplicarFiltroMC(box);
+}
 function listaMeus(){
-  var grupos = {}; R.itens.forEach(function(i){ var t = i.dados.tipo || 'outro'; (grupos[t] = grupos[t] || []).push(i); });
-  return Object.keys(TIPOS).filter(function(t){ return grupos[t]; }).map(function(t){
-    return '<h4>' + esc(TIPOS[t]) + ' (' + grupos[t].length + ')</h4>' + grupos[t].map(function(i){
-      return '<div class="linha" id="meu_' + esc(i.id) + '"><div style="flex:1;min-width:200px">' + resumoItem(i.dados) + '</div><div class="botoes" style="margin:0">' +
+  var grupos = {}, anos = {}; R.itens.forEach(function(i){ var t = i.dados.tipo || 'outro'; (grupos[t] = grupos[t] || []).push(i); i._anos = anosDoTextoMC(JSON.stringify(i.dados || {})); i._anos.forEach(function(a){ anos[a] = 1; }); });
+  var tiposUsados = Object.keys(TIPOS).filter(function(t){ return grupos[t]; });
+  var barra = R.itens.length > 2 ? barraFiltroMC(tiposUsados.map(function(t){ return ['t_' + t, TIPOS[t]]; }).concat([['ext', '⏱️ Extensão: horas a lançar']]), Object.keys(anos).sort().reverse()) : '';
+  return barra + tiposUsados.map(function(t){
+    return '<div data-grupomc><h4>' + esc(TIPOS[t]) + ' (' + grupos[t].length + ')</h4>' + grupos[t].map(function(i){
+      var dd = i.dados || {}, tags = ['t_' + t].concat(i._anos.map(function(a){ return 'a' + a; }), (dd.tipo === 'extensao' && !/^(pendente:|extensao)/.test(i.origem || '')) ? ['ext'] : []);
+      var busca = semAcentoMC(Object.keys(dd).map(function(k){ return dd[k]; }).join(' ') + ' ' + (i.arquivoNome || '') + ' ' + TIPOS[t]);
+      return '<div class="linha" id="meu_' + esc(i.id) + '" data-busca="' + esc(busca) + '" data-tags="' + esc(tags.join(' ')) + '"><div style="flex:1;min-width:200px">' + resumoItem(i.dados) + '</div><div class="botoes" style="margin:0">' +
         etiquetaLt(i) + etiquetaExt(i) +
         (i.arquivoId ? '<a class="link" href="https://drive.google.com/file/d/' + encodeURIComponent(i.arquivoId) + '/view" target="_blank" rel="noopener">ver arquivo</a>' : '') +
         '<button type="button" class="link" data-editar="' + esc(i.id) + '">editar</button><button type="button" class="link" data-apagar="' + esc(i.id) + '">apagar</button></div></div>';
-    }).join('');
-  }).join('');
+    }).join('') + '</div>';
+  }).join('') + '<p class="aviso" data-fnada style="display:none">Nenhum certificado com essa busca ou filtro.</p>';
 }
 // formulário de um certificado (lido pela IA ou para editar)
 function formItem(d, pref){

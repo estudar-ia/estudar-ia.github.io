@@ -142,16 +142,54 @@ function carregarCertificados(){
       (pend.length ? '<div class="erro" style="background:#fff7d6;color:var(--navy);border-color:#e0a800"><b>📌 Pendências</b><ul style="margin:4px 0 0 18px;padding:0">' + pend.map(function(t){ return '<li style="margin:3px 0">' + t + '</li>'; }).join('') + '</ul></div>' : '') +
       (semLattes ? '<div class="erro" style="background:#eef3fc;color:var(--navy);border-color:#2E62C6">🎓 <b>' + semLattes + ' certificado(s) ainda não estão no seu Lattes.</b> Abra o <a href="https://lattes.cnpq.br" target="_blank" rel="noopener">Currículo Lattes</a> neste Chrome com a extensão e clique em <b>🎓 Preencher com IA</b>.</div>' : '') +
       (x.ciclo ? '<p class="aviso" style="margin:0 0 8px">Ciclo atual da progressão: ' + esc(x.ciclo.inicio) + ' a ' + esc(x.ciclo.fim) + '.</p>' : '');
+    var anosMC = {}; docs.forEach(function(d){ d._anos = anosDoTextoMC(d.documento + ' ' + JSON.stringify(d.itens.map(function(it){ return it.dados; }))).concat((d.anos || []).map(String)); d._anos.forEach(function(a){ anosMC[a] = 1; }); });
+    if(docs.length > 2) h += barraFiltroMC([['lpronto', '🎓 Falta lançar no Lattes'], ['lno', '✓ Já no Lattes'], ['lfora', '🚫 Fora do Lattes'], ['ciclo', '📊 No ciclo atual da Progressão'], ['foraciclo', '📊 Fora do ciclo atual'], ['semPapel', '👥 Papel não definido']],
+      Object.keys(anosMC).sort().reverse());
     h += docs.length ? docs.map(function(d){
       var lat = d.lattes.indexOf('pronto') !== -1 ? etq('🎓 pronto para o Lattes', '#2E62C6') : d.lattes.indexOf('no') !== -1 ? etq('✓ no Lattes', '#1a7a3c') : d.lattes.indexOf('fora') !== -1 ? etq('🚫 fora do Lattes', '#8a6100', 'coorientação, planejada ou sem nome do aluno') : '';
-      return '<div class="item" style="display:block"><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
+      var tags = [d.noCiclo ? 'ciclo' : 'foraciclo'].concat(d.lattes.indexOf('pronto') !== -1 ? ['lpronto'] : [], d.lattes.indexOf('no') !== -1 ? ['lno'] : [], d.lattes.indexOf('fora') !== -1 ? ['lfora'] : [],
+        d.itens.some(function(it){ return it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2; }) ? ['semPapel'] : [], d._anos.map(function(a){ return 'a' + a; }));
+      var busca = semAcentoMC([d.documento, d.arquivoNome].concat(d.itens.map(function(it){ var dd = it.dados || {}; return Object.keys(dd).filter(function(k){ return k.charAt(0) !== '_'; }).map(function(k){ return dd[k]; }).join(' ') + ' ' + (it.chave || ''); }), d._anos).join(' '));
+      return '<div class="item" style="display:block" data-busca="' + esc(busca) + '" data-tags="' + esc(tags.join(' ')) + '"><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
         '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' + (d.noCiclo ? etq('📊 Progressão: ciclo atual', '#1a7a3c') : etq('📊 Progressão: fora do ciclo atual', '#5b6b86')) +
         (d.anos.length ? etq('📋 Relatório ' + d.anos.join(', '), '#17389C') : '') + lat + '</div>' +
         '<details style="margin-top:4px"' + (d.itens.some(function(it){ return it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2; }) ? ' open' : '') + '><summary class="aviso" style="cursor:pointer">' + d.itens.length + ' item(ns) da RAD · conferir ou corrigir</summary>' + d.itens.map(function(it){ MC_ITENS[it.id] = it; return '<div class="aviso" data-certrow="' + esc(it.id) + '" style="margin:2px 0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">· ' + descricaoItem(it) + '</span>' + (typeof botaoPapel === 'function' ? botaoPapel(it) : '') + '<button type="button" class="link" data-certedit="' + esc(it.id) + '">✏️ corrigir</button></div>'; }).join('') + '</details></div>';
-    }).join('') : '<p class="aviso">Nenhum certificado ainda. Carregue o primeiro acima.</p>';
+    }).join('') + '<p class="aviso" data-fnada style="display:none">Nenhum certificado com essa busca ou filtro.</p>' : '<p class="aviso">Nenhum certificado ainda. Carregue o primeiro acima.</p>';
     box.innerHTML = h;
+    ligarFiltroMC(box);
     box.querySelectorAll('[data-certedit]').forEach(function(b){ b.addEventListener('click', function(){ editarCertificado(b.dataset.certedit); }); });
   }).catch(function(e){ var box = $('mcBox'); if(box) box.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+}
+/* ---- Meus certificados: busca e filtros (no próprio aparelho) ---- */
+var FILTRO_MC = {q: '', f: '', ano: ''};
+function semAcentoMC(t){ return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function anosDoTextoMC(t){ var v = {}; (String(t || '').match(/\b(19[89]\d|20[0-4]\d)\b/g) || []).forEach(function(a){ v[a] = 1; }); return Object.keys(v); }
+function barraFiltroMC(opcoes, anos){
+  return '<div data-filtromc style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px">' +
+    '<input type="search" data-fq placeholder="🔎 Buscar: nome, evento, aluno, instituição…" value="' + esc(FILTRO_MC.q) + '" style="flex:1 1 200px;min-width:0">' +
+    (opcoes.length ? '<select data-ff style="flex:0 1 auto;max-width:100%"><option value="">Mostrar todos</option>' + opcoes.map(function(o){ return '<option value="' + esc(o[0]) + '"' + (FILTRO_MC.f === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' : '') +
+    (anos.length > 1 ? '<select data-fa style="flex:0 1 auto"><option value="">Todos os anos</option>' + anos.map(function(a){ return '<option value="' + a + '"' + (FILTRO_MC.ano === a ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>' : '') +
+    '<span data-fn class="aviso"></span></div>';
+}
+function aplicarFiltroMC(box){
+  var ws = semAcentoMC(FILTRO_MC.q).trim().split(/\s+/).filter(Boolean), cards = box.querySelectorAll('[data-busca]'), n = 0;
+  cards.forEach(function(c){
+    var tg = ' ' + (c.getAttribute('data-tags') || '') + ' ', b = c.getAttribute('data-busca') || '';
+    var ok = ws.every(function(w){ return b.indexOf(w) !== -1; }) && (!FILTRO_MC.f || tg.indexOf(' ' + FILTRO_MC.f + ' ') !== -1) && (!FILTRO_MC.ano || tg.indexOf(' a' + FILTRO_MC.ano + ' ') !== -1);
+    c.style.display = ok ? '' : 'none'; if(ok) n++;
+  });
+  box.querySelectorAll('[data-grupomc]').forEach(function(g){ var algum = Array.prototype.some.call(g.querySelectorAll('[data-busca]'), function(c){ return c.style.display !== 'none'; }); g.style.display = algum ? '' : 'none'; });
+  var filtrando = ws.length || FILTRO_MC.f || FILTRO_MC.ano, el = box.querySelector('[data-fn]');
+  if(el) el.innerHTML = filtrando ? 'mostrando ' + n + ' de ' + cards.length + ' · <button type="button" class="link" data-flimpa>limpar</button>' : '';
+  var lp = box.querySelector('[data-flimpa]'); if(lp) lp.addEventListener('click', function(){ FILTRO_MC = {q: '', f: '', ano: ''}; ['[data-fq]', '[data-ff]', '[data-fa]'].forEach(function(s){ var x = box.querySelector(s); if(x) x.value = ''; }); aplicarFiltroMC(box); });
+  var nada = box.querySelector('[data-fnada]'); if(nada) nada.style.display = filtrando && !n ? '' : 'none';
+}
+function ligarFiltroMC(box){
+  var q = box.querySelector('[data-fq]'), f = box.querySelector('[data-ff]'), a = box.querySelector('[data-fa]');
+  if(q) q.addEventListener('input', function(){ FILTRO_MC.q = q.value; aplicarFiltroMC(box); });
+  if(f) f.addEventListener('change', function(){ FILTRO_MC.f = f.value; aplicarFiltroMC(box); });
+  if(a) a.addEventListener('change', function(){ FILTRO_MC.ano = a.value; aplicarFiltroMC(box); });
+  aplicarFiltroMC(box);
 }
 var MC_ITENS = {};
 // corrigir um item já salvo (mesmo editor da Progressão; vale para documento de qualquer ciclo)
