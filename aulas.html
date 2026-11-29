@@ -2980,9 +2980,9 @@ function htmlPainelTurma(disc, r){
   var pp = V.preparo, tot = pp.prontos.length + pp.caminho.length + pp.risco.length + pp.semDado.length;
   var faixa = function(n, rot, bg, fg){ return n ? '<div style="flex:' + n + ';background:' + bg + ';color:' + fg + ';display:flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 4px">' + n + ' ' + rot + '</div>' : ''; };
   h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 12px">' +
-    '<div class="caixa" style="margin:0"><h3 style="margin:0">🏁 Preparo para a ' + esc(prova ? prova.titulo : 'próxima prova') + '</h3><p class="aviso" style="margin:4px 0 8px">' + esc(pr) + ' · preparo de cada aluno nos assuntos da prova (o mesmo que o aluno vê)</p>' +
+    '<div class="caixa" style="margin:0"><h3 style="margin:0">🏁 Preparo para a ' + esc(prova ? prova.titulo : 'próxima prova') + '</h3><p class="aviso" style="margin:4px 0 8px">' + esc(pr) + ' · preparo de cada aluno nos temas da prova em que ele <b>respondeu</b> questões. Quem só assistiu às aulas fica em "sem dado", não em risco.</p>' +
       (tot ? '<div style="display:flex;height:24px;border-radius:6px;overflow:hidden;font-size:12px">' + faixa(pp.prontos.length, 'prontos', '#C0DD97', '#27500A') + faixa(pp.caminho.length, 'a caminho', '#FAC775', '#633806') + faixa(pp.risco.length, 'em risco', '#F7C1C1', '#791F1F') + faixa(pp.semDado.length, 'sem dado', '#e3e8f2', '#5b6b86') + '</div>' : '') +
-      (pp.risco.length ? '<p style="margin:8px 0 0;font-size:13.5px">⚠ <b>Em risco:</b> ' + pp.risco.map(function(x){ return esc(nm(x.id, x.nome)) + (x.fraco ? ' <span class="aviso">(' + esc(x.fraco) + ')</span>' : ''); }).join(' · ') + botaoAviso(pp.risco.map(function(x){ return x.id; }), 'Faltam poucos dias para a ' + (prova ? prova.titulo : 'prova') + '. Abra Estudar para a prova e toque em Começar: o app mostra o que estudar primeiro.', '📲 mandar reforço') + '</p>' : '') +
+      (pp.risco.length ? '<p style="margin:8px 0 0;font-size:13.5px">⚠ <b>Em risco:</b> ' + pp.risco.map(function(x){ return esc(nm(x.id, x.nome)) + ' <span class="aviso">(' + x.preparo + '% em ' + x.com + ' de ' + x.total + ' temas' + (x.fraco ? ' · mais fraco: ' + esc(x.fraco) : '') + ')</span>'; }).join(' · ') + botaoAviso(pp.risco.map(function(x){ return x.id; }), 'Faltam poucos dias para a ' + (prova ? prova.titulo : 'prova') + '. Abra Estudar para a prova e toque em Começar: o app mostra o que estudar primeiro.', '📲 mandar reforço') + '</p>' : '') +
       (pp.semDado.length ? '<p class="aviso" style="margin:6px 0 0">Sem dado: ' + pp.semDado.length + ' aluno(s) ainda não usaram o estudo.' + botaoAviso(pp.semDado.map(function(x){ return x.id; }), 'O estudo para a ' + (prova ? prova.titulo : 'prova') + ' já está pronto no Aula por IA: abra Estudar para a prova e toque em Começar.', '📲 convidar a usar') + '</p>' : '') + '</div>' +
     '<div class="caixa" style="margin:0"><h3 style="margin:0">🤔 Achavam que sabiam</h3><p class="aviso" style="margin:4px 0 8px">marcaram "sei" antes de responder e erraram: sinal de conceito mal entendido</p>' +
       (V.enganos.length ? V.enganos.map(function(x){ return '<div style="display:flex;justify-content:space-between;font-size:14px;margin:3px 0"><span>' + esc(x.tema) + '</span><span style="color:' + (x.alunos >= 3 ? '#9a2318' : '#7a5800') + '">' + x.alunos + ' aluno(s)</span></div>'; }).join('') : '<p class="aviso" style="margin:0">Ninguém por enquanto.</p>') + '</div></div>';
@@ -3010,6 +3010,20 @@ function htmlPainelTurma(disc, r){
   if((P.abandono || []).length) extras.push('<div class="caixa" style="margin:0"><h3 style="margin:0">⏸ Onde param de assistir</h3><p class="aviso" style="margin:4px 0 8px">em cada aula em trilha: o trecho em que mais alunos pararam (entre os que começaram)</p>' +
     P.abandono.map(function(a){ return '<div style="font-size:14px;margin:4px 0"><b>' + esc(a.titulo) + '</b><div class="aviso">' + a.terminaram + ' de ' + a.comecaram + ' terminaram' + (a.parada ? ' · ' + a.paradaN + ' pararam em "' + esc(a.parada) + '"' : '') + '</div></div>'; }).join('') + '</div>');
   if(extras.length) h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 14px">' + extras.join('') + '</div>';
+  // 📋 conselho de classe: esforço × desempenho
+  var C = P.conselho;
+  if(C){
+    var grupo = function(tit, cor, l, dica){ return '<div style="border:1px solid var(--linha);border-left:4px solid ' + cor + ';border-radius:0;padding:8px 10px"><b>' + tit + ' (' + l.length + ')</b><div class="aviso" style="margin:2px 0 4px">' + dica + '</div>' +
+      (l.length ? l.map(function(x){ return '<div style="font-size:13.5px">' + esc(nm(x.id, x.nome)) + ' <span class="aviso">· média ' + (x.media === null || x.media === undefined ? '—' : String(x.media).replace('.', ',')) + ' · dedicação ' + x.dedicacao + '</span></div>'; }).join('') : '<div class="aviso">ninguém</div>') + '</div>'; };
+    h += '<div class="caixa" style="margin:0 0 14px"><div class="linha" style="border:0;padding:0"><h3 style="margin:0">📋 Para o conselho de classe</h3><button type="button" class="link" data-imprconselho>🖨 imprimir</button></div>' +
+      '<p class="aviso" style="margin:4px 0 8px">Esforço na plataforma (dedicação 40 ou mais, de 100) × desempenho (média oficial 6 ou mais; sem média, o preparo). Dedicação = dias de estudo, vídeo, questões, refeitas e Estudar com IA — é esforço, não nota.</p>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">' +
+      grupo('💪 Se esforça e vai bem', '#1a7a3c', C.bemComEsforco, 'esforço reconhecido') +
+      grupo('🆘 Se esforça, mas ainda tem dificuldade', '#E24B4A', C.esforcoComDificuldade, 'merece apoio: o esforço existe, falta o resultado') +
+      grupo('🙂 Vai bem com pouco uso da plataforma', '#378ADD', C.bemPoucoUso, 'estuda de outro jeito ou já domina') +
+      grupo('⚠ Pouco esforço e dificuldade', '#e0a800', C.atencao, 'atenção: vale conversar') + '</div>' +
+      (C.semDados.length ? '<p class="aviso" style="margin:8px 0 0">Sem nota nem preparo ainda: ' + C.semDados.map(function(x){ return esc(nm(x.id, x.nome)); }).join(', ') + '</p>' : '') + '</div>';
+  }
   return h;
 }
 function abrirFichaAluno(disc, r, id){
@@ -3022,7 +3036,8 @@ function abrirFichaAluno(disc, r, id){
   h += '<p class="aviso" style="margin:4px 0 10px">' + (F.usa ? '🔥 Usa a plataforma' : 'Ainda usa pouco a plataforma') + ' · estudou em ' + F.dias14 + ' dia(s) nas últimas 2 semanas</p>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
     cartao('📊', 'Média na matéria', F.media === null || F.media === undefined ? '—' : String(F.media).replace('.', ','), 'notas oficiais') +
-    cartao('🏁', 'Preparo p/ ' + esc(P.prova ? P.prova.titulo : 'prova'), F.preparo === null ? '—' : F.preparo + '%', F.preparo === null ? 'sem dado' : F.preparo >= 70 ? 'pronto' : F.preparo >= 50 ? 'a caminho' : 'em risco') +
+    cartao('🏁', 'Preparo p/ ' + esc(P.prova ? P.prova.titulo : 'prova'), F.preparo === null ? '—' : F.preparo + '%', F.preparo === null ? 'sem dado (não respondeu questões desses temas)' : (F.preparo >= 70 ? 'pronto' : F.preparo >= 50 ? 'a caminho' : 'em risco') + ' · em ' + F.cobertura.com + ' de ' + F.cobertura.total + ' temas') +
+    cartao('💪', 'Dedicação', F.dedicacao.indice + '/100', F.dedicacao.dias28 + ' dia(s) em 4 sem. · ' + F.dedicacao.horas + ' h de vídeo · ' + F.dedicacao.questoes + ' questões · ' + F.dedicacao.refeitas + ' refeitas') +
     cartao('✋', 'Questões de sala', nv(F.sala), F.salaN + ' respondida(s)') +
     cartao('📝', 'Questões do estudo', F.estudoN, F.estudoMedia !== null ? 'média ' + dez(F.estudoMedia) : 'nenhuma') +
     (x.video !== undefined ? cartao('📺', 'Aulas em trilha', x.video === null ? '—' : x.video + '%', x.tempo ? tempoCurto(x.tempo) + ' assistidos' : '') : '') +
@@ -3048,8 +3063,37 @@ function abrirFichaAluno(disc, r, id){
   $('btRelCompleto').addEventListener('click', function(){ var b = this; b.disabled = true; $('relCompleto').innerHTML = '<p class="carregando">Preparando o relatório… (pode levar uns 15 s na primeira vez)</p>';
     api('relatorioAlunoProf', {disciplinaId: disc.id, alunoId: id}).then(function(rel){ $('relCompleto').innerHTML = htmlRelatorio(rel); }).catch(function(e){ b.disabled = false; $('relCompleto').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; }); });
 }
+// tabelão: clicar no cabeçalho ordena (1º clique: maior → menor; 2º: menor → maior); sem dado sempre no fim
+var TABELAO_ORDEM = null;
+function ligarTabelao(el){
+  var tb = el.querySelector('[data-tabelao]'); if(!tb) return;
+  var ordenar = function(col, desc, tipo){
+    var corpo = tb.querySelector('tbody'), ls = Array.prototype.slice.call(corpo.querySelectorAll('tr'));
+    ls.sort(function(a, b){ var va = a.children[col].getAttribute('data-v'), vb = b.children[col].getAttribute('data-v');
+      if(va === '' && vb === '') return 0; if(va === '') return 1; if(vb === '') return -1;
+      var c = tipo === 'num' ? Number(va) - Number(vb) : va.localeCompare(vb, 'pt'); return desc ? -c : c; });
+    ls.forEach(function(x){ corpo.appendChild(x); });
+    tb.querySelectorAll('[data-seta]').forEach(function(sp){ sp.textContent = ''; });
+    var th = tb.querySelector('th[data-col="' + col + '"] [data-seta]'); if(th) th.textContent = desc ? '▼' : '▲';
+    TABELAO_ORDEM = {col: col, desc: desc, tipo: tipo};
+  };
+  tb.querySelectorAll('th[data-col]').forEach(function(th){ th.addEventListener('click', function(){
+    var col = Number(th.dataset.col), tipo = th.dataset.tipo, desc = TABELAO_ORDEM && TABELAO_ORDEM.col === col ? !TABELAO_ORDEM.desc : tipo === 'num';
+    ordenar(col, desc, tipo); }); });
+  if(TABELAO_ORDEM && tb.querySelector('th[data-col="' + TABELAO_ORDEM.col + '"]')) ordenar(TABELAO_ORDEM.col, TABELAO_ORDEM.desc, TABELAO_ORDEM.tipo);
+}
 function ligarPainelTurma(el, disc, r){
   el.querySelectorAll('[data-escopo]').forEach(function(b){ b.addEventListener('click', function(){ EST_ESC = b.dataset.escopo; desenharEstudoTurma(disc, r); }); });
+  var ic = el.querySelector('[data-imprconselho]'); if(ic) ic.addEventListener('click', function(){
+    var C = (r.painel || {}).conselho, F = (r.painel || {}).fichas || {}; if(!C) return;
+    var linha = function(x){ var f = F[x.id] || {}, d = f.dedicacao || {}; return '<tr><td>' + esc(x.nome) + '</td><td>' + (x.media === null || x.media === undefined ? '—' : String(x.media).replace('.', ',')) + '</td><td>' + (f.preparo === null || f.preparo === undefined ? '—' : f.preparo + '%') + '</td><td>' + (d.indice || 0) + '</td><td>' + (d.dias28 || 0) + '</td><td>' + (d.horas || 0) + ' h</td><td>' + (d.questoes || 0) + '</td><td>' + ((f.fracos || []).slice(0, 3).map(function(t){ return esc(t.nome); }).join(', ') || '—') + '</td></tr>'; };
+    var sec = function(t, l){ return '<h3>' + t + ' (' + l.length + ')</h3>' + (l.length ? '<table><tr><th>Aluno</th><th>Média</th><th>Preparo</th><th>Dedicação</th><th>Dias (4 sem.)</th><th>Vídeo</th><th>Questões</th><th>Dificuldades</th></tr>' + l.map(linha).join('') + '</table>' : '<p>ninguém</p>'); };
+    var w = window.open('', '_blank'); if(!w) return;
+    w.document.write('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Conselho de classe — ' + esc(disc.nome) + '</title><style>body{font-family:Arial;font-size:12px;margin:18px}table{border-collapse:collapse;width:100%;margin-bottom:10px}td,th{border:1px solid #999;padding:4px 6px;text-align:left}h3{margin:14px 0 4px}</style></head><body>' +
+      '<h2>Conselho de classe · ' + esc(disc.nome) + '</h2><p>Esforço na plataforma Aula por IA × desempenho. Dedicação (0–100) mede esforço (dias de estudo, vídeo, questões, refeitas, Estudar com IA), não nota. Gerado em ' + new Date().toLocaleDateString('pt-BR') + '.</p>' +
+      sec('Se esforça e vai bem', C.bemComEsforco) + sec('Se esforça, mas ainda tem dificuldade (merece apoio)', C.esforcoComDificuldade) + sec('Vai bem com pouco uso da plataforma', C.bemPoucoUso) + sec('Pouco esforço e dificuldade', C.atencao) +
+      '<scr' + 'ipt>setTimeout(function(){ print(); }, 300);</scr' + 'ipt></body></html>'); w.document.close();
+  });
   var pj = el.querySelector('[data-proj]'); if(pj) pj.addEventListener('click', function(){ EST_PROJ = !EST_PROJ; desenharEstudoTurma(disc, r); });
   el.querySelectorAll('[data-lemb]').forEach(function(b){ b.addEventListener('click', function(){
     if(b.nextElementSibling && b.nextElementSibling.dataset && b.nextElementSibling.dataset.lembbox) return;
@@ -3125,24 +3169,34 @@ function desenharEstudoTurma(disc, r){
       return '<span title="' + nomes[i] + (o.length ? ': ' + o.join(', ') : ': nada') + '" style="width:11px;height:14px;border-radius:3px;background:' + ['#e3e8f2', '#9fc0ef', '#4f86d9', '#17389C'][n] + '"></span>';
     }).join('') + '</span>';
   };
-  h += '<p style="margin:4px 0 6px"><b>👩‍🎓 Cada aluno</b> <span class="aviso">a barrinha é a última semana, dia a dia (quanto mais escuro, mais frentes estudadas no dia)</span></p>';
-  var FI = (P && P.fichas) || {};
-  h += r.alunos.filter(naVisao).length ? '<div class="tabelaBox"><table><thead><tr><th>Aluno</th>' + (P ? '<th>Média</th><th>Preparo</th><th>Sala</th>' : '') + '<th>Semana</th>' + (temV ? '<th>📺 Aulas em trilha</th>' : '') + '<th>📝 Questões</th><th>Evolução</th>' + (temA ? '<th>🎤 Estudar com IA</th>' : '') + '<th>Ponto fraco</th><th>Última atividade</th><th></th></tr></thead><tbody>' + r.alunos.map(function(a){
-    var x = pa[a.id] || {};
-    if(!naVisao(a)) return '';
-    var fi = FI[a.id];
-    return '<tr><td><b>' + esc(nmA(a.id, a.nome)) + '</b>' + (P && P.usam.indexOf(a.id) !== -1 ? ' <span title="usa a plataforma">🔥</span>' : '') + '</td>' +
-      (P ? '<td>' + (fi && fi.media !== null && fi.media !== undefined ? String(fi.media).replace('.', ',') : '—') + '</td>' + (fi && fi.preparo !== null ? celNivel(fi.preparo, fi.preparo + '%') : '<td class="aviso">sem dado</td>') + (fi && fi.sala !== null ? celNivel(fi.sala, dez(fi.sala)) : '<td class="aviso">—</td>') : '') +
-      '<td>' + semana(x.dias) + '</td>' +
-      (temV ? '<td>' + (x.video ? x.video + '% <span class="aviso">· ' + tempoCurto(x.tempo) + '</span>' : '<span class="aviso">não assistiu</span>') + '</td>' : '') +
-      '<td>' + (a.questoes ? a.questoes + ' <span class="aviso">· média ' + dez(a.media) + '</span>' : '<span class="aviso">nenhuma</span>') + '</td>' +
-      '<td>' + (a.inicio === null ? '—' : dez(a.inicio) + ' → ' + dez(a.fim) + (a.fim > a.inicio ? ' ▲' : a.fim < a.inicio ? ' ▼' : '')) + '</td>' +
-      (temA ? '<td>' + (x.avaliacoes ? 'melhor ' + x.melhorAv + ' <span class="aviso">· ' + x.avaliacoes + ' aval.</span>' : '<span class="aviso">nenhuma</span>') + '</td>' : '') +
-      '<td>' + esc(a.temaFraco || '—') + '</td><td>' + (x.ultima ? esc(x.ultima) + (x.diasSem >= 7 ? ' <span class="tag t-warn">parado</span>' : '') : '<span class="tag t-warn">não estudou</span>') + '</td>' +
+  h += '<p style="margin:4px 0 6px"><b>🏆 Cada aluno · ranking</b> <span class="aviso">clique no nome de uma coluna para ordenar (maior → menor; de novo, menor → maior) · a barrinha é a última semana, dia a dia</span></p>';
+  var FI = (P && P.fichas) || {}, lista = r.alunos.filter(naVisao);
+  // tabelão: cada célula guarda o valor para ordenar (data-v); sem dado vai sempre para o fim
+  var td = function(v, html, extra){ return '<td data-v="' + (v === null || v === undefined || v === '' ? '' : v) + '"' + (extra || '') + '>' + html + '</td>'; };
+  var tdNivel = function(v, txt, sub){ var c = corNivel(v); return '<td data-v="' + (v === null || v === undefined ? '' : v) + '" style="background:' + c[0] + ';color:' + c[1] + ';text-align:center;font-weight:bold;white-space:nowrap">' + (v === null || v === undefined ? '—' : txt) + (sub ? '<div style="font-weight:normal;font-size:11px">' + sub + '</div>' : '') + '</td>'; };
+  var cols = [['Aluno', 'txt'], ['Média', 'num'], ['Preparo', 'num'], ['Sala', 'num'], ['Dedicação', 'num'], ['Dias (4 sem.)', 'num']]
+    .concat(temV ? [['Vídeo (h)', 'num'], ['Vídeo %', 'num']] : []).concat([['Questões', 'num'], ['Refeitas', 'num']]).concat(temA ? [['Estudar c/ IA', 'num']] : [])
+    .concat([['Evolução', 'num'], ['Semana', 'nao'], ['Ponto fraco', 'txt'], ['Última atividade', 'num'], ['', 'nao']]);
+  h += lista.length ? '<div class="tabelaBox"><table data-tabelao><thead><tr>' + cols.map(function(c, i){ return '<th' + (c[1] !== 'nao' ? ' data-col="' + i + '" data-tipo="' + c[1] + '" style="cursor:pointer;white-space:nowrap" title="clique para ordenar"' : '') + '>' + c[0] + (c[1] !== 'nao' ? ' <span data-seta class="aviso"></span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' + lista.map(function(a){
+    var x = pa[a.id] || {}, fi = FI[a.id] || null, d = fi ? fi.dedicacao : null;
+    var aum = a.inicio !== null && a.inicio !== undefined && a.fim !== null && a.fim !== undefined ? a.fim - a.inicio : null;
+    var ultMs = x.diasSem === null || x.diasSem === undefined ? '' : -x.diasSem;
+    return '<tr>' + td(nmA(a.id, a.nome).toLowerCase(), '<b>' + esc(nmA(a.id, a.nome)) + '</b>' + (P && P.usam.indexOf(a.id) !== -1 ? ' <span title="usa a plataforma">🔥</span>' : '')) +
+      td(fi && fi.media !== null && fi.media !== undefined ? fi.media : '', fi && fi.media !== null && fi.media !== undefined ? String(fi.media).replace('.', ',') : '—') +
+      (fi && fi.preparo !== null ? tdNivel(fi.preparo, fi.preparo + '%', 'em ' + fi.cobertura.com + '/' + fi.cobertura.total) : td('', '<span class="aviso">sem dado</span>')) +
+      (fi && fi.sala !== null ? tdNivel(fi.sala, dez(fi.sala)) : td('', '<span class="aviso">—</span>')) +
+      td(d ? d.indice : '', d ? '<b>' + d.indice + '</b>' : '—') + td(d ? d.dias28 : '', d ? d.dias28 : '—') +
+      (temV ? td(x.tempo ? Math.round(x.tempo / 360) / 10 : 0, x.tempo ? tempoCurto(x.tempo) : '<span class="aviso">0</span>') + td(x.video === null || x.video === undefined ? '' : x.video, x.video ? x.video + '%' : '<span class="aviso">—</span>') : '') +
+      td(a.questoes || 0, a.questoes ? a.questoes + ' <span class="aviso">· ' + dez(a.media) + '</span>' : '<span class="aviso">0</span>') + td(d ? d.refeitas : '', d ? d.refeitas : '—') +
+      (temA ? td(x.avaliacoes || 0, x.avaliacoes ? x.avaliacoes + ' <span class="aviso">· melhor ' + x.melhorAv + '</span>' : '<span class="aviso">0</span>') : '') +
+      td(aum === null ? '' : aum, aum === null ? '<span class="aviso" title="precisa de 4 questões ou mais">—</span>' : '<b style="color:' + (aum > 0 ? '#1a6b3a' : aum < 0 ? '#9a2318' : '#5b6b86') + '">' + (aum > 0 ? '▲ +' : aum < 0 ? '▼ ' : '') + dez(aum) + '</b> <span class="aviso">(' + dez(a.inicio) + ' → ' + dez(a.fim) + ')</span>') +
+      '<td>' + semana(x.dias) + '</td>' + td(String(a.temaFraco || '').toLowerCase(), esc(a.temaFraco || '—')) +
+      td(ultMs, x.ultima ? esc(x.ultima) + (x.diasSem >= 7 ? ' <span class="tag t-warn">parado</span>' : '') : '<span class="tag t-warn">não estudou</span>') +
       '<td><button type="button" class="link" data-relaluno="' + esc(a.id) + '">👤 ver aluno</button></td></tr>';
-  }).join('') + '</tbody></table></div>' : '<p class="aviso">Nenhum aluno inscrito.</p>';
+  }).join('') + '</tbody></table></div><p class="aviso" style="margin:4px 0 0"><b>Evolução</b> = média das 3 últimas questões do estudo menos a das 3 primeiras (precisa de 4 ou mais). <b>Dedicação</b> = esforço (dias, vídeo, questões, refeitas, Estudar com IA), não nota.</p>' : '<p class="aviso">Nenhum aluno nesta visão.</p>';
   $('estTurma').innerHTML = h;
   ligarPainelTurma($('estTurma'), disc, r);
+  ligarTabelao($('estTurma'));
   $('estTurma').querySelectorAll('[data-relaluno]').forEach(function(b){ b.addEventListener('click', function(){
     if(r.painel){ abrirFichaAluno(disc, r, b.dataset.relaluno); return; }
     var box = $('estRel'); box.innerHTML = '<div class="caixa"><p class="carregando">Preparando o relatório… (pode levar uns 15 s na primeira vez)</p></div>';
@@ -6485,7 +6539,7 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="cabecalho.js?v=7"></script>
-<script src="ajuda.js?v=6"></script>
+<script src="ajuda.js?v=7"></script>
 <script src="avisos.js?v=6"></script>
 </body>
 </html>
