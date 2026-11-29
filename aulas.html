@@ -1299,7 +1299,7 @@ var EMOJIS_MSG = ['🚨','📣','⚠️','❗','🥳','🎉','🔬','🧪','📅
 // a mensagem da revisão da madrugada mostra o que importa e deixa aprovar/recusar ali mesmo (as Configurações ficam como histórico)
 // sugestão avaliada pela revisão: "👍 Pode fazer" (com comentário) → o Claude programa na hora e a proposta volta para aprovar
 // o "👍 Pode fazer" só aparece quando a sugestão é mudança no programa; "✋ Dispensar" (com motivo) aparece em toda sugestão/apontamento
-function ehDoPrograma(it){ return !!it.sugestao && !/nada (a mudar|para mudar) no (programa|c[oó]digo|sistema)|n[aã]o [eé] (um )?(erro|problema|defeito) (do|no) (programa|c[oó]digo|sistema)|nada a programar/i.test((it.sugestao || '') + ' ' + (it.feito || '')); }
+function ehDoPrograma(it){ return !!it.sugestao && !/(apagar ou ligar|ligar (a|à|em) (uma )?aula|na área Estudar|é só mudar|na tela da disciplina|você (mesmo )?(decide|resolve|muda))/i.test(it.sugestao || '') && !/nada (a mudar|para mudar) no (programa|c[oó]digo|sistema)|n[aã]o [eé] (um )?(erro|problema|defeito) (do|no) (programa|c[oó]digo|sistema)|nada a programar/i.test((it.sugestao || '') + ' ' + (it.feito || '')); }
 function pedidoHTML(rid, it){
   var dc = it.decisao;
   if(dc && dc.decisao === 'dispensada') return '<p class="aviso" style="margin:6px 0 0">✋ Dispensada em ' + esc(dc.em) + (dc.nota ? ': ' + esc(dc.nota) : '') + '</p>';
@@ -1310,7 +1310,9 @@ function pedidoHTML(rid, it){
     return '<p class="aviso" style="margin:6px 0 0">' + txt + '</p>';
   }
   var prog = ehDoPrograma(it);
-  return '<div style="margin-top:6px"><textarea data-pedcom="' + esc(rid + '|' + it._i) + '" rows="2" placeholder="' + (prog ? 'Comentário (opcional): como você quer, o que não pode mudar… ou, se for dispensar, o porquê' : 'Se discordar, diga o porquê (opcional): as próximas revisões levam em conta') + '" style="width:100%;font-size:14px"></textarea>' +
+  var oque = prog ? '<div style="margin:8px 0 4px;padding:8px 10px;background:#fff7d6;border:1.5px solid #e0a800;border-radius:8px;font-size:14px"><b>👍 Se clicar em "Pode fazer", o Claude vai programar:</b> ' + esc(it.sugestao) + '<br><span class="aviso">A mudança volta em Mensagens para você aprovar antes de valer. O que está em "já feito" não muda com estes botões.</span></div>'
+    : (it.sugestao ? '<div style="margin:8px 0 4px;padding:8px 10px;background:#eef3fc;border:1.5px solid #2E62C6;border-radius:8px;font-size:14px"><b>👉 Esta sugestão é sobre os seus dados</b> (não é mudança no programa): quem decide e faz é você, na tela indicada. "Dispensar" só avisa as próximas revisões que você não quer.</div>' : '');
+  return oque + '<div style="margin-top:6px"><textarea data-pedcom="' + esc(rid + '|' + it._i) + '" rows="2" placeholder="' + (prog ? 'Comentário (opcional): como você quer, o que não pode mudar… ou, se for dispensar, o porquê' : 'Se discordar, diga o porquê (opcional): as próximas revisões levam em conta') + '" style="width:100%;font-size:14px"></textarea>' +
     '<div class="botoes" style="margin-top:4px">' + (prog ? '<button type="button" class="mini" data-pedir="' + esc(rid + '|' + it._i) + '">👍 Pode fazer</button>' : '') + '<button type="button" class="mini secundario" data-dispensar="' + esc(rid + '|' + it._i) + '">✋ Dispensar</button></div></div>';
 }
 function ligarPedidos(el, depois){
@@ -4760,9 +4762,8 @@ function desenharDiario(){
   h += '<details class="convite" style="margin:0 0 10px"' + (DIARIO.abrirAjuda ? ' open' : '') + '><summary style="cursor:pointer;font-weight:bold">🧩 Preencher frequência e conteúdo no portal sozinho (extensão do Chrome)</summary>' +
     '<p style="margin:8px 0 4px;font-size:14px">Uma extensão do Chrome marca presenças e faltas e escreve o conteúdo ministrado no Portal do Professor, com a chamada e o tema daqui. <b>Você confere e clica em Salvar</b> no portal; a senha do portal nunca passa pelo Aula por IA.</p>' +
     '<p style="margin:8px 0 2px;font-size:14px"><b>Instalar (uma vez em cada computador que você usa para lançar):</b></p><ol style="margin:0 0 0 20px;font-size:14px">' +
-      '<li><a class="link" href="extensao-aula-por-ia.zip" download>Baixe a extensão Aula por IA (arquivo .zip)</a> e descompacte numa pasta que não vá apagar (ex.: Documentos\\extensao-aula-por-ia). Ela serve para o Portal do Professor e para o Lattes. <b>Se você tinha a extensão antiga "Aula por IA → Portal do Professor", remova-a em chrome://extensions antes</b> (as duas juntas mostram a caixa duas vezes).</li>' +
-      '<li>No Chrome, digite na barra de endereço <b>chrome://extensions</b> e ligue o <b>Modo do desenvolvedor</b> (canto superior direito).</li>' +
-      '<li>Clique em <b>Carregar sem compactação</b> e escolha a pasta descompactada.</li>' +
+      '<li>Abra a <a class="link" href="https://chromewebstore.google.com/detail/aula-por-ia/ldpflelnnodlgehpobobnfbhkgpefbha" target="_blank" rel="noopener"><b>extensão Aula por IA na Chrome Web Store</b></a> e clique em <b>Usar no Chrome</b>. Ela serve para o Portal do Professor e para o Lattes, e <b>se atualiza sozinha</b>.</li>' +
+      '<li><b>Se você instalou antes pelo arquivo .zip</b> (ou tem a antiga "Aula por IA → Portal do Professor"): digite <b>chrome://extensions</b> na barra de endereço e clique em <b>Remover</b> nela, para não aparecer a caixa duas vezes. Fica só a da loja.</li>' +
       '<li>Abra o <b>Aula por IA</b> neste mesmo Chrome, já logado: é assim que a extensão fica conectada à sua conta. Se um dia ela pedir, é só abrir o Aula por IA de novo.</li></ol>' +
     '<p style="margin:8px 0 2px;font-size:14px"><b>Usar, em cada aula:</b></p><ol style="margin:0 0 0 20px;font-size:14px">' +
       '<li>No portal, abra a frequência da aula (a setinha verde da agenda da turma).</li>' +
