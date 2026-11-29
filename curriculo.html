@@ -624,7 +624,9 @@ function htmlCv(cv, previa){
   h += sec('Eventos', lista(c.eventos, function(x){ return '<p style="margin:0 0 2px">' + e(x.titulo) + (x.papel ? ' (' + e(x.papel) + ')' : '') + (x.ano ? ' · ' + e(x.ano) : '') + '</p>'; }));
   h += sec('Prêmios', lista(c.premios, function(x){ return '<p style="margin:0 0 2px">' + e(x.titulo) + (x.ano ? ' · ' + e(x.ano) : '') + '</p>'; }));
   h += sec('Idiomas', lista(c.idiomas, function(x){ return '<p style="margin:0 0 2px">' + e(x.idioma) + (x.nivel ? ': ' + e(x.nivel) : '') + '</p>'; }));
-  if((c.habilidades || []).length) h += sec('Habilidades', '<p style="margin:0">' + c.habilidades.map(e).join(' · ') + '</p>');
+  if((c.habilidades || []).length) h += sec('Habilidades', c.habilidades.some(function(x){ return /^[^:]{2,40}:/.test(x || ''); })
+    ? c.habilidades.map(function(x){ var m = String(x || '').match(/^([^:]{2,40}):\s*(.*)$/); return '<p style="margin:0 0 2px">' + (m ? '<b>' + e(m[1]) + ':</b> ' + e(m[2]) : e(x)) + '</p>'; }).join('')
+    : '<p style="margin:0">' + c.habilidades.map(e).join(' · ') + '</p>');
   if((c.adicionais || []).length) h += sec('Informações adicionais', '<ul style="margin:0 0 0 18px;padding:0">' + c.adicionais.map(function(i){ return '<li>' + e(i) + '</li>'; }).join('') + '</ul>');
   h += '</div>';
   return previa ? h : '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Currículo — ' + e(cv.nome) + '</title><style>@page{size:A4;margin:16mm}body{margin:0}</style></head><body>' + h + '</body></html>';
