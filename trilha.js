@@ -557,6 +557,7 @@ function carregarUso(){
 /* ===================== PLAYER ===================== */
 var P = {bloco: 0, passo: 0, tocando: false, modoVoz: 'auto', vel: 1, timers: [], raf: null, fimAcoes: 0, aud: null, cacheAud: {}, fimDoBloco: false};
 function abrirTrilha(id, gravar){
+  pararTudo();   // trocando de aula: a anterior para antes de a tela dela sumir (mesmo erro do inicio)
   if($('corpo')) $('corpo').innerHTML = '<p class="carregando">Abrindo a aula…</p>';
   api('trilhaVer', {id: id}).then(function(t){
     abrirPlayer(t);
@@ -3035,6 +3036,9 @@ function garantirExemplo(){
   });
 }
 inicio = function(){
+  // a tela da aula some agora: para antes a narração e os relógios, senão o próximo passo tenta escrever
+  // num título que já não existe ("Cannot set properties of null (setting 'textContent')", trilha.js:835)
+  pararTudo();
   $('corpo').innerHTML = '<p class="aviso">Carregando…</p>';
   api('trilhasListar').then(function(r){ L = r; return garantirExemplo(); })
     .then(function(novo){ if(novo) abrirTrilha(novo); else desenharLista(); })
