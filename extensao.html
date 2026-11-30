@@ -644,7 +644,7 @@ body {
   <div id="tela-painel-prof" class="tela hidden">
     <div class="page-header">
       <h2>Documentos Pendentes</h2>
-      <p style="margin:6px 0 0"><button type="button" class="btn btn-sm btn-outline" id="btDiagExt" onclick="diagnosticoExtensao()">🤖 Diagnóstico com IA (todos os pendentes)</button> <span style="font-size:13px;color:var(--cinza)">a IA lê cada comprovante e sugere decisão, horas e observação; você confere e decide</span></p>
+      <p style="margin:6px 0 0"><span style="display:inline-flex;border:1.5px solid #1a3a5c;border-radius:8px;overflow:hidden;vertical-align:middle;margin-right:6px" title="Qual IA lê os comprovantes"><button type="button" id="iaExtG" onclick="escolherIaExt('gemini')" style="border:0;padding:5px 10px;font-weight:600;cursor:pointer">Gemini</button><button type="button" id="iaExtC" onclick="escolherIaExt('claude')" style="border:0;padding:5px 10px;font-weight:600;cursor:pointer">Claude</button></span><button type="button" class="btn btn-sm btn-outline" id="btDiagExt" onclick="diagnosticoExtensao()">🤖 Diagnóstico com IA (todos os pendentes)</button> <span style="font-size:13px;color:var(--cinza)">a IA lê cada comprovante e sugere decisão, horas e observação; você confere e decide</span></p>
       <p>Avalie os comprovantes enviados pelos alunos</p>
     </div>
     <div id="prof-loading" class="loading-msg">Carregando pendências...</div>
@@ -1225,8 +1225,16 @@ function carregarPendentes() {
 }
 
 // 🤖 diagnóstico com IA: o servidor do Aula por IA lê cada comprovante (o professor tem acesso aos arquivos) e sugere; nada é decidido sozinho
+function iaExt() { try { return localStorage.getItem('extIA') === 'claude' ? 'claude' : 'gemini'; } catch (e) { return 'gemini'; } }
+function escolherIaExt(q) {
+  try { localStorage.setItem('extIA', q); } catch (e) {}
+  const g = document.getElementById('iaExtG'), c = document.getElementById('iaExtC'); if (!g || !c) return;
+  g.style.background = q === 'gemini' ? '#1a3a5c' : '#fff'; g.style.color = q === 'gemini' ? '#fff' : '#1a3a5c';
+  c.style.background = q === 'claude' ? '#1a3a5c' : '#fff'; c.style.color = q === 'claude' ? '#fff' : '#1a3a5c';
+}
+setTimeout(function () { escolherIaExt(iaExt()); }, 500);
 function diagnosticoExtensao() {
-  const lista = window.PEND_EXT || [], bt = document.getElementById('btDiagExt');
+  const lista = window.PEND_EXT || [], bt = document.getElementById('btDiagExt'), ia = iaExt();
   if (!lista.length) { toast('Nenhum pendente.'); return; }
   bt.disabled = true; bt.textContent = '⏳ A IA está lendo os comprovantes…';
   const SITE = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
@@ -1234,15 +1242,15 @@ function diagnosticoExtensao() {
   const itens = lista.map(p => ({ idEnvio: p.idEnvio, arquivoId: ((p.urlArquivo || '').match(/\/d\/([\w-]+)/) || [])[1] || '', nomeAluno: p.nomeAluno, tipo: p.tipoAtividade, horas: p.horasDeclaradas, comentario: p.comentarioAluno }));
   const cor = { 'aprovar': '#16a34a', 'aprovar com ajuste': '#2563eb', 'pedir complemento': '#d97706', 'recusar': '#dc2626' };
   post(SERVIDOR_EXT, 'atividades', {}).then(at => {
-    const lotes = []; for (let i = 0; i < itens.length; i += 4) lotes.push(itens.slice(i, i + 4));
+    const tam = ia === 'claude' ? 1 : 4, lotes = []; for (let i = 0; i < itens.length; i += tam) lotes.push(itens.slice(i, i + tam));
     let feitos = 0;
     const proximo = k => {
       if (k >= lotes.length) { bt.disabled = false; bt.textContent = '🤖 Diagnóstico com IA (todos os pendentes)'; toast('Diagnóstico pronto: ' + feitos + ' documento(s).'); return; }
       lotes[k].forEach(it => { const el = document.getElementById('diag-' + it.idEnvio); if (el) el.innerHTML = '⏳ lendo o documento…'; });
-      post(SITE, 'extDiagnostico', { token: tokenSite, itens: lotes[k], atividades: at }).then(rs => {
+      post(SITE, 'extDiagnostico', { token: tokenSite, itens: lotes[k], atividades: at, ia }).then(rs => {
         rs.forEach(r => { const el = document.getElementById('diag-' + r.idEnvio); if (!el) return; feitos++;
           if (r.erro) { el.innerHTML = '🤖 Não consegui ler: ' + r.erro; return; }
-          el.innerHTML = '<div style="font-weight:700;color:' + (cor[r.decisao] || '#1a3a5c') + '">🤖 Sugestão da IA: ' + r.decisao.toUpperCase() + ' · ' + r.horas + ' h</div>' +
+          el.innerHTML = '<div style="font-weight:700;color:' + (cor[r.decisao] || '#1a3a5c') + '">🤖 Sugestão da IA (' + (r.ia || '') + '): ' + r.decisao.toUpperCase() + ' · ' + r.horas + ' h</div>' +
             '<div style="margin:4px 0">' + (r.nomeConfere ? '✓ nome do aluno confere' : '⚠ o nome do aluno NÃO aparece claramente') + (r.data ? ' · data: ' + r.data : '') + (r.atividadeCerta ? ' · atividade: ' + r.atividadeCerta : '') + '</div>' +
             '<div>' + r.motivo + '</div><div style="margin-top:4px;color:#334155">💬 Para o aluno: <i>' + r.observacao + '</i></div>' +
             '<button class="btn btn-sm btn-outline" style="margin-top:6px" onclick="usarSugestaoExt(\'' + r.idEnvio + '\',' + r.horas + ',this)" data-obs="' + String(r.observacao).replace(/"/g, '&quot;') + '">↳ usar a sugestão (horas e observação)</button>'; });
