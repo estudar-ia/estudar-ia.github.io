@@ -1061,6 +1061,7 @@ function desenharQuestaoTrilha(rascunho){
     '<label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:14.5px;margin:6px 0"><input type="checkbox" id="tr_qtAjuda" style="width:18px;height:18px"> 💡 Quero ajuda para montar a resposta</label>' +
     '<div class="oculto" id="tr_qtAjudaBox" style="background:#fff;border-left:4px solid #B8890A;padding:8px 10px;margin:6px 0;font-size:14px"><b>Sua resposta deve passar por:</b>' + (q.ajuda || []).map(function(t){ return '<br>• ' + esc(t); }).join('') + '</div>' +
     '<textarea id="tr_qtResp" placeholder="Escreva sua resposta com suas palavras…" style="min-height:130px;font-family:inherit;font-size:15px">' + esc(rascunho || '') + '</textarea>' +
+    '<p class="aviso" style="margin:4px 0 0">✍ Esta questão treina a <b>escrita da prova</b>: digite. Se ditar pelo microfone do teclado, <b>confira os termos técnicos</b> antes de enviar: termo técnico escrito errado desconta um pouco, como na prova (erro comum de português não desconta).</p>' +
     '<div class="botoes"><button class="mini" id="tr_qtEnviar">Enviar resposta</button><button class="mini secundario" id="tr_qtPular">Outra questão</button></div><div id="tr_qtMsg"></div>';
   var ta = $('qtResp'), kR = 'qt_rasc_' + q.id;
   try{ if(!ta.value){ var r0 = sessionStorage.getItem(kR); if(r0) ta.value = r0; } }catch(e){}
