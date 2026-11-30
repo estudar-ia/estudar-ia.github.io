@@ -1338,10 +1338,18 @@ function htmlFluxoCCO(){
     etapa(4, 'Enviar à CPPD pelo SUAP', f.suapOk, c5);
 }
 function apiFluxo(acao, dados){ return api('progFluxoCCO', {acao: acao, dados: dados || {}}); }
+// botão/link das etapas: mostra que está trabalhando, recarrega o pacote e mostra o erro (se houver) no lugar
+function cliqueFluxo(el, acao, dados){
+  if(!el || el.dataset.ocupado) return; el.dataset.ocupado = '1';
+  var antes = el.innerHTML; el.innerHTML = '<span class="giro"></span> salvando…'; if(el.tagName === 'BUTTON') el.disabled = true;
+  apiFluxo(acao, dados).then(function(){ el.innerHTML = '✓ pronto, atualizando…'; carregarPacote(); })
+    .catch(function(e){ delete el.dataset.ocupado; el.innerHTML = antes; if(el.tagName === 'BUTTON') el.disabled = false;
+      el.insertAdjacentHTML('afterend', ' <span class="erro">Não consegui: ' + esc(e.message) + '</span>'); });
+}
 function textosMembrosCCO(){ return Array.prototype.map.call(document.querySelectorAll('[data-membro]'), function(t){ return {nome: t.dataset.nome, texto: t.value.trim()}; }); }
 function ligarFluxoCCO(){
   var m2 = function(h){ var e = $('msgCorrCCO'); if(e) e.innerHTML = h; };
-  var lnk = $('lnkJaEnviei'); if(lnk) lnk.addEventListener('click', function(ev){ ev.preventDefault(); apiFluxo('enviado').then(carregarPacote); });
+  var lnk = $('lnkJaEnviei'); if(lnk) lnk.addEventListener('click', function(ev){ ev.preventDefault(); cliqueFluxo(lnk, 'enviado'); });
   var ac = $('arqCorrCCO'); if(ac) ac.addEventListener('change', function(){ $('nArqCorr').textContent = this.files.length ? ' ' + this.files.length + ' arquivo(s)' : ''; });
   document.querySelectorAll('[data-membro]').forEach(function(t){ t.addEventListener('change', function(){ apiFluxo('textos', {membros: textosMembrosCCO()}).catch(function(){}); }); });
   var bl = $('btLerCCO'); if(bl) bl.addEventListener('click', function(){
@@ -1352,8 +1360,8 @@ function ligarFluxoCCO(){
       .then(function(arqs){ return apiFluxo('textos', {membros: mem}).then(function(){ return apiFluxo('ler', {membros: mem, arquivos: arqs, origem: 'cco'}); }); })
       .then(carregarPacote).catch(function(e){ bl.disabled = false; m2('<span class="erro">' + esc(e.message) + '</span>'); });
   });
-  var bs = $('btSemCorrCCO'); if(bs) bs.addEventListener('click', function(){ apiFluxo('estado', {campo: 'semCorrecoes', valor: true}).then(carregarPacote); });
-  var ds = $('lnkDesfSem'); if(ds) ds.addEventListener('click', function(ev){ ev.preventDefault(); apiFluxo('estado', {campo: 'semCorrecoes', valor: false}).then(carregarPacote); });
+  var bs = $('btSemCorrCCO'); if(bs) bs.addEventListener('click', function(){ cliqueFluxo(bs, 'estado', {campo: 'semCorrecoes', valor: true}); });
+  var ds = $('lnkDesfSem'); if(ds) ds.addEventListener('click', function(ev){ ev.preventDefault(); cliqueFluxo(ds, 'estado', {campo: 'semCorrecoes', valor: false}); });
   document.querySelectorAll('[data-ped]').forEach(function(b){ b.addEventListener('click', function(){
     var id = b.dataset.ped, acao = b.dataset.pacao; b.disabled = true; b.innerHTML = '<span class="giro"></span>';
     (acao === 'aplicar' ? apiFluxo('aplicar', {pedido: id}) : apiFluxo('estado', {pedido: id, valor: acao})).then(carregarPacote)
@@ -1364,7 +1372,7 @@ function ligarFluxoCCO(){
     TROCA = {pedido: id, antigo: sel.value, antigoNome: sel.options[sel.selectedIndex].text};
     enviarComprovantes([f]); this.value = '';
     var lb = $('lidoBox'); if(lb){ var dt = lb.closest('details'); if(dt) dt.open = true; setTimeout(function(){ lb.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 300); } }); });
-  var bp = $('btPularResp'); if(bp) bp.addEventListener('click', function(){ apiFluxo('estado', {campo: 'pulouResposta', valor: true}).then(carregarPacote); });
+  var bp = $('btPularResp'); if(bp) bp.addEventListener('click', function(){ cliqueFluxo(bp, 'estado', {campo: 'pulouResposta', valor: true}); });
   // 4 · aprovados
   var m4 = function(h){ var e = $('msgAprovCCO'); if(e) e.innerHTML = h; };
   var aa = $('arqAprovCCO'); if(aa) aa.addEventListener('change', function(){
@@ -1391,8 +1399,8 @@ function ligarFluxoCCO(){
   var bo = $('btAprovOk'); if(bo) bo.addEventListener('click', function(){
     var ap = (PAC.fluxo || {}).aprovados || [], falta = [1, 2, 3, 4, 5, 6].filter(function(n){ return !ap.some(function(a){ return a.n === n; }); }), semAss = ap.filter(function(a){ return a.faltam && a.faltam.length; });
     if((falta.length || semAss.length) && !confirm((falta.length ? 'Ainda falta: ' + falta.map(function(n){ return n + ' (' + NOMES_APROV[n] + ')'; }).join(', ') + '.\n' : '') + (semAss.length ? 'Falta assinatura em: ' + semAss.map(function(a){ return a.nome; }).join(', ') + '.\n' : '') + '\nMarcar como aprovado mesmo assim?')) return;
-    apiFluxo('estado', {campo: 'aprovadoOk', valor: true}).then(carregarPacote); });
-  var bsu = $('btSuapOk'); if(bsu) bsu.addEventListener('click', function(){ apiFluxo('estado', {campo: 'suapOk', valor: !(PAC.fluxo || {}).suapOk}).then(carregarPacote); });
+    cliqueFluxo(bo, 'estado', {campo: 'aprovadoOk', valor: true}); });
+  var bsu = $('btSuapOk'); if(bsu) bsu.addEventListener('click', function(){ cliqueFluxo(bsu, 'estado', {campo: 'suapOk', valor: !(PAC.fluxo || {}).suapOk}); });
   // arquivo mexido fora
   var mf = function(h){ var e = $('msgFora'); if(e) e.innerHTML = h; };
   document.querySelectorAll('[data-fora-manter]').forEach(function(b){ b.addEventListener('click', function(){
