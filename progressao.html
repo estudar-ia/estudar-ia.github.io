@@ -542,7 +542,7 @@ function htmlParecidos(l){
 }
 function desenharLido(proximo){
   var l = LIDO, box = $('lidoBox');
-  box.innerHTML = '<div style="background:var(--bloco);border-radius:10px;padding:10px 12px;margin-top:10px"><b>🤖 ' + esc(l.documento || l.arquivoNome) + '</b> <a class="aviso" href="' + esc(l.arquivoUrl) + '" target="_blank" rel="noopener">abrir</a>' +
+  box.innerHTML = bannerTroca() + '<div style="background:var(--bloco);border-radius:10px;padding:10px 12px;margin-top:10px"><b>🤖 ' + esc(l.documento || l.arquivoNome) + '</b> <a class="aviso" href="' + esc(l.arquivoUrl) + '" target="_blank" rel="noopener">abrir</a>' +
     (l.resumo ? '<div class="aviso">' + esc(l.resumo) + '</div>' : '') + (l.duvida ? '<div class="warn" style="margin-top:4px">⚠ ' + esc(l.duvida) + '</div>' : '') +
     ((l.outrosDocentes || []).length ? '<div class="aviso" style="margin-top:4px">👥 Também aparecem neste documento: ' + l.outrosDocentes.map(esc).join(', ') + '. Ao salvar, ele fica guardado por 3 anos para eles pegarem na varredura.</div>' : '') +
     htmlParecidos(l) +
@@ -584,7 +584,8 @@ function desenharLido(proximo){
       .then(function(){ LIDO = null; box.innerHTML = '<p class="ok">📎 Guardado como comprovante da mesma atividade (sem somar pontos de novo).</p>'; if(typeof carregarCertificados === 'function' && MODO_CERT) carregarCertificados(); if(proximo) setTimeout(proximo, 800); })
       .catch(function(e){ b.disabled = false; $('msgLido').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   }); });
-  $('btDescLido').addEventListener('click', function(){ api('progDescartar', {arquivoId: l.arquivoId}).catch(function(){}); LIDO = null; box.innerHTML = ''; if(proximo) proximo(); });
+  var ct = $('lnkCancTroca'); if(ct) ct.addEventListener('click', function(ev){ ev.preventDefault(); TROCA = null; var bn = ct.closest('div'); if(bn) bn.remove(); });
+  $('btDescLido').addEventListener('click', function(){ api('progDescartar', {arquivoId: l.arquivoId}).catch(function(){}); LIDO = null; TROCA = null; box.innerHTML = ''; if(proximo) proximo(); });
   $('btSalvarLido').addEventListener('click', function(){
     var b = this, itens = coletar(); if(!itens.length){ $('msgLido').innerHTML = '<span class="warn">Marque pelo menos um item.</span>'; return; }
     b.disabled = true; $('msgLido').textContent = 'Salvando…';
@@ -593,7 +594,7 @@ function desenharLido(proximo){
         if((l.outrosDocentes || []).length && confirm('Este documento cita também: ' + l.outrosDocentes.join(', ') + '.\n\nGuardar uma cópia na pasta compartilhada da plataforma (por 3 anos) para eles usarem na progressão deles?'))
           lerArquivo(l.arq).then(function(b64){ return api('progCompartilharBytes', {tmpId: tmp, nome: l.arq.name, dados: b64, mime: l.arq.type || 'application/pdf', documento: l.documento, itens: itens}); }).catch(function(){});
         return r; }); })
-    : api('progSalvarItens', {arquivoId: l.arquivoId, documento: l.documento, itens: itens, todos: MODO_CERT})).then(function(r){ var resto = LIDO && LIDO.fila; LIDO = null; box.innerHTML = '<p class="ok" style="margin:8px 0 0">✓ Salvo: ' + itens.length + ' item(ns) de "' + esc(l.documento || l.arquivoNome) + '" entraram na sua RAD.</p>'; atualizarParcial(r); if(resto && resto.length) enviarComprovantes(resto); })
+    : api('progSalvarItens', {arquivoId: l.arquivoId, documento: l.documento, itens: itens, todos: MODO_CERT})).then(function(r){ var resto = LIDO && LIDO.fila, trocaAgora = TROCA; LIDO = null; TROCA = null; if(trocaAgora) setTimeout(function(){ concluirTroca(trocaAgora, l); }, 0); box.innerHTML = '<p class="ok" style="margin:8px 0 0">✓ Salvo: ' + itens.length + ' item(ns) de "' + esc(l.documento || l.arquivoNome) + '" entraram na sua RAD.</p>'; atualizarParcial(r); if(resto && resto.length) enviarComprovantes(resto); })
       .catch(function(e){ b.disabled = false; $('msgLido').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   });
 }
@@ -1241,19 +1242,43 @@ function etapasCCO(){
 }
 function dataNum(s){ var m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? Number(m[3]) * 10000 + Number(m[2]) * 100 + Number(m[1]) : 0; }
 function htmlPedidoCCO(p){
-  var cor = {editar: '#2563eb', apagar: '#b3261e', docente: '#8a4b00', discordo: '#6b21a8'}[p.tipo] || '#334155';
-  var rot = {editar: '🔧 A plataforma corrige', apagar: '🗑 A plataforma tira o item', docente: '🙋 Precisa de você', discordo: '⚖ A plataforma discorda'}[p.tipo] || '';
+  var cor = {editar: '#2563eb', apagar: '#b3261e', trocar: '#0f766e', docente: '#8a4b00', discordo: '#6b21a8'}[p.tipo] || '#334155';
+  var rot = {editar: '🔧 A plataforma corrige', apagar: '🗑 A plataforma tira o item', trocar: '🔁 Trocar comprovante', docente: '🙋 Precisa de você', discordo: '⚖ A plataforma discorda'}[p.tipo] || '';
   var feito = p.estado !== 'aberto', mud = '';
   if(p.tipo === 'editar'){ try { var cp = JSON.parse(p.campos || '{}'); mud = Object.keys(cp).map(function(k){ return esc(k) + ' → <b>' + esc(cp[k]) + '</b>'; }).join(' · '); } catch(e){} if(p.chave) mud = 'item → <b>' + esc(p.chave) + '</b>' + (mud ? ' · ' + mud : ''); }
   var b = function(ac, txt, sec){ return '<button type="button" class="btn' + (sec ? ' sec' : '') + '" style="padding:3px 10px;font-size:13px;margin:4px 6px 0 0" data-ped="' + esc(p.id) + '" data-pacao="' + ac + '">' + txt + '</button>'; };
   var bts = feito ? b('aberto', '↩ desfazer a marcação', true)
     : (p.tipo === 'editar' || p.tipo === 'apagar' ? b('aplicar', '✅ Aplicar') + b('ignorado', 'Não fazer', true)
+      : p.tipo === 'trocar' ? htmlTrocaCCO(p) + b('feito', '✓ Já troquei', true) + b('ignorado', 'Não precisa', true)
       : p.tipo === 'discordo' ? b('ignorado', 'Manter como a plataforma fez') + b('feito', 'Fiz do jeito da banca', true)
       : b('feito', '✓ Já fiz') + b('ignorado', 'Não precisa', true));
   return '<div style="border:1px solid #e2e8f0;border-left:4px solid ' + cor + ';border-radius:8px;padding:8px 10px;margin:6px 0;background:' + (feito ? '#f1f5f9;opacity:.8' : '#fff') + '">' +
     '<div style="font-size:12px;color:' + cor + ';font-weight:bold">' + rot + ((p.membros || []).length ? ' · ' + esc(p.membros.join(', ')) : '') + (feito ? ' · ' + (p.estado === 'feito' ? '✓ feito' : 'não feito') + ' em ' + esc(p.em || '') : '') + '</div>' +
     '<div><b>' + esc(p.resumo) + '</b></div>' + (mud ? '<div style="font-size:13px">Mudança: ' + mud + '</div>' : '') +
-    (p.explicacao ? '<div class="aviso">' + esc(p.explicacao) + '</div>' : '') + (p.base ? '<div class="aviso">📖 ' + esc(p.base) + '</div>' : '') + bts + '</div>';
+    (p.trocado ? '<div style="font-size:13px">🔁 ' + esc(p.trocado) + '</div>' : '') + (p.explicacao ? '<div class="aviso">' + esc(p.explicacao) + '</div>' : '') + (p.base ? '<div class="aviso">📖 ' + esc(p.base) + '</div>' : '') + bts + '</div>';
+}
+// 🔁 trocar comprovante: o docente confere/escolhe o antigo, envia o novo (a IA lê como sempre) e, ao salvar, o antigo sai
+var TROCA = null;
+function htmlTrocaCCO(p){
+  var docs = (PAC.comprovantes || []).filter(function(c){ return !/^Indexação/.test(c.nome); });
+  return '<div style="margin:6px 0 2px;font-size:13px">Comprovante que sai: <select data-trocar-sel="' + esc(p.id) + '" style="width:auto;max-width:100%;padding:3px 6px;font-size:13px">' +
+    '<option value="">— escolha o comprovante antigo —</option>' + docs.map(function(c){ return '<option value="' + esc(c.id) + '"' + (c.id === p.arquivoAntigo ? ' selected' : '') + '>' + esc(c.nome) + '</option>'; }).join('') + '</select>' +
+    (p.arquivoAntigo ? ' <span class="aviso">(a IA achou este; troque se não for)</span>' : ' <span class="aviso">(a IA não soube qual: escolha)</span>') + '</div>' +
+    '<label class="btn" style="padding:3px 10px;font-size:13px;margin:4px 6px 0 0">🔁 Enviar o comprovante novo<input type="file" data-trocar="' + esc(p.id) + '" accept="application/pdf,image/*" class="oculto"></label>';
+}
+function bannerTroca(){
+  if(!TROCA) return '';
+  var velhos = ((R && R.itens) || []).filter(function(it){ return it.arquivoId === TROCA.antigo; });
+  return '<div style="margin-top:10px;padding:10px 12px;border:2px solid #0f766e;border-radius:10px;background:#ecfdf5"><b>🔁 Trocando comprovante</b><br>' +
+    'Sai: <b>' + esc(TROCA.antigoNome) + '</b>' + (velhos.length ? ' <span class="aviso">(' + velhos.map(function(it){ return esc(it.documento || '') + (it.pts !== undefined ? ' · ' + num(it.pts) + ' pts' : ''); }).join('; ') + ')</span>' : '') +
+    '<br>Entra: o novo, lido abaixo. Confira os itens e clique em <b>Salvar</b>: o antigo sai da RAD e o arquivo vai para a lixeira do Drive (30 dias). <a href="#" id="lnkCancTroca">cancelar a troca</a></div>';
+}
+function concluirTroca(tr, l){
+  var box = $('lidoBox'), msg = function(h){ if(box) box.insertAdjacentHTML('beforeend', h); };
+  (proprio() ? drvLixeira(tr.antigo).catch(function(){}) : Promise.resolve())
+    .then(function(){ return apiFluxo('trocado', {pedido: tr.pedido, antigo: tr.antigo, antigoNome: tr.antigoNome, novoNome: (l && (l.documento || l.arquivoNome)) || ''}); })
+    .then(function(r){ msg('<p class="ok" style="margin:6px 0 0">🔁 Troca feita: "' + esc(tr.antigoNome) + '" saiu' + (r.compartilhado ? ' da lista (era um documento compartilhado: o arquivo continua com quem compartilhou)' : ' (' + r.apagados + ' item(ns); arquivo na lixeira do Drive)') + '. Agora gere de novo a <b>RAD</b> e o <b>PDF dos comprovantes</b> no Pacote e assine de novo.</p>'); carregarPacote(); })
+    .catch(function(e){ msg('<p class="erro">O novo foi salvo, mas não consegui tirar o antigo: ' + esc(e.message) + '. Tire pelo 🗑️ em Meus certificados.</p>'); });
 }
 // arquivos mexidos fora da plataforma (no Excel, no Word, no Drive)
 function htmlForaCCO(){
@@ -1333,6 +1358,12 @@ function ligarFluxoCCO(){
     var id = b.dataset.ped, acao = b.dataset.pacao; b.disabled = true; b.innerHTML = '<span class="giro"></span>';
     (acao === 'aplicar' ? apiFluxo('aplicar', {pedido: id}) : apiFluxo('estado', {pedido: id, valor: acao})).then(carregarPacote)
       .catch(function(e){ b.disabled = false; b.textContent = 'tentar de novo'; alert(e.message); }); }); });
+  document.querySelectorAll('[data-trocar]').forEach(function(inp){ inp.addEventListener('change', function(){
+    var f = this.files[0], id = this.dataset.trocar, sel = document.querySelector('[data-trocar-sel="' + id + '"]'); if(!f) return;
+    if(!sel || !sel.value){ alert('Escolha primeiro qual comprovante sai.'); this.value = ''; return; }
+    TROCA = {pedido: id, antigo: sel.value, antigoNome: sel.options[sel.selectedIndex].text};
+    enviarComprovantes([f]); this.value = '';
+    var lb = $('lidoBox'); if(lb){ var dt = lb.closest('details'); if(dt) dt.open = true; setTimeout(function(){ lb.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 300); } }); });
   var bp = $('btPularResp'); if(bp) bp.addEventListener('click', function(){ apiFluxo('estado', {campo: 'pulouResposta', valor: true}).then(carregarPacote); });
   // 4 · aprovados
   var m4 = function(h){ var e = $('msgAprovCCO'); if(e) e.innerHTML = h; };
