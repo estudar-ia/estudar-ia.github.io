@@ -1143,7 +1143,7 @@ function ligarDrive(){
 // ===================== etapa 2: o pacote para a CCO =====================
 var PAC = null;
 function carregarPacote(){
-  api('progPacote').then(function(p){ PAC = p; if(!p.proprio) return; return pastaCicloDrv().then(function(c){ PAC.pasta = c.webViewLink; return drvListar(c.id); }).then(function(fs){ PAC.arquivos = fs.filter(function(f){ return /^[1-6] - /.test(f.name); }).map(function(f){ return {nome: f.name, url: f.webViewLink, em: new Date(f.modifiedTime).toLocaleDateString('pt-BR'), desc: f.description || ''}; }).sort(function(a, b){ return a.nome.localeCompare(b.nome); }); }).catch(function(e){ PAC.erroDrive = e.message; }); }).then(function(){ desenharPacote(); }).catch(function(e){ var b = $('pacoteBox'); if(b) b.innerHTML = '<h2>📦 Pacote para a CCO</h2><p class="aviso">' + esc(e.message) + '</p>'; });
+  api('progPacote').then(function(p){ PAC = p; if(!p.proprio) return; return pastaCicloDrv().then(function(c){ PAC.pasta = c.webViewLink; return drvListar(c.id); }).then(function(fs){ PAC.arquivos = fs.filter(function(f){ return /^[1-6] - /.test(f.name); }).map(function(f){ return {id: f.id, tam: Number(f.size) || 0, mime: f.mimeType, nome: f.name, url: f.webViewLink, em: new Date(f.modifiedTime).toLocaleDateString('pt-BR'), desc: f.description || ''}; }).sort(function(a, b){ return a.nome.localeCompare(b.nome); }); }).catch(function(e){ PAC.erroDrive = e.message; }); }).then(function(){ desenharPacote(); }).catch(function(e){ var b = $('pacoteBox'); if(b) b.innerHTML = '<h2>📦 Pacote para a CCO</h2><p class="aviso">' + esc(e.message) + '</p>'; });
 }
 function arqDo(n){ return (PAC.arquivos || []).filter(function(a){ return a.nome.indexOf(n + ' - ') === 0; }); }
 // PDFs assinados (gov.br): guardam a "impressão" dos dados de quando foram assinados; se os dados mudaram, alerta vermelho
@@ -1194,6 +1194,7 @@ function desenharPacote(){
   if($('btComp')) $('btComp').addEventListener('click', function(){ this.disabled = true; montarComprovantes(msg).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   if($('btCco')) $('btCco').addEventListener('click', function(){ var bt = this; bt.disabled = true; completarPerfilCCO().then(function(){ return preencherCCO(msg); }).catch(function(e){ bt.disabled = false; throw e; }).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   if($('btConferir')) $('btConferir').addEventListener('click', conferir);
+  ligarEmailCCO();
   if($('btAta')) $('btAta').addEventListener('click', function(){ this.disabled = true; msg('Escrevendo a ata no modelo oficial…'); gerarAta($('dataAta').value.trim()).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
 }
 function emailCCO(){
@@ -1202,10 +1203,62 @@ function emailCCO(){
   var nomes = cco.map(function(c){ return c.nome.split(' ')[0]; }), mails = cco.map(function(c){ return c.email; }).filter(Boolean);
   var corpo = 'Boa tarde a todos,\n\nMuito obrigado por aceitarem compor a minha CCO. Em anexo estou enviando os documentos para avaliação.\nQualquer dúvida podem entrar em contato (pode ser por WhatsApp, para facilitar).\n\nOBS: para facilitar eu enviei o modelo de Ata pré-preenchida. Tenham a liberdade para alterar o que julgarem necessário.\n\nUm excelente fim de semana para todos!!';
   var assunto = 'Documentação para progressão ' + (p.perfil.nome || '').split(' ')[0];
-  return '<details style="margin-top:10px"><summary style="cursor:pointer"><b>✉ E-mail para a CCO</b> <span class="aviso">(você envia do seu e-mail; a plataforma não envia)</span></summary>' +
-    '<p class="aviso" style="margin:6px 0 2px">Para: ' + esc(cco.map(function(c){ return c.nome + (c.email ? ' <' + c.email + '>' : ' (sem e-mail na lista)'); }).join(', ')) + '<br>Assunto: <b>' + esc(assunto) + '</b></p>' +
-    '<textarea rows="8" id="txtEmailCCO">' + esc(corpo) + '</textarea><div class="botoes"><a class="btn sec" id="lnkMail" href="mailto:' + encodeURIComponent(mails.join(',')) + '?subject=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(corpo) + '">Abrir no meu e-mail</a></div>' +
-    '<p class="aviso">Anexe os arquivos 1 a 6 da pasta do ciclo (da RAD e dos comprovantes, os PDFs assinados).</p></details>';
+  var meus = [p.perfil.email, (p.euEmail || '')].filter(function(e, i, l){ return e && /@/.test(e) && l.indexOf(e) === i; });
+  var anexos = anexosCCO(), mb = function(b){ return (b / 1048576).toFixed(1).replace('.', ',') + ' MB'; };
+  var linhaAnexo = function(a, i){ var ass = ASSINADOS[a.nome.charAt(0)] && a.nome === ASSINADOS[a.nome.charAt(0)].nome, grande = a.tam > 15 * 1048576;
+    return '<label style="display:flex;gap:8px;align-items:center;padding:5px 8px;border:1px solid #e2e8f0;border-radius:8px;margin:4px 0;background:#fff;cursor:pointer"><input type="checkbox" data-anx="' + i + '" checked style="width:auto">' +
+      '<span>📎 ' + esc(a.nome) + (ass ? ' <span style="background:#e8f5ec;color:#1e6b3a;border-radius:6px;padding:0 6px;font-size:12px;font-weight:bold">✍ ASSINADO</span>' : '') + '</span>' +
+      '<span class="aviso" style="margin-left:auto">' + (a.tam ? mb(a.tam) : '') + '</span>' +
+      '<select data-anxmodo="' + i + '" style="width:auto;padding:2px 4px;font-size:12px"><option value="anexo"' + (grande ? '' : ' selected') + '>anexar</option><option value="link"' + (grande ? ' selected' : '') + '>mandar link</option></select></label>'; };
+  return '<details id="detEmailCCO" style="margin-top:10px"><summary style="cursor:pointer"><b>✉ E-mail para a CCO</b> <span class="aviso">(a plataforma manda pronto para VOCÊ; você confere e encaminha para a banca)</span></summary>' +
+    '<div style="margin-top:8px;border:1px solid #c9d3e3;border-radius:10px;overflow:hidden;background:#f8fafc">' +
+      '<div style="padding:8px 12px;background:#eef2f7;border-bottom:1px solid #c9d3e3;font-size:14px">' +
+        '<div><b>De:</b> Aula por IA (para você encaminhar)</div>' +
+        '<div><b>Para:</b> ' + (meus.length > 1 ? '<select id="paraEmailCCO" style="width:auto;padding:2px 6px">' + meus.map(function(e){ return '<option>' + esc(e) + '</option>'; }).join('') + '</select>' : '<span id="paraEmailCCO1">' + esc(meus[0] || '') + '</span>') + ' <span class="aviso">(só você; não dá para mandar a outra pessoa)</span></div>' +
+        '<div><b>Depois encaminhe para:</b> ' + esc(cco.map(function(c){ return c.nome + (c.email ? ' <' + c.email + '>' : ' (sem e-mail na lista)'); }).join(', ')) + (mails.length ? ' <button type="button" class="btn sec" id="btCopiarBanca" style="padding:2px 8px;font-size:12px;margin:0">📋 copiar endereços</button>' : '') + '</div>' +
+        '<div><b>Assunto:</b> <input id="assEmailCCO" value="' + esc(assunto) + '" style="width:auto;min-width:260px;padding:2px 6px"></div></div>' +
+      '<textarea rows="8" id="txtEmailCCO" style="border:0;border-radius:0;margin:0;background:#fff">' + esc(corpo) + '</textarea>' +
+      '<div style="padding:8px 12px;border-top:1px solid #c9d3e3"><b>Anexos</b> <span class="aviso" id="totEmailCCO"></span>' +
+        (anexos.length ? anexos.map(linhaAnexo).join('') : '<div class="aviso">Nenhum arquivo na pasta do ciclo ainda.</div>') +
+        '<div class="aviso">Arquivo acima de 15 MB vai como link do Google Drive (o e-mail aceita até 24 MB no total). Onde há o PDF assinado, só ele vai (o PDF sem assinatura fica de fora).</div></div></div>' +
+    '<div class="botoes" style="margin-top:8px"><button type="button" id="btEnviarEmailCCO">📧 Enviar para mim</button>' +
+    '<a class="btn sec" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(mails.join(',')) + '&su=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(corpo) + '">Ou escrever no Gmail (sem anexos)</a></div>' +
+    '<div id="msgEmailCCO" style="margin-top:6px"></div></details>';
+}
+// arquivos 1 a 6 que vão no e-mail: o mais recente de cada nome; onde há PDF assinado, o PDF sem assinatura sai
+function anexosCCO(){
+  var l = (PAC.arquivos || []).filter(function(a){ return /^[1-6] - /.test(a.nome) && !assinadoVelho(a); });
+  return l.filter(function(a){ var n = a.nome.charAt(0), cfg = ASSINADOS[n];
+    if(!cfg || a.nome === cfg.nome || !/\.pdf$/i.test(a.nome)) return true;
+    return !l.some(function(b){ return b.nome === cfg.nome; }); });
+}
+function ligarEmailCCO(){
+  var bt = $('btEnviarEmailCCO'); if(!bt) return;
+  var anexos = anexosCCO(), m = function(h){ $('msgEmailCCO').innerHTML = h; };
+  var escolha = function(){ var anx = [], lk = [], tot = 0;
+    anexos.forEach(function(a, i){ var c = document.querySelector('[data-anx="' + i + '"]'), md = document.querySelector('[data-anxmodo="' + i + '"]'); if(!c || !c.checked) return;
+      if(md && md.value === 'link') lk.push(a); else { anx.push(a); tot += a.tam || 0; } });
+    return {anx: anx, lk: lk, tot: tot}; };
+  var total = function(){ var e = escolha(), t = $('totEmailCCO'); if(t) t.innerHTML = '· ' + e.anx.length + ' anexado(s), ' + (e.tot / 1048576).toFixed(1).replace('.', ',') + ' MB' + (e.lk.length ? ' · ' + e.lk.length + ' como link' : '') + (e.tot > 24 * 1048576 ? ' <span class="erro">· passa de 24 MB: mande algum como link</span>' : ''); };
+  document.querySelectorAll('[data-anx],[data-anxmodo]').forEach(function(el){ el.addEventListener('change', total); }); total();
+  var cb = $('btCopiarBanca'); if(cb) cb.addEventListener('click', function(){ var t = (PAC.cco || []).map(function(c){ return c.email; }).filter(Boolean).join(', '); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ cb.textContent = '✓ copiado'; }).catch(function(){ prompt('Copie os endereços:', t); }); });
+  bt.addEventListener('click', function(){
+    var e = escolha(), para = $('paraEmailCCO') ? $('paraEmailCCO').value : ($('paraEmailCCO1') ? $('paraEmailCCO1').textContent : '');
+    if(!para){ m('<span class="erro">Coloque o seu e-mail no perfil primeiro.</span>'); return; }
+    if(e.tot > 24 * 1048576){ m('<span class="erro">Os anexos passam de 24 MB. Mude o maior para "mandar link".</span>'); return; }
+    if(!e.anx.length && !e.lk.length){ m('<span class="erro">Marque pelo menos um arquivo.</span>'); return; }
+    if(!confirm('Enviar este e-mail SÓ para ' + para + ', com ' + e.anx.length + ' anexo(s)' + (e.lk.length ? ' e ' + e.lk.length + ' link(s)' : '') + '?\n\nDepois você confere na sua caixa de entrada e encaminha para a banca.')) return;
+    bt.disabled = true; bt.textContent = '⏳ Enviando…';
+    m('<span class="giro"></span> Preparando os anexos e enviando… (pode levar até 1 minuto; não feche a página)');
+    var anexosNav = Promise.resolve([]);
+    if(proprio()) anexosNav = Promise.all(e.anx.map(function(a){ return drvBaixar(a.id).then(function(x){ return {nome: a.nome, mime: x.mime, dados: bytesParaB64(x.bytes)}; }); }));
+    anexosNav.then(function(lista){
+      return api('progEmailCCO', {para: para, assunto: $('assEmailCCO').value, texto: $('txtEmailCCO').value, nomes: e.anx.map(function(a){ return a.nome; }), anexos: lista, links: e.lk.map(function(a){ return {nome: a.nome, url: a.url}; })}); })
+      .then(function(r){ bt.textContent = '✓ Enviado';
+        m('<div style="padding:10px 12px;border-radius:8px;background:#e8f5ec;color:#1e6b3a"><b>✓ E-mail enviado para ' + esc(r.para) + '</b> (' + r.anexos + ' anexo(s), ' + String(r.mb).replace('.', ',') + ' MB).<br>Abra a sua <b>caixa de entrada</b> (veja também o spam), confira e <b>encaminhe para a banca</b>. Ele chega como "Aula por IA (para você encaminhar)".' +
+          (e.lk.length ? '<br>⚠ Os arquivos que foram como link: confira se a banca tem acesso a eles no Drive (Compartilhar → adicionar os e-mails da banca como leitor).' : '') + '</div>'); })
+      .catch(function(er){ bt.disabled = false; bt.textContent = '📧 Enviar para mim'; m('<span class="erro">Não enviei: ' + esc(er.message) + '</span>'); });
+  });
 }
 // preenche o protocolo da CPPD (docx com campos de formulário antigos do Word): textos em ordem, caixas em ordem, campus
 // conserta runs sem o começo: "</w:r><w:rFonts …/>…</w:rPr>" (falta "<w:r><w:rPr>"). O modelo da CPPD publicado no site
