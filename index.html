@@ -16,6 +16,8 @@ if (/[?&]embed=trilha\b/.test(location.search)) document.documentElement.classLi
   html.embutido .cabecalho, html.embutido .rodapeSite, html.embutido #pSubtopico > button.link{display:none!important}
   html.embutido body{background:transparent;padding-top:0;padding-bottom:0}
   html.embutido .wrap{padding-top:0}
+  /* celular: dentro da trilha não empilha moldura sobre moldura (ficava espremido) */
+  @media(max-width:640px){html.embutido body{padding:0} html.embutido .caixa{border:0;box-shadow:none;border-radius:0;padding:6px 2px;margin-bottom:10px} html.embutido .convite{padding:8px 10px;margin-left:0;margin-right:0}}
 </style>
 <style>
   /* ---- Vindo do Sistema de Extensão ---- */
