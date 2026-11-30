@@ -412,8 +412,9 @@ function desenhar(){
   if(pi.length) h += '<div class="caixa"><h2>📊 Da sua Progressão (' + pi.length + ')</h2><p class="aviso" style="margin-top:0">Documentos que você já lançou na Progressão/relatório: não precisa carregar de novo. Eles também aparecem na extensão do Lattes. Para mudar, use a página da Progressão.</p>' +
     pi.map(function(i){ return '<div class="linha"><div style="flex:1;min-width:200px">' + resumoItem(i.dados) + '</div>' + etiquetaLt(i) + '</div>'; }).join('') + '</div>';
   if(MODO_DOCS && !R.professor){
+    h += caixaExtensao();
     h += '<div class="caixa"><h2>Depois de carregar</h2><p style="margin:0 0 8px">Com os certificados aqui, a plataforma monta o currículo para cada vaga e ajuda a preencher o Lattes.</p><a href="curriculo.html" class="mini" style="display:inline-block;background:#fff;color:#0E2A5C;border:2.5px solid #0E2A5C;border-radius:14px;padding:10px 18px;font-weight:bold;text-decoration:none">📄 Ir para Currículo e Lattes</a></div>';
-    $('corpo').innerHTML = h + '<div class="oculto">' + caixaCv() + '</div>'; ligar(); ligarCv(); desenharLidos(); if($('cxListaMC')) ligarFiltroMC($('cxListaMC')); return;
+    $('corpo').innerHTML = h + '<div class="oculto">' + caixaCv() + '</div>'; ligar(); ligarCv(); desenharLidos(); ligarExtensao(); if($('cxListaMC')) ligarFiltroMC($('cxListaMC')); return;
   }
   h += caixaCv();
   h += '<div class="caixa"><h2>🎓 Preencher o Currículo Lattes</h2><p style="margin-top:0">Uma extensão do Chrome preenche os formulários do Lattes com os seus certificados. <b>Você confere e clica em Salvar</b> no site do CNPq: a extensão nunca salva sozinha, e a sua senha do gov.br nunca passa pelo Aula por IA.</p>' +
@@ -652,6 +653,7 @@ function resumoItem(d){
 }
 function etiquetaExt(i){   // certificados de extensão: veio do Sistema de Extensão (horas já lançadas) ou ainda dá para lançar lá
   if(R.professor) return '';
+  if((i.dados || {})._ext) return '<span class="tag t-ok" title="' + esc('Enviado ao Sistema de Extensão em ' + i.dados._ext.em + ': ' + i.dados._ext.atividade) + '">⏱️ enviado à extensão (' + i.dados._ext.horas + ' h)</span>';
   if(/^(pendente:|extensao)/.test(i.origem || '')) return '<span class="tag t-ok" title="Veio do Sistema de Extensão: as horas já estão lá">⏱️ horas de extensão</span>';
   if((i.dados || {}).tipo === 'extensao') return '<a class="link" href="extensao.html" title="Lance as horas no Sistema de Extensão">⏱️ lançar horas de extensão</a>';
   return '';
@@ -686,6 +688,60 @@ function ligarFiltroMC(box){
   if(f) f.addEventListener('change', function(){ FILTRO_MC.f = f.value; aplicarFiltroMC(box); });
   if(a) a.addEventListener('change', function(){ FILTRO_MC.ano = a.value; aplicarFiltroMC(box); });
   aplicarFiltroMC(box);
+}
+/* ---- Horas de extensão (30/11/2026): a IA diz quais certificados valem pela Tabela 12 e manda direto para o Sistema de Extensão ---- */
+var SERVIDOR_EXT = 'https://script.google.com/macros/s/AKfycbwm2yAgPVUto8enQguNUxZLVNJJPhthMEqLLw6CEA64Y_8RcfadV58ZqPaHuguegNPk/exec', EXT_ATIV = null, EXT_AUTO = false, EXT_RES = null;
+function extApi(acao, dados){ dados = dados || {}; dados.token = token;
+  return fetch(SERVIDOR_EXT, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: dados})}).then(function(r){ return r.json(); })
+    .then(function(j){ if(!j.ok) throw new Error(j.erro || 'O Sistema de Extensão não respondeu.'); return j.resultado; }); }
+function caixaExtensao(){
+  return '<div class="caixa" id="cxExt"><h2>⏱️ Horas de extensão</h2><p style="margin:0 0 8px">A IA confere quais dos seus certificados valem horas de extensão pela <b>Tabela 12</b> do curso e manda direto para o Sistema de Extensão, onde o professor avalia. Você confere antes de enviar.</p>' +
+    '<div class="botoes" style="margin:0"><button type="button" id="btExtVarrer">🔍 Procurar certificados que valem extensão</button><a class="link" href="extensao.html" style="align-self:center">abrir o Sistema de Extensão</a></div><div id="extRes"></div></div>';
+}
+function ligarExtensao(){ var b = $('btExtVarrer'); if(!b) return; b.addEventListener('click', varrerExtensao); if(/[?&]ext=1/.test(location.search) && !EXT_AUTO){ EXT_AUTO = true; setTimeout(function(){ var c = $('cxExt'); if(c) c.scrollIntoView({behavior: 'smooth'}); varrerExtensao(); }, 400); } }
+function varrerExtensao(){
+  var box = $('extRes'); box.innerHTML = '<p class="carregando">Lendo a Tabela 12 e conferindo os seus certificados com a IA… (uns 20 s)</p>';
+  extApi('atividades').then(function(at){ EXT_ATIV = at || []; return api('curExtensaoVarrer', {atividades: EXT_ATIV}); }).then(function(x){ EXT_RES = x; desenharExtensao(); })
+    .catch(function(e){ box.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+}
+function desenharExtensao(){
+  var box = $('extRes'), x = EXT_RES, sv = x.itens.filter(function(i){ return i.serve; }), nao = x.itens.filter(function(i){ return !i.serve; });
+  var opts = function(sel){ return EXT_ATIV.map(function(a){ return '<option' + (a.nome === sel ? ' selected' : '') + '>' + esc(a.nome) + '</option>'; }).join(''); };
+  var h = sv.length ? '<p class="ok" style="margin:10px 0 6px">✓ ' + sv.length + ' certificado(s) podem valer horas. Confira a atividade e as horas e envie:</p>' + sv.map(function(i){
+      return '<div class="linha" style="align-items:flex-start" data-extid="' + esc(i.id) + '"><label style="display:flex;gap:8px;align-items:flex-start;flex:1;min-width:220px;font-weight:normal"><input type="checkbox" checked data-extmarca style="margin-top:4px"><span><b>' + esc(i.titulo) + '</b><span class="aviso" style="display:block">' + esc(i.motivo) + '</span></span></label>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select data-extativ style="max-width:320px">' + opts(i.atividade) + '</select><input type="number" data-exthoras min="1" max="300" value="' + i.horas + '" style="width:80px"> <span class="aviso">h</span></div><div data-extmsg style="flex-basis:100%"></div></div>'; }).join('') +
+      '<div class="botoes"><button type="button" id="btExtEnviar">📤 Enviar os marcados para o Sistema de Extensão</button></div><div id="extEnvMsg"></div>'
+    : '<p class="aviso" style="margin:10px 0 6px">Nenhum certificado novo parece valer horas de extensão.</p>';
+  if(nao.length) h += '<details style="margin-top:8px"><summary class="link" style="cursor:pointer">não valem extensão (' + nao.length + ')</summary>' + nao.map(function(i){ return '<div class="aviso" style="margin:4px 0"><b>' + esc(i.titulo) + '</b>: ' + esc(i.motivo) + '</div>'; }).join('') + '</details>';
+  if(x.jaEnviados.length) h += '<p class="aviso" style="margin:8px 0 0">Já estão no Sistema de Extensão: ' + x.jaEnviados.map(function(j){ return esc(j.titulo) + (j.horas ? ' (' + j.horas + ' h)' : ''); }).join(' · ') + '</p>';
+  box.innerHTML = h;
+  var be = $('btExtEnviar'); if(be) be.addEventListener('click', enviarExtensao);
+}
+function bytesParaB64Ext(buf){ var b = new Uint8Array(buf), s = '', k = 0x8000; for(var i = 0; i < b.length; i += k) s += String.fromCharCode.apply(null, b.subarray(i, i + k)); return btoa(s); }
+function enviarExtensao(){
+  var be = $('btExtEnviar'), linhas = Array.prototype.slice.call(document.querySelectorAll('[data-extid]')).filter(function(l){ return l.querySelector('[data-extmarca]').checked; });
+  if(!linhas.length){ $('extEnvMsg').innerHTML = '<p class="erro">Marque pelo menos um certificado.</p>'; return; }
+  if(!driveLigado()){ $('extEnvMsg').innerHTML = '<p class="erro">Conecte o seu Google Drive (acima) para enviar os arquivos.</p>'; return; }
+  be.disabled = true; var feitos = 0, erros = 0;
+  var um = function(i){
+    if(i >= linhas.length){ be.disabled = false; $('extEnvMsg').innerHTML = '<p class="' + (erros ? 'warn' : 'ok') + '">' + feitos + ' enviado(s)' + (erros ? ' · ' + erros + ' com problema (veja acima)' : '') + '. O professor avalia no Sistema de Extensão.</p>'; return; }
+    var l = linhas[i], id = l.dataset.extid, msg = l.querySelector('[data-extmsg]'), c = (R.itens || []).filter(function(q){ return q.id === id; })[0];
+    var tipo = l.querySelector('[data-extativ]').value, horas = Number(l.querySelector('[data-exthoras]').value);
+    var falha = function(t){ erros++; msg.innerHTML = '<span class="erro">' + esc(t) + '</span>'; um(i + 1); };
+    if(!c || !c.arquivoId) return falha('Este certificado não tem arquivo guardado no seu Drive.');
+    msg.innerHTML = '<span class="carregando">Enviando…</span>';
+    var meta;
+    drv('drive/v3/files/' + encodeURIComponent(c.arquivoId) + '?fields=mimeType,name,size').then(function(r){ return r.json(); }).then(function(m){ meta = m;
+      if(['application/pdf', 'image/jpeg', 'image/png'].indexOf(m.mimeType) === -1) throw new Error('O Sistema de Extensão só aceita PDF, JPG ou PNG.');
+      if(Number(m.size) > 5 * 1024 * 1024) throw new Error('Arquivo maior que 5 MB: envie pelo Sistema de Extensão.');
+      return drv('drive/v3/files/' + encodeURIComponent(c.arquivoId) + '?alt=media'); })
+      .then(function(r){ return r.arrayBuffer(); })
+      .then(function(buf){ return extApi('enviar', {tipo: tipo, horas: horas, nomeArquivo: meta.name, base64: bytesParaB64Ext(buf), mime: meta.mimeType, comentario: 'Enviado pelos Meus certificados (Aula por IA).'}); })
+      .then(function(res){ if(res && res.sucesso === false) throw new Error(/vincul|matr[ií]cula|cadastr/i.test(res.mensagem || '') ? 'Antes, entre no Sistema de Extensão e vincule a sua matrícula (uma vez só).' : res.mensagem); return api('curExtensaoMarcar', {id: id, atividade: tipo, horas: horas}); })
+      .then(function(){ feitos++; msg.innerHTML = '<span class="ok">✓ enviado (' + horas + ' h)</span>'; l.querySelector('[data-extmarca]').checked = false; um(i + 1); })
+      .catch(function(e){ falha(e.message); });
+  };
+  um(0);
 }
 function listaMeus(){
   var grupos = {}, anos = {}; R.itens.forEach(function(i){ var t = i.dados.tipo || 'outro'; (grupos[t] = grupos[t] || []).push(i); i._anos = anosDoTextoMC(JSON.stringify(i.dados || {})); i._anos.forEach(function(a){ anos[a] = 1; }); });
@@ -820,7 +876,7 @@ function ligar(){
 inicio();
 </script>
 <script src="cabecalho.js?v=7"></script>
-<script src="ajuda.js?v=7"></script>
+<script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=6"></script>
 </body>
 </html>

@@ -584,6 +584,7 @@ body {
   <div id="tela-enviar" class="tela hidden">
     <div class="page-header">
       <h2>Enviar Comprovante</h2>
+      <p style="margin:4px 0 0"><a href="curriculo.html?docs=1&ext=1" class="btn btn-sm btn-outline">📂 Buscar nos meus certificados</a> <span style="font-size:13px;color:var(--cinza)">a IA confere quais certificados que você já carregou valem horas e manda para cá</span></p>
       <p>Selecione a atividade e anexe o documento correspondente</p>
     </div>
     <div class="form-card wide">
@@ -643,6 +644,7 @@ body {
   <div id="tela-painel-prof" class="tela hidden">
     <div class="page-header">
       <h2>Documentos Pendentes</h2>
+      <p style="margin:6px 0 0"><button type="button" class="btn btn-sm btn-outline" id="btDiagExt" onclick="diagnosticoExtensao()">🤖 Diagnóstico com IA (todos os pendentes)</button> <span style="font-size:13px;color:var(--cinza)">a IA lê cada comprovante e sugere decisão, horas e observação; você confere e decide</span></p>
       <p>Avalie os comprovantes enviados pelos alunos</p>
     </div>
     <div id="prof-loading" class="loading-msg">Carregando pendências...</div>
@@ -1179,6 +1181,7 @@ function carregarPendentes() {
       }
       const lista = document.getElementById('prof-lista');
       lista.innerHTML = '';
+      window.PEND_EXT = res.pendentes;
       res.pendentes.forEach(p => {
         const card = document.createElement('div');
         card.className = 'prof-card';
@@ -1202,7 +1205,7 @@ function carregarPendentes() {
               </div>
             </div>
             ${p.comentarioAluno ? `<div style="background:#f0f4f8;border:1px solid #cbd5e1;border-radius:6px;padding:10px 14px;margin:8px 0;font-size:13px;color:#334155">💬 <strong>Comentário do aluno:</strong> ${p.comentarioAluno}</div>` : ''}
-            <div class="prof-ia">🤖 ${p.preAnaliseIA}</div>
+            <div class="prof-ia" id="diag-${p.idEnvio}">🤖 ${p.preAnaliseIA}</div>
             <div class="prof-actions">
               <input type="number" class="prof-input" id="horas-${p.idEnvio}" placeholder="Horas aprovadas" value="${p.horasDeclaradas}" min="1" max="150">
               <input type="text" class="prof-input" id="obs-${p.idEnvio}" placeholder="Observação (opcional)">
@@ -1221,6 +1224,38 @@ function carregarPendentes() {
     .obterPendentesParaProfessor(sessaoExt);
 }
 
+// 🤖 diagnóstico com IA: o servidor do Aula por IA lê cada comprovante (o professor tem acesso aos arquivos) e sugere; nada é decidido sozinho
+function diagnosticoExtensao() {
+  const lista = window.PEND_EXT || [], bt = document.getElementById('btDiagExt');
+  if (!lista.length) { toast('Nenhum pendente.'); return; }
+  bt.disabled = true; bt.textContent = '⏳ A IA está lendo os comprovantes…';
+  const SITE = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
+  const post = (url, acao, dados) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao, dados }) }).then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.erro || 'falhou'); return j.resultado; });
+  const itens = lista.map(p => ({ idEnvio: p.idEnvio, arquivoId: ((p.urlArquivo || '').match(/\/d\/([\w-]+)/) || [])[1] || '', nomeAluno: p.nomeAluno, tipo: p.tipoAtividade, horas: p.horasDeclaradas, comentario: p.comentarioAluno }));
+  const cor = { 'aprovar': '#16a34a', 'aprovar com ajuste': '#2563eb', 'pedir complemento': '#d97706', 'recusar': '#dc2626' };
+  post(SERVIDOR_EXT, 'atividades', {}).then(at => {
+    const lotes = []; for (let i = 0; i < itens.length; i += 4) lotes.push(itens.slice(i, i + 4));
+    let feitos = 0;
+    const proximo = k => {
+      if (k >= lotes.length) { bt.disabled = false; bt.textContent = '🤖 Diagnóstico com IA (todos os pendentes)'; toast('Diagnóstico pronto: ' + feitos + ' documento(s).'); return; }
+      lotes[k].forEach(it => { const el = document.getElementById('diag-' + it.idEnvio); if (el) el.innerHTML = '⏳ lendo o documento…'; });
+      post(SITE, 'extDiagnostico', { token: tokenSite, itens: lotes[k], atividades: at }).then(rs => {
+        rs.forEach(r => { const el = document.getElementById('diag-' + r.idEnvio); if (!el) return; feitos++;
+          if (r.erro) { el.innerHTML = '🤖 Não consegui ler: ' + r.erro; return; }
+          el.innerHTML = '<div style="font-weight:700;color:' + (cor[r.decisao] || '#1a3a5c') + '">🤖 Sugestão da IA: ' + r.decisao.toUpperCase() + ' · ' + r.horas + ' h</div>' +
+            '<div style="margin:4px 0">' + (r.nomeConfere ? '✓ nome do aluno confere' : '⚠ o nome do aluno NÃO aparece claramente') + (r.data ? ' · data: ' + r.data : '') + (r.atividadeCerta ? ' · atividade: ' + r.atividadeCerta : '') + '</div>' +
+            '<div>' + r.motivo + '</div><div style="margin-top:4px;color:#334155">💬 Para o aluno: <i>' + r.observacao + '</i></div>' +
+            '<button class="btn btn-sm btn-outline" style="margin-top:6px" onclick="usarSugestaoExt(\'' + r.idEnvio + '\',' + r.horas + ',this)" data-obs="' + String(r.observacao).replace(/"/g, '&quot;') + '">↳ usar a sugestão (horas e observação)</button>'; });
+        proximo(k + 1);
+      }).catch(e => { lotes[k].forEach(it => { const el = document.getElementById('diag-' + it.idEnvio); if (el) el.innerHTML = '🤖 ' + e.message; }); proximo(k + 1); });
+    };
+    proximo(0);
+  }).catch(e => { bt.disabled = false; bt.textContent = '🤖 Diagnóstico com IA (todos os pendentes)'; toast('Erro: ' + e.message); });
+}
+function usarSugestaoExt(idEnvio, horas, b) {
+  const h = document.getElementById('horas-' + idEnvio), o = document.getElementById('obs-' + idEnvio);
+  if (h) h.value = horas; if (o) o.value = b.getAttribute('data-obs') || ''; toast('Sugestão copiada: confira e clique em Aprovar ou Rejeitar.');
+}
 function avaliar(planilhaId, linha, idEnvio, matricula, decisao, btn) {
   const horas = document.getElementById('horas-' + idEnvio).value;
   const obs   = document.getElementById('obs-'   + idEnvio).value;
@@ -1554,6 +1589,6 @@ window.onload = function() {
 };
 </script>
 <script src="avisos.js?v=6"></script>
-<script src="ajuda.js?v=7"></script>
+<script src="ajuda.js?v=8"></script>
 </body>
 </html>
