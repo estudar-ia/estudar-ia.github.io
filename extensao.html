@@ -757,7 +757,10 @@ function apiExt(acao, dados) {
       if (!j.ok) { if (j.erro === 'SESSAO') { irParaLogin(); throw new Error('Entre com sua conta.'); } throw new Error(j.erro || 'Não deu para concluir.'); }
       return j.resultado;
     })
-    .catch(e => { if (e instanceof TypeError) throw new Error('Sem conexão com o servidor. Verifique a internet.'); throw e; });
+    .catch(e => {
+      if (e instanceof TypeError) throw new Error('Sem conexão com o servidor. Verifique a internet.');
+      if (!/Entre com sua conta/.test(e.message) && window.reportarErroTela) window.reportarErroTela('Sistema de Extensão (' + acao + ')', e.message, { servidor: 'extensão' });
+      throw e; });
 }
 
 // "Tradutor": o resto da página continua chamando google.script.run.<função>(...);
@@ -1110,10 +1113,10 @@ function arquivoSelecionado() {
 
 // o certificado também vai para o Currículo do aluno no Aula por IA (ele confere lá e o arquivo passa a valer para Lattes e currículo)
 // mensagem no Aula por IA (e no celular) para o professor que avalia a extensão
-function avisarProfessorExt(tipo, horas, nome) {
+function avisarProfessorExt(tipo, horas, nome, base64, mime) {
   if (!tokenSite) return;
   fetch('https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ acao: 'extAvisarEnvio', dados: { token: tokenSite, tipo: tipo, horas: horas, nomeArquivo: nome, origem: 'extensao' } }) }).catch(function () {});
+    body: JSON.stringify({ acao: 'extAvisarEnvio', dados: { token: tokenSite, tipo: tipo, horas: horas, nomeArquivo: nome, origem: 'extensao', base64: base64, mime: mime } }) }).catch(function () {});
 }
 function guardarNoCurriculo(base64, mime, nome, tipo, horas) {
   if (!tokenSite) return;
@@ -1148,7 +1151,7 @@ function enviarDocumento() {
         if (res.sucesso) {
           mostrarMsg('env-msg', '✅ ' + res.mensagem, 'sucesso');
           guardarNoCurriculo(base64, arquivo.type, arquivo.name, tipo, horas);
-          avisarProfessorExt(tipo, horas, arquivo.name);
+          avisarProfessorExt(tipo, horas, arquivo.name, base64, arquivo.type);
 
           // Reset form
           document.getElementById('env-tipo').value = '';
@@ -1189,6 +1192,7 @@ function carregarPendentes() {
       const lista = document.getElementById('prof-lista');
       lista.innerHTML = '';
       window.PEND_EXT = res.pendentes;
+      setTimeout(mostrarDiagProntos, 50);
       res.pendentes.forEach(p => {
         const card = document.createElement('div');
         card.className = 'prof-card';
@@ -1276,6 +1280,19 @@ function diagnosticoExtensao(soEstes, tentativa) {
     };
     proximo(0);
   }).catch(e => { bt.disabled = false; bt.textContent = '🤖 Diagnóstico com IA (todos os pendentes)'; toast('Erro: ' + e.message); });
+}
+function htmlDiagExt(r) {
+  const cor = { 'aprovar': '#16a34a', 'aprovar com ajuste': '#2563eb', 'pedir complemento': '#d97706', 'recusar': '#dc2626' };
+  return '<div style="font-weight:700;color:' + (cor[r.decisao] || '#1a3a5c') + '">🤖 Sugestão da IA (' + (r.ia || '') + (r.pronto ? ', ' + r.pronto : '') + '): ' + String(r.decisao || '').toUpperCase() + ' · ' + r.horas + ' h</div>' +
+    '<div style="margin:4px 0">' + (r.nomeConfere ? '✓ nome do aluno confere' : '⚠ o nome do aluno NÃO aparece claramente') + (r.data ? ' · data: ' + r.data : '') + (r.atividadeCerta ? ' · atividade: ' + r.atividadeCerta : '') + '</div>' +
+    '<div>' + r.motivo + '</div><div style="margin-top:4px;color:#334155">💬 Para o aluno: <i>' + r.observacao + '</i></div>' +
+    '<button class="btn btn-sm btn-outline" style="margin-top:6px" onclick="usarSugestaoExt(\'' + r.idEnvio + '\',' + r.horas + ',this)" data-obs="' + String(r.observacao).replace(/"/g, '&quot;') + '">↳ usar a sugestão (horas e observação)</button>';
+}
+function mostrarDiagProntos() {
+  const lista = window.PEND_EXT || []; if (!lista.length || !tokenSite) return;
+  const itens = lista.map(p => ({ idEnvio: p.idEnvio, arquivoId: ((p.urlArquivo || '').match(/\/d\/([\w-]+)/) || [])[1] || '' }));
+  fetch('https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'extDiagnosticosProntos', dados: { token: tokenSite, itens } }) })
+    .then(r => r.json()).then(j => { if (!j.ok) return; (j.resultado || []).forEach(r => { const el = document.getElementById('diag-' + r.idEnvio); if (el) el.innerHTML = htmlDiagExt(r); }); }).catch(() => {});
 }
 function usarSugestaoExt(idEnvio, horas, b) {
   const h = document.getElementById('horas-' + idEnvio), o = document.getElementById('obs-' + idEnvio);
