@@ -1844,7 +1844,7 @@ function enviarFala(encerrar){
     token: sessao.token,
     subtopicoId: subtopicoAtual ? subtopicoAtual.id : '',
     assunto: subtopicoAtual ? subtopicoAtual.nome : (colega ? colega.tema : ''),
-    colega: !!colega, naoGuardar: !!colega
+    colega: !!colega, naoGuardar: !!colega, trilha: !!(embutido && !colega)
   })
   .then(function(r){
     if(r.fora_do_escopo){
@@ -1897,7 +1897,7 @@ function encerrarAgora(){
     indiceInicial: estado.indiceInicial, segundosFala: estado.segundos,
     token: sessao.token,
     subtopicoId: subtopicoAtual ? subtopicoAtual.id : '',
-    naoGuardar: !!colega
+    naoGuardar: !!colega, trilha: !!(embutido && !colega)
   })
   .then(function(saida){
     var final = {};
