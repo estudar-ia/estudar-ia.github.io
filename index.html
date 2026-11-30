@@ -2000,15 +2000,19 @@ function completarTrilha(r, alvoId, final){
     falas: (estado.turnos || []).map(function(t){ return t.resposta; })})
     .then(function(x){
       var h = '<div class="convite" style="margin-top:16px;border-left:4px solid var(--verde)"><div class="eyebrow">📖 A IA completa o que faltou</div>' +
-        '<p class="legenda" style="margin:4px 0 8px">Leia com calma: é para aprender. ' + (final ? 'Depois, explique de novo do começo, com as suas palavras.' : 'Depois clique em "Responder isso" e explique de novo, completando.') + '</p>';
+        '<p class="legenda" style="margin:4px 0 8px">Leia com calma: é para aprender. Depois explique <b>só o que faltou ou ficou mal explicado</b> (ou tudo de novo, se preferir). <b>A nota soma com o que você já falou</b>: o que você explicou antes não precisa ser repetido.' + (final ? '' : ' Clique em "Responder isso" para continuar.') + '</p>';
       (x.pontos || []).forEach(function(p){ h += '<div style="margin:8px 0"><b>' + esc(p.conceito) + '</b><div>' + esc(p.explicacao) + '</div></div>'; });
       h += (x.fechamento ? '<p style="margin:10px 0 0"><b>' + esc(x.fechamento) + '</b></p>' : '') +
-        (final ? '<div class="botoes" style="margin-top:10px"><button onclick="segundaRodadaTrilha()">🔁 Explicar de novo (2ª rodada)</button></div>' : '') + '</div>';
+        (final && (estado.turnos || []).length < (estado.rodadasMax || 10) ? '<div class="botoes" style="margin-top:10px"><button onclick="segundaRodadaTrilha()">🔁 Completar a explicação (nova rodada)</button></div>' : '') + '</div>';
       el.innerHTML = h;
     })
     .catch(function(e){ el.innerHTML = '<p class="legenda">Não deu para preparar a explicação agora (' + esc(e.message) + ').</p>'; });
 }
-function segundaRodadaTrilha(){ if(subEmbutido) abrirSubtopico(subEmbutido); else recomecar(); }
+// continua a MESMA conversa: o que ele já explicou fica valendo e a nova fala soma (o avaliador pontua tudo o que foi dito em todas as rodadas)
+function segundaRodadaTrilha(){
+  estado.convite = 'Explique o que faltou ou ficou mal explicado. Se preferir, pode explicar tudo de novo: a nota soma com o que você já falou.';
+  continuar();
+}
 
 function mostrarFinal(r){
   document.getElementById('temaFinal').textContent = 'Tema: ' + r.tema +
