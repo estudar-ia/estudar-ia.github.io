@@ -737,7 +737,7 @@ function enviarExtensao(){
       return drv('drive/v3/files/' + encodeURIComponent(c.arquivoId) + '?alt=media'); })
       .then(function(r){ return r.arrayBuffer(); })
       .then(function(buf){ return extApi('enviar', {tipo: tipo, horas: horas, nomeArquivo: meta.name, base64: bytesParaB64Ext(buf), mime: meta.mimeType, comentario: 'Enviado pelos Meus certificados (Aula por IA).'}); })
-      .then(function(res){ if(res && res.sucesso === false) throw new Error(/vincul|matr[ií]cula|cadastr/i.test(res.mensagem || '') ? 'Antes, entre no Sistema de Extensão e vincule a sua matrícula (uma vez só).' : res.mensagem); return api('curExtensaoMarcar', {id: id, atividade: tipo, horas: horas}); })
+      .then(function(res){ if(res && res.sucesso === false) throw new Error(/vincul|matr[ií]cula|cadastr/i.test(res.mensagem || '') ? 'Antes, entre no Sistema de Extensão e vincule a sua matrícula (uma vez só).' : res.mensagem); api('extAvisarEnvio', {tipo: tipo, horas: horas, nomeArquivo: meta.name, origem: 'certificados'}).catch(function(){}); return api('curExtensaoMarcar', {id: id, atividade: tipo, horas: horas}); })
       .then(function(){ feitos++; msg.innerHTML = '<span class="ok">✓ enviado (' + horas + ' h)</span>'; l.querySelector('[data-extmarca]').checked = false; um(i + 1); })
       .catch(function(e){ falha(e.message); });
   };

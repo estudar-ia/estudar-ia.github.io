@@ -1109,6 +1109,12 @@ function arquivoSelecionado() {
 }
 
 // o certificado também vai para o Currículo do aluno no Aula por IA (ele confere lá e o arquivo passa a valer para Lattes e currículo)
+// mensagem no Aula por IA (e no celular) para o professor que avalia a extensão
+function avisarProfessorExt(tipo, horas, nome) {
+  if (!tokenSite) return;
+  fetch('https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ acao: 'extAvisarEnvio', dados: { token: tokenSite, tipo: tipo, horas: horas, nomeArquivo: nome, origem: 'extensao' } }) }).catch(function () {});
+}
 function guardarNoCurriculo(base64, mime, nome, tipo, horas) {
   if (!tokenSite) return;
   fetch('https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1142,6 +1148,7 @@ function enviarDocumento() {
         if (res.sucesso) {
           mostrarMsg('env-msg', '✅ ' + res.mensagem, 'sucesso');
           guardarNoCurriculo(base64, arquivo.type, arquivo.name, tipo, horas);
+          avisarProfessorExt(tipo, horas, arquivo.name);
 
           // Reset form
           document.getElementById('env-tipo').value = '';
@@ -1233,8 +1240,9 @@ function escolherIaExt(q) {
   c.style.background = q === 'claude' ? '#1a3a5c' : '#fff'; c.style.color = q === 'claude' ? '#fff' : '#1a3a5c';
 }
 setTimeout(function () { escolherIaExt(iaExt()); }, 500);
-function diagnosticoExtensao() {
-  const lista = window.PEND_EXT || [], bt = document.getElementById('btDiagExt'), ia = iaExt();
+function diagnosticoExtensao(soEstes, tentativa) {
+  const lista = (soEstes || window.PEND_EXT || []), bt = document.getElementById('btDiagExt'), ia = iaExt(), espera = [];
+  tentativa = tentativa || 1;
   if (!lista.length) { toast('Nenhum pendente.'); return; }
   bt.disabled = true; bt.textContent = '⏳ A IA está lendo os comprovantes…';
   const SITE = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
@@ -1245,10 +1253,19 @@ function diagnosticoExtensao() {
     const tam = ia === 'claude' ? 1 : 4, lotes = []; for (let i = 0; i < itens.length; i += tam) lotes.push(itens.slice(i, i + tam));
     let feitos = 0;
     const proximo = k => {
-      if (k >= lotes.length) { bt.disabled = false; bt.textContent = '🤖 Diagnóstico com IA (todos os pendentes)'; toast('Diagnóstico pronto: ' + feitos + ' documento(s).'); return; }
+      if (k >= lotes.length) {
+        bt.disabled = false; bt.textContent = '🤖 Diagnóstico com IA (todos os pendentes)';
+        if (espera.length && tentativa < 6) {
+          espera.forEach(id => { const el = document.getElementById('diag-' + id); if (el) el.innerHTML = '⏳ O Claude ainda está lendo este documento. Tento de novo sozinho em 2 minutos e meio (tentativa ' + tentativa + ' de 5); pode deixar a página aberta.'; });
+          const pend = (window.PEND_EXT || []).filter(p => espera.indexOf(p.idEnvio) !== -1);
+          setTimeout(() => diagnosticoExtensao(pend, tentativa + 1), 150000);
+          toast('Pronto: ' + (feitos - espera.length) + ' documento(s). ' + espera.length + ' ainda com o Claude: tento de novo sozinho.');
+        } else toast('Diagnóstico pronto: ' + feitos + ' documento(s).');
+        return; }
       lotes[k].forEach(it => { const el = document.getElementById('diag-' + it.idEnvio); if (el) el.innerHTML = '⏳ lendo o documento…'; });
       post(SITE, 'extDiagnostico', { token: tokenSite, itens: lotes[k], atividades: at, ia }).then(rs => {
         rs.forEach(r => { const el = document.getElementById('diag-' + r.idEnvio); if (!el) return; feitos++;
+          if (r.esperar) { espera.push(r.idEnvio); el.innerHTML = '⏳ ' + r.erro; return; }
           if (r.erro) { el.innerHTML = '🤖 Não consegui ler: ' + r.erro; return; }
           el.innerHTML = '<div style="font-weight:700;color:' + (cor[r.decisao] || '#1a3a5c') + '">🤖 Sugestão da IA (' + (r.ia || '') + '): ' + r.decisao.toUpperCase() + ' · ' + r.horas + ' h</div>' +
             '<div style="margin:4px 0">' + (r.nomeConfere ? '✓ nome do aluno confere' : '⚠ o nome do aluno NÃO aparece claramente') + (r.data ? ' · data: ' + r.data : '') + (r.atividadeCerta ? ' · atividade: ' + r.atividadeCerta : '') + '</div>' +
