@@ -641,6 +641,7 @@ if (/[?&]embed=trilha\b/.test(location.search)) document.documentElement.classLi
 
     <div id="mapaParcial"></div>
     <div id="correcoesParcial"></div>
+    <div id="completarParcial"></div>
 
     <div class="convite" style="margin-top:20px">
       <div class="eyebrow">Vamos continuar</div>
@@ -671,6 +672,7 @@ if (/[?&]embed=trilha\b/.test(location.search)) document.documentElement.classLi
     <h2>Parecer</h2>
     <div class="parecer" id="textoParecer"></div>
 
+    <div id="completarFinal"></div>
     <div id="blocosFinal"></div>
 
     <div class="botoes">
@@ -1979,10 +1981,34 @@ function mostrarParcial(r){
   document.getElementById('correcoesParcial').innerHTML =
     caixaCorrecoes(r.correcoes, r.desconto);
   document.getElementById('proximoConvite').textContent = r.convite;
+  completarTrilha(r, 'completarParcial', false);
   mostrar('pParcial');
 }
 
 function mostrarParcialGuardado(){ mostrar('pParcial'); }
+// Dentro da trilha (aula por dentro da plataforma): depois da nota, a IA completa e explica o que faltou, para o aluno
+// ler e explicar de novo. No Estudar com IA de fora isto não aparece (lá a IA só pede para falar mais do que faltou).
+var ctxTrilha = {p: '', d: ''};
+try{ var qT = new URLSearchParams(location.search); ctxTrilha = {p: qT.get('p') || '', d: qT.get('d') || ''}; }catch(e){}
+function completarTrilha(r, alvoId, final){
+  var el = document.getElementById(alvoId); if(!el) return; el.innerHTML = '';
+  if(!embutido || colega || !sessao.token || !ctxTrilha.p || !ctxTrilha.d) return;
+  var falta = (r.mapa || []).some(function(m){ return m.situacao !== 'coberto'; }) || (r.correcoes || []).length;
+  if(!falta) return;
+  el.innerHTML = '<div class="convite" style="margin-top:16px;border-left:4px solid var(--verde)"><div class="eyebrow">📖 A IA completa o que faltou</div><p class="legenda">Lendo a sua explicação e preparando o que faltou…</p></div>';
+  apiAulas('avalCompletar', {professorId: ctxTrilha.p, disciplinaId: ctxTrilha.d, tema: r.tema || (subtopicoAtual && subtopicoAtual.nome) || '', mapa: r.mapa || [], correcoes: r.correcoes || [],
+    falas: (estado.turnos || []).map(function(t){ return t.resposta; })})
+    .then(function(x){
+      var h = '<div class="convite" style="margin-top:16px;border-left:4px solid var(--verde)"><div class="eyebrow">📖 A IA completa o que faltou</div>' +
+        '<p class="legenda" style="margin:4px 0 8px">Leia com calma: é para aprender. ' + (final ? 'Depois, explique de novo do começo, com as suas palavras.' : 'Depois clique em "Responder isso" e explique de novo, completando.') + '</p>';
+      (x.pontos || []).forEach(function(p){ h += '<div style="margin:8px 0"><b>' + esc(p.conceito) + '</b><div>' + esc(p.explicacao) + '</div></div>'; });
+      h += (x.fechamento ? '<p style="margin:10px 0 0"><b>' + esc(x.fechamento) + '</b></p>' : '') +
+        (final ? '<div class="botoes" style="margin-top:10px"><button onclick="segundaRodadaTrilha()">🔁 Explicar de novo (2ª rodada)</button></div>' : '') + '</div>';
+      el.innerHTML = h;
+    })
+    .catch(function(e){ el.innerHTML = '<p class="legenda">Não deu para preparar a explicação agora (' + esc(e.message) + ').</p>'; });
+}
+function segundaRodadaTrilha(){ if(subEmbutido) abrirSubtopico(subEmbutido); else recomecar(); }
 
 function mostrarFinal(r){
   document.getElementById('temaFinal').textContent = 'Tema: ' + r.tema +
@@ -2003,6 +2029,7 @@ function mostrarFinal(r){
   document.getElementById('correcoesFinal').innerHTML =
     caixaCorrecoes(r.correcoes, r.desconto);
   document.getElementById('textoParecer').textContent = r.parecer;
+  completarTrilha(r, 'completarFinal', true);
 
   var html = tabelaMapa(r);
   html += '<h2>Critério por critério</h2><table>';

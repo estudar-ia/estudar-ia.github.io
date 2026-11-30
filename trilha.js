@@ -740,7 +740,7 @@ function abrirAvaliacao(ass){
   var ctl = document.querySelector('.t-app .t-controles'); if(ctl) ctl.style.position = 'static';   // a barra fixa não cobre a avaliação
   var box = $('avalBox'); if(!box) return;
   box.innerHTML = '<b>🎤 ' + esc(ass.nome) + '</b> <span class="aviso">· Estudar com IA</span>' +
-    '<iframe id="tr_frAval" src="index.html?embed=trilha&sub=' + encodeURIComponent(ass.id) + '&nome=' + encodeURIComponent(ass.nome || '') + '" allow="microphone" title="Avaliação de profundidade" style="width:100%;border:0;min-height:460px;margin-top:6px;background:transparent"></iframe>';
+    '<iframe id="tr_frAval" src="index.html?embed=trilha&sub=' + encodeURIComponent(ass.id) + '&nome=' + encodeURIComponent(ass.nome || '') + '&p=' + encodeURIComponent(T.professorId || '') + '&d=' + encodeURIComponent(T.disciplina_id || '') + '" allow="microphone" title="Avaliação de profundidade" style="width:100%;border:0;min-height:460px;margin-top:6px;background:transparent"></iframe>';
 }
 var telaAval = '';
 window.addEventListener('message', function(ev){
@@ -1007,8 +1007,8 @@ function fimDoBloco(pulou){
   } else if(c && c.tipo === 'aberta'){
     h += '<p style="margin:4px 0"><b>✔ Pense nisto</b></p><p>' + esc(c.pergunta) + '</p><details><summary class="link">ver o que uma boa resposta contém</summary><p>' + esc(c.esperado) + '</p></details>';
   }
-  if(tem && T.professorId && T.disciplina_id) h += '<div id="tr_questBox" class="convite" style="margin-top:12px"><b>📝 Questão aberta · ' + esc(tem.nome) + '</b><p class="aviso" style="margin:4px 0 0">Uma questão do estudo dirigido sobre o assunto do vídeo, com correção comentada. Não vale nota: é treino para a prova.</p><div class="botoes"><button class="mini" id="tr_btQuest">✍ Responder uma questão</button></div></div>';
-  if(ass) h += '<p style="margin:16px 0 6px"><b>3 · Estudar com IA</b></p><div class="convite" id="tr_avalBox"><b>🎤 Agora explique com as suas palavras</b><p class="aviso" style="margin:4px 0 0">É a avaliação de profundidade do <b>Estudar com IA</b> sobre "' + esc(ass.nome) + '": você fala, ela conversa com você e dá a nota e o parecer. Fica guardada no seu histórico do Estudar com IA.</p><div class="botoes"><button class="mini" id="tr_btAvaliar">🎤 Fazer a avaliação</button></div></div>';
+  if(tem && T.professorId && T.disciplina_id) h += '<div id="tr_questBox" class="convite" style="margin-top:12px"><b>📝 Questão aberta · ' + esc(tem.nome) + '</b><p style="margin:4px 0 0"><b>🎯 Objetivo: treinar a escrita e o raciocínio lógico.</b></p><p class="aviso" style="margin:4px 0 0">Uma questão do estudo dirigido sobre o assunto do vídeo, com correção comentada. Não vale nota: é treino para a prova.</p><div class="botoes"><button class="mini" id="tr_btQuest">✍ Responder uma questão</button></div></div>';
+  if(ass) h += '<p style="margin:16px 0 6px"><b>3 · Estudar com IA</b></p><div class="convite" id="tr_avalBox"><b>🎤 Agora explique com as suas palavras</b><p style="margin:4px 0 0"><b>🎯 Objetivo: avaliar o seu conhecimento de forma livre.</b> Depois da nota, a IA explica o que faltou, para você ler e explicar de novo.</p><p class="aviso" style="margin:4px 0 0">É a avaliação de profundidade do <b>Estudar com IA</b> sobre "' + esc(ass.nome) + '": você fala, ela conversa com você e dá a nota e o parecer. Fica guardada no seu histórico do Estudar com IA.</p><div class="botoes"><button class="mini" id="tr_btAvaliar">🎤 Fazer a avaliação</button></div></div>';
   h += '<div class="botoes">' + (ultimo ? '<span class="ok" style="margin:0">🎉 Você chegou ao fim desta aula em trilha. Marque ✓ Já estudei aqui embaixo.</span>' : '<button id="tr_btProxBloco">Próximo bloco →</button>') + '</div>' + (ultimo && !T.previa ? navAulas() : '') + '</div>';
   $('checagem').innerHTML = h; $('checagem').setAttribute('data-trblocoq', String(P.bloco));
   var qdF = $('questDet'); if(qdF && !qdF.open){ qdF.dataset.auto = '1'; qdF.open = true; }
