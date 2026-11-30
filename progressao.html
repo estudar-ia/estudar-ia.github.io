@@ -1042,14 +1042,16 @@ function drvPasta(nome, pai){
     return drv('drive/v3/files?fields=id,webViewLink', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: nome, mimeType: 'application/vnd.google-apps.folder', parents: [pai]})}).then(function(r){ return r.json(); });
   }).then(function(p){ GDRV.pastas[k] = p; return p; }); }
 function drvListar(pai){ var q = "'" + pai + "' in parents and trashed=false";
-  return drv('drive/v3/files?pageSize=200&fields=files(id,name,webViewLink,modifiedTime,description,mimeType,size)&q=' + encodeURIComponent(q)).then(function(r){ return r.json(); }).then(function(j){ return j.files || []; }); }
+  return drv('drive/v3/files?pageSize=200&fields=files(id,name,webViewLink,modifiedTime,description,mimeType,size,md5Checksum,appProperties)&q=' + encodeURIComponent(q)).then(function(r){ return r.json(); }).then(function(j){ return j.files || []; }); }
 // grava (substitui o de mesmo nome, que vai para a lixeira dela)
 function drvSalvar(pai, nome, dados, mime, descricao, manter){
   var blob = dados instanceof Blob ? dados : new Blob([dados instanceof Uint8Array ? dados : b64ParaBytes(String(dados).replace(/^data:[^,]*,/, ''))], {type: mime});
   return (manter ? Promise.resolve([]) : drvListar(pai)).then(function(fs){ return Promise.all(fs.filter(function(f){ return f.name === nome; }).map(function(f){ return drv('drive/v3/files/' + f.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({trashed: true})}); })); })
     .then(function(){ var meta = {name: nome, parents: [pai], mimeType: mime}; if(descricao) meta.description = String(descricao).slice(0, 30000);
       var fd = new FormData(); fd.append('metadata', new Blob([JSON.stringify(meta)], {type: 'application/json'})); fd.append('file', blob);
-      return drv('upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink,modifiedTime', {method: 'POST', body: fd}); }).then(function(r){ return r.json(); }); }
+      return drv('upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink,modifiedTime,md5Checksum', {method: 'POST', body: fd}); }).then(function(r){ return r.json(); })
+    .then(function(j){ if(!j.md5Checksum || !/^\d+ - /.test(nome)) return j;
+      return drv('drive/v3/files/' + j.id + '?fields=id', {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({appProperties: {plat: j.md5Checksum}})}).then(function(){ return j; }, function(){ return j; }); }); }
 function drvBaixar(id){ return Promise.all([drv('drive/v3/files/' + id + '?fields=mimeType,name').then(function(r){ return r.json(); }), drv('drive/v3/files/' + id + '?alt=media').then(function(r){ return r.arrayBuffer(); })])
   .then(function(x){ return {mime: x[0].mimeType, nome: x[0].name, bytes: new Uint8Array(x[1])}; }); }
 function drvLixeira(id){ return drv('drive/v3/files/' + id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({trashed: true})}); }
@@ -1142,8 +1144,11 @@ function ligarDrive(){
 
 // ===================== etapa 2: o pacote para a CCO =====================
 var PAC = null;
+function foraDrv(f){ var pl = f.appProperties && f.appProperties.plat; return !!(pl && f.md5Checksum && pl !== f.md5Checksum); }
 function carregarPacote(){
-  api('progPacote').then(function(p){ PAC = p; if(!p.proprio) return; return pastaCicloDrv().then(function(c){ PAC.pasta = c.webViewLink; return drvListar(c.id); }).then(function(fs){ PAC.arquivos = fs.filter(function(f){ return /^[1-6] - /.test(f.name); }).map(function(f){ return {id: f.id, tam: Number(f.size) || 0, mime: f.mimeType, nome: f.name, url: f.webViewLink, em: new Date(f.modifiedTime).toLocaleDateString('pt-BR'), desc: f.description || ''}; }).sort(function(a, b){ return a.nome.localeCompare(b.nome); }); }).catch(function(e){ PAC.erroDrive = e.message; }); }).then(function(){ desenharPacote(); }).catch(function(e){ var b = $('pacoteBox'); if(b) b.innerHTML = '<h2>📦 Pacote para a CCO</h2><p class="aviso">' + esc(e.message) + '</p>'; });
+  api('progPacote').then(function(p){ PAC = p; if(!p.proprio) return; return pastaCicloDrv().then(function(c){ PAC.pasta = c.webViewLink;
+      return drvPasta(PASTA_APROV, c.id).then(function(pa){ return drvListar(pa.id); }).then(function(l){ PAC.aprovadosArqs = l.filter(function(f){ return /^\d+ - /.test(f.name); }).map(function(f){ return {id: f.id, tam: Number(f.size) || 0, md5: f.md5Checksum || '', fora: foraDrv(f), nome: f.name, url: f.webViewLink, em: new Date(f.modifiedTime).toLocaleDateString('pt-BR')}; }).sort(function(a, b){ return a.nome.localeCompare(b.nome, 'pt', {numeric: true}); }); }, function(){})
+        .then(function(){ return drvListar(c.id); }); }).then(function(fs){ PAC.arquivos = fs.filter(function(f){ return /^[1-6] - /.test(f.name); }).map(function(f){ return {id: f.id, tam: Number(f.size) || 0, mime: f.mimeType, md5: f.md5Checksum || '', fora: foraDrv(f), nome: f.name, url: f.webViewLink, em: new Date(f.modifiedTime).toLocaleDateString('pt-BR'), desc: f.description || ''}; }).sort(function(a, b){ return a.nome.localeCompare(b.nome); }); }).catch(function(e){ PAC.erroDrive = e.message; }); }).then(function(){ desenharPacote(); }).catch(function(e){ var b = $('pacoteBox'); if(b) b.innerHTML = '<h2>📦 Pacote para a CCO</h2><p class="aviso">' + esc(e.message) + '</p>'; });
 }
 function arqDo(n){ return (PAC.arquivos || []).filter(function(a){ return a.nome.indexOf(n + ' - ') === 0; }); }
 // PDFs assinados (gov.br): guardam a "impressão" dos dados de quando foram assinados; se os dados mudaram, alerta vermelho
@@ -1174,7 +1179,7 @@ function desenharPacote(){
     passo(5, 'Avaliação de desempenho e parecer (formulário da CCO)', linkArq(5) + '<div class="aviso">Formulário oficial com a sua identificação, a comissão e a chefia já escritos. As notas e o parecer ficam para a CCO.</div>', cco.filter(function(c){ return c.nome; }).length === 3 ? '<button type="button" id="btCco">Preencher formulário</button>' : '<span class="aviso">escolha os 3 membros da CCO acima</span>') + faltasCCO() +
     passo(6, 'Ata da reunião da CCO (modelo pré-preenchido)', linkArq(6) + '<div style="margin-top:4px;max-width:200px"><label>Data da reunião</label><input id="dataAta" placeholder="dd/mm/aaaa"></div>', cco.filter(function(c){ return c.nome; }).length === 3 ? '<button type="button" id="btAta">Gerar ata</button>' : '') +
     passo(7, 'Avaliar se está tudo certo', '<div class="aviso">Depois de montar tudo: a IA confere cada linha da RAD com o PDF dos comprovantes, faz uma segunda verificação dos problemas que achar e emite um relatório final (fica na pasta do ciclo).</div><div id="confBox"></div>', '<button type="button" id="btConferir">✅ Avaliar se está tudo certo</button>') +
-    '<div id="msgPac" class="aviso" style="margin-top:8px"></div>' + emailCCO();
+    '<div id="msgPac" class="aviso" style="margin-top:8px"></div>' + htmlFluxoCCO();
   var msg = function(t){ $('msgPac').innerHTML = t; };
   var ok = function(){ carregarPacote(); };
   if($('arqPortaria')) $('arqPortaria').addEventListener('change', function(){ var f = this.files[0]; if(!f) return; msg('Enviando…');
@@ -1194,22 +1199,25 @@ function desenharPacote(){
   if($('btComp')) $('btComp').addEventListener('click', function(){ this.disabled = true; montarComprovantes(msg).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   if($('btCco')) $('btCco').addEventListener('click', function(){ var bt = this; bt.disabled = true; completarPerfilCCO().then(function(){ return preencherCCO(msg); }).catch(function(e){ bt.disabled = false; throw e; }).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   if($('btConferir')) $('btConferir').addEventListener('click', conferir);
-  ligarEmailCCO();
+  ligarEmailCCO(); ligarFluxoCCO();
   if($('btAta')) $('btAta').addEventListener('click', function(){ this.disabled = true; msg('Escrevendo a ata no modelo oficial…'); gerarAta($('dataAta').value.trim()).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
 }
-function emailCCO(){
-  var p = PAC, cco = (p.cco || []).filter(function(c){ return c.nome; });
+function emailCCO(modo){
+  modo = modo || 'envio'; var p = PAC, cco = (p.cco || []).filter(function(c){ return c.nome; });
   if(cco.length < 3) return '';
   var nomes = cco.map(function(c){ return c.nome.split(' ')[0]; }), mails = cco.map(function(c){ return c.email; }).filter(Boolean);
   var corpo = 'Boa tarde a todos,\n\nMuito obrigado por aceitarem compor a minha CCO. Em anexo estou enviando os documentos para avaliação.\nQualquer dúvida podem entrar em contato (pode ser por WhatsApp, para facilitar).\n\nOBS: para facilitar eu enviei o modelo de Ata pré-preenchida. Tenham a liberdade para alterar o que julgarem necessário.\n\nUm excelente fim de semana para todos!!';
   var assunto = 'Documentação para progressão ' + (p.perfil.nome || '').split(' ')[0];
+  if(modo === 'resposta'){ var feitosR = ((p.fluxo || {}).pedidos || []).filter(function(q){ return q.origem !== 'fora' && q.estado === 'feito'; });
+    assunto = 'Re: ' + assunto;
+    corpo = 'Prezados,\n\nMuito obrigado pelas correções. Fiz os ajustes pedidos:\n' + (feitosR.length ? feitosR.map(function(q, i){ return (i + 1) + ') ' + q.resumo; }).join('\n') : '(escreva aqui o que foi corrigido)') + '\n\nSeguem em anexo os documentos atualizados.\n\nAtenciosamente,\n' + (p.perfil.nome || ''); }
   var meus = [p.perfil.email, (p.euEmail || '')].filter(function(e, i, l){ return e && /@/.test(e) && l.indexOf(e) === i; });
   var anexos = anexosCCO(), mb = function(b){ return (b / 1048576).toFixed(1).replace('.', ',') + ' MB'; };
   var linhaAnexo = function(a, i){ var ass = ASSINADOS[a.nome.charAt(0)] && a.nome === ASSINADOS[a.nome.charAt(0)].nome, grande = a.tam > 15 * 1048576;
-    return '<label style="display:flex;gap:8px;align-items:center;padding:5px 8px;border:1px solid #e2e8f0;border-radius:8px;margin:4px 0;background:#fff;cursor:pointer"><input type="checkbox" data-anx="' + i + '" checked style="width:auto">' +
+    return '<label style="display:flex;gap:8px;align-items:center;padding:5px 8px;border:1px solid #e2e8f0;border-radius:8px;margin:4px 0;background:#fff;cursor:pointer"><input type="checkbox" data-anx="' + i + '"' + (modo !== 'resposta' || dataNum(a.em) >= dataNum((p.fluxo || {}).enviadoEm) ? ' checked' : '') + ' style="width:auto">' +
       '<span>📎 ' + esc(a.nome) + (ass ? ' <span style="background:#e8f5ec;color:#1e6b3a;border-radius:6px;padding:0 6px;font-size:12px;font-weight:bold">✍ ASSINADO</span>' : '') + '</span>' +
       '<span class="aviso" style="margin-left:auto">' + (a.tam ? mb(a.tam) : '') + '</span>' + '</label>'; };
-  return '<details id="detEmailCCO" style="margin-top:10px"><summary style="cursor:pointer"><b>✉ E-mail para a CCO</b> <span class="aviso">(a plataforma manda pronto para VOCÊ; você confere e encaminha para a banca)</span></summary>' +
+  return '<details id="detEmailCCO" open style="margin-top:10px"><summary style="cursor:pointer"><b>✉ E-mail para a CCO</b> <span class="aviso">(a plataforma manda pronto para VOCÊ; você confere e encaminha para a banca)</span></summary>' +
     '<div style="margin-top:8px;border:1px solid #c9d3e3;border-radius:10px;overflow:hidden;background:#f8fafc">' +
       '<div style="padding:8px 12px;background:#eef2f7;border-bottom:1px solid #c9d3e3;font-size:14px">' +
         '<div><b>De:</b> Aula por IA (para você encaminhar)</div>' +
@@ -1220,8 +1228,156 @@ function emailCCO(){
       '<div style="padding:8px 12px;border-top:1px solid #c9d3e3"><b>Anexos</b> <span class="aviso" id="totEmailCCO"></span>' +
         (anexos.length ? anexos.map(linhaAnexo).join('') : '<div class="aviso">Nenhum arquivo na pasta do ciclo ainda.</div>') +
         '<div class="aviso">Todos vão anexados ao e-mail (até 24 MB no total). Onde há o PDF assinado, só ele vai (o PDF sem assinatura fica de fora).</div></div></div>' +
-    '<div class="botoes" style="margin-top:8px"><button type="button" id="btEnviarEmailCCO">📧 Enviar para mim</button></div>' +
+    '<div class="botoes" style="margin-top:8px"><button type="button" id="btEnviarEmailCCO" data-modo="' + modo + '">📧 Enviar para mim</button></div>' +
     '<div id="msgEmailCCO" style="margin-top:6px"></div></details>';
+}
+// ===================== ANDAMENTO COM A CCO (5 etapas; só a etapa atual fica aberta) =====================
+var PASTA_APROV = 'Documentos aprovados pela CCO';
+var NOMES_APROV = {1: 'Folha de protocolo', 2: 'Portaria da última progressão', 3: 'RAD', 4: 'Comprovantes da RAD', 5: 'Avaliação de desempenho e parecer da CCO', 6: 'Ata da reunião da CCO'};
+function etapasCCO(){
+  var f = PAC.fluxo || {}, abertos = (f.pedidos || []).filter(function(p){ return p.estado === 'aberto' && p.origem !== 'fora'; });
+  var e1 = !!f.enviadoEm, e2 = e1 && (!!f.semCorrecoes || (!!f.lidoEm && !abertos.length)), e3 = e2 && (!!f.semCorrecoes || !!f.respondidoEm || !!f.pulouResposta), e4 = e3 && !!f.aprovadoOk, e5 = e4 && !!f.suapOk;
+  return [e1, e2, e3, e4, e5];
+}
+function dataNum(s){ var m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? Number(m[3]) * 10000 + Number(m[2]) * 100 + Number(m[1]) : 0; }
+function htmlPedidoCCO(p){
+  var cor = {editar: '#2563eb', apagar: '#b3261e', docente: '#8a4b00', discordo: '#6b21a8'}[p.tipo] || '#334155';
+  var rot = {editar: '🔧 A plataforma corrige', apagar: '🗑 A plataforma tira o item', docente: '🙋 Precisa de você', discordo: '⚖ A plataforma discorda'}[p.tipo] || '';
+  var feito = p.estado !== 'aberto', mud = '';
+  if(p.tipo === 'editar'){ try { var cp = JSON.parse(p.campos || '{}'); mud = Object.keys(cp).map(function(k){ return esc(k) + ' → <b>' + esc(cp[k]) + '</b>'; }).join(' · '); } catch(e){} if(p.chave) mud = 'item → <b>' + esc(p.chave) + '</b>' + (mud ? ' · ' + mud : ''); }
+  var b = function(ac, txt, sec){ return '<button type="button" class="btn' + (sec ? ' sec' : '') + '" style="padding:3px 10px;font-size:13px;margin:4px 6px 0 0" data-ped="' + esc(p.id) + '" data-pacao="' + ac + '">' + txt + '</button>'; };
+  var bts = feito ? b('aberto', '↩ desfazer a marcação', true)
+    : (p.tipo === 'editar' || p.tipo === 'apagar' ? b('aplicar', '✅ Aplicar') + b('ignorado', 'Não fazer', true)
+      : p.tipo === 'discordo' ? b('ignorado', 'Manter como a plataforma fez') + b('feito', 'Fiz do jeito da banca', true)
+      : b('feito', '✓ Já fiz') + b('ignorado', 'Não precisa', true));
+  return '<div style="border:1px solid #e2e8f0;border-left:4px solid ' + cor + ';border-radius:8px;padding:8px 10px;margin:6px 0;background:' + (feito ? '#f1f5f9;opacity:.8' : '#fff') + '">' +
+    '<div style="font-size:12px;color:' + cor + ';font-weight:bold">' + rot + ((p.membros || []).length ? ' · ' + esc(p.membros.join(', ')) : '') + (feito ? ' · ' + (p.estado === 'feito' ? '✓ feito' : 'não feito') + ' em ' + esc(p.em || '') : '') + '</div>' +
+    '<div><b>' + esc(p.resumo) + '</b></div>' + (mud ? '<div style="font-size:13px">Mudança: ' + mud + '</div>' : '') +
+    (p.explicacao ? '<div class="aviso">' + esc(p.explicacao) + '</div>' : '') + (p.base ? '<div class="aviso">📖 ' + esc(p.base) + '</div>' : '') + bts + '</div>';
+}
+// arquivos mexidos fora da plataforma (no Excel, no Word, no Drive)
+function htmlForaCCO(){
+  var l = (PAC.arquivos || []).concat(PAC.aprovadosArqs || []).filter(function(a){ return a.fora; }); if(!l.length) return '';
+  var ped = ((PAC.fluxo || {}).pedidos || []).filter(function(p){ return p.origem === 'fora' && p.estado === 'aberto'; });
+  return '<div style="margin:8px 0;padding:10px 12px;border:2px solid #e0a800;border-radius:10px;background:#fff7d6">' +
+    l.map(function(a){ return '<div style="margin:4px 0">⚠ <b>' + esc(a.nome) + '</b> foi alterado <b>fora da plataforma</b> (' + esc(a.em) + ').' +
+      ' <button type="button" class="btn" style="padding:3px 10px;font-size:13px;margin:0 4px" data-fora-ler="' + esc(a.id) + '">🔎 Ler as mudanças</button>' +
+      '<button type="button" class="btn sec" style="padding:3px 10px;font-size:13px;margin:0" data-fora-manter="' + esc(a.id) + '">Manter como está</button></div>'; }).join('') +
+    '<div class="aviso">"Ler as mudanças": a IA compara o arquivo com os dados da plataforma; você escolhe trazer cada mudança para a plataforma. "Manter como está": vale o arquivo como você deixou e o aviso some. Para voltar ao jeito da plataforma, é só gerar o documento de novo no passo dele.</div>' +
+    (ped.length ? '<div style="margin-top:6px"><b>Mudanças encontradas</b>' + ped.map(htmlPedidoCCO).join('') + '</div>' : '') + '<div id="msgFora"></div></div>';
+}
+function htmlFluxoCCO(){
+  var p = PAC, cco = (p.cco || []).filter(function(c){ return c.nome; }); if(cco.length < 3) return '';
+  var f = p.fluxo || {}, ok = etapasCCO(), atual = ok.indexOf(false), ped = (f.pedidos || []).filter(function(q){ return q.origem !== 'fora'; });
+  var etapa = function(i, tit, quando, corpo){
+    var feito = ok[i], cor = feito ? '#1e6b3a' : i === atual ? '#1a3a5c' : '#94a3b8';
+    return '<details' + (i === atual ? ' open' : '') + ' style="border:1px solid ' + (i === atual ? '#1a3a5c' : '#e2e8f0') + ';border-radius:10px;margin:6px 0;background:#fff"><summary style="cursor:pointer;padding:8px 12px;color:' + cor + ';font-weight:bold">' +
+      (feito ? '✓ ' : i === atual ? '● ' : '○ ') + (i + 1) + ' · ' + tit + (feito && quando ? ' <span class="aviso" style="font-weight:normal">— ' + esc(quando) + '</span>' : '') + '</summary><div style="padding:4px 12px 12px">' + corpo + '</div></details>';
+  };
+  // 2 · correções
+  var c2 = '<div class="aviso">Cole aqui o texto do e-mail de cada membro da banca (pode ser parcial). Se veio um arquivo marcado, envie também. A IA junta tudo numa lista e diz o que a plataforma corrige sozinha e o que precisa de você.</div>' +
+    cco.map(function(c, i){ var m = (f.membros || []).filter(function(x){ return x.nome === c.nome; })[0];
+      return '<label style="margin-top:6px">' + esc(c.nome) + '</label><textarea rows="3" data-membro="' + i + '" data-nome="' + esc(c.nome) + '" placeholder="Cole o e-mail com as correções (deixe vazio se este membro não pediu nada)">' + esc(m ? m.texto : '') + '</textarea>'; }).join('') +
+    '<label class="btn sec" style="margin:6px 6px 0 0;color:var(--navy);font-size:14px">📎 Arquivos da banca (opcional)<input type="file" id="arqCorrCCO" multiple accept="application/pdf,image/*" class="oculto"></label><span class="aviso" id="nArqCorr"></span>' +
+    '<div class="botoes" style="margin-top:6px"><button type="button" id="btLerCCO">🤖 Ler as correções</button>' + (ped.length ? '' : '<button type="button" class="sec" id="btSemCorrCCO">A CCO não pediu correções</button>') + '</div>' +
+    (f.semCorrecoes ? '<div class="aviso">✓ Marcado: a CCO não pediu correções. <a href="#" id="lnkDesfSem">desfazer</a></div>' : '') +
+    (ped.length ? '<div style="margin-top:8px"><b>Pedidos da banca</b> <span class="aviso">(' + ped.filter(function(q){ return q.estado === 'aberto'; }).length + ' em aberto de ' + ped.length + ')</span>' + ped.map(htmlPedidoCCO).join('') +
+      '<div class="aviso" style="margin-top:4px">Depois de aplicar: gere de novo a <b>RAD</b> (passo 3) e o <b>PDF dos comprovantes</b> (passo 4), se mudaram, e assine de novo os PDFs que ficarem em vermelho.</div></div>' : '') +
+    '<div id="msgCorrCCO" style="margin-top:6px"></div>';
+  // 3 · resposta
+  var c3 = f.semCorrecoes ? '<div class="aviso">Sem correções: não há o que responder.</div>' :
+    '<div class="aviso">Só se a banca precisar ver os documentos corrigidos. O e-mail vem pronto para você e já marca os arquivos que mudaram depois do primeiro envio.</div>' + (atual === 2 ? emailCCO('resposta') : '') +
+    '<div class="botoes" style="margin-top:6px"><button type="button" class="sec" id="btPularResp">Não precisa reenviar</button></div>';
+  // 4 · aprovados
+  var ap = f.aprovados || [], arqA = p.aprovadosArqs || [];
+  var linhaN = function(n){ var a = ap.filter(function(x){ return x.n === n; })[0], arq = arqA.filter(function(x){ return x.nome.indexOf(n + ' - ') === 0; })[0];
+    if(!a && !arq) return '<div style="color:#b3261e">✗ ' + n + ' · ' + NOMES_APROV[n] + ' <span class="aviso">(falta)</span></div>';
+    var falta = a && a.faltam && a.faltam.length;
+    return '<div style="color:' + (falta ? '#8a4b00' : '#1e6b3a') + '">' + (falta ? '⚠ ' : '✓ ') + '<a href="' + esc((arq || a).url || '#') + '" target="_blank" rel="noopener">' + esc((arq || a).nome) + '</a>' +
+      (a && a.assinantes && a.assinantes.length ? ' <span class="aviso">· assinado por ' + esc(a.assinantes.join(', ')) + '</span>' : '') + (falta ? ' <b>· falta a assinatura de ' + esc(a.faltam.join(', ')) + '</b>' : '') + '</div>'; };
+  var extras = ap.filter(function(x){ return x.n > 6; }).map(function(a){ return '<div>✓ <a href="' + esc(a.url || '#') + '" target="_blank" rel="noopener">' + esc(a.nome) + '</a></div>'; }).join('');
+  var c4 = '<div class="aviso">Quando a banca mandar tudo assinado: envie os PDFs aqui (pode ser todos de uma vez). A IA reconhece cada um, confere as assinaturas e guarda na pasta "' + PASTA_APROV + '" (dentro do ciclo), numerados na ordem.</div>' +
+    '<div class="botoes" style="margin-top:6px"><label class="btn" style="margin:0;font-size:14px">📤 Enviar os PDFs assinados pela banca<input type="file" id="arqAprovCCO" multiple accept="application/pdf,image/jpeg,image/png" class="oculto"></label>' +
+    '<button type="button" class="sec" id="btMeusAprov">📎 Trazer os que eu assinei (1 a 4)</button></div>' +
+    '<div style="margin-top:8px;line-height:1.7">' + [1, 2, 3, 4, 5, 6].map(linhaN).join('') + extras + '</div>' +
+    '<div class="botoes" style="margin-top:6px"><button type="button" id="btAprovOk">✅ Tudo certo: aprovado pela CCO</button></div><div id="msgAprovCCO" style="margin-top:6px"></div>';
+  // 5 · SUAP
+  var c5 = '<div class="aviso">Baixe os arquivos na ordem e anexe no SUAP, um por um. O SUAP pede documentos externos em PDF (de preferência PDF/A).</div>' +
+    (arqA.length ? '<div style="margin-top:6px;line-height:1.9">' + arqA.map(function(a){ return '<div>' + esc(a.nome) + ' <span class="aviso">' + (a.tam ? (a.tam / 1048576).toFixed(1).replace('.', ',') + ' MB' : '') + '</span> · <a href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">⬇ baixar</a> · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">abrir</a></div>'; }).join('') + '</div>' : '<div class="aviso">A pasta dos aprovados ainda está vazia.</div>') +
+    '<div class="botoes" style="margin-top:6px"><button type="button" id="btSuapOk">' + (f.suapOk ? '↩ Desmarcar' : '✓ Já enviei pelo SUAP') + '</button></div>';
+  return '<h3 style="margin:14px 0 4px">🧭 Andamento com a CCO</h3>' + htmlForaCCO() +
+    etapa(0, 'Enviar à CCO', f.enviadoEm, emailCCO('envio') + (f.enviadoEm ? '' : '<div class="aviso" style="margin-top:6px">Mandou por outro caminho? <a href="#" id="lnkJaEnviei">Marcar como enviado</a></div>')) +
+    etapa(1, 'Correções da CCO', f.semCorrecoes || f.lidoEm, c2) +
+    etapa(2, 'Responder à banca (se precisar)', f.respondidoEm || f.pulouResposta || (f.semCorrecoes ? 'sem correções' : ''), c3) +
+    etapa(3, 'Aprovado pela CCO', f.aprovadoOk, c4) +
+    etapa(4, 'Enviar à CPPD pelo SUAP', f.suapOk, c5);
+}
+function apiFluxo(acao, dados){ return api('progFluxoCCO', {acao: acao, dados: dados || {}}); }
+function textosMembrosCCO(){ return Array.prototype.map.call(document.querySelectorAll('[data-membro]'), function(t){ return {nome: t.dataset.nome, texto: t.value.trim()}; }); }
+function ligarFluxoCCO(){
+  var m2 = function(h){ var e = $('msgCorrCCO'); if(e) e.innerHTML = h; };
+  var lnk = $('lnkJaEnviei'); if(lnk) lnk.addEventListener('click', function(ev){ ev.preventDefault(); apiFluxo('enviado').then(carregarPacote); });
+  var ac = $('arqCorrCCO'); if(ac) ac.addEventListener('change', function(){ $('nArqCorr').textContent = this.files.length ? ' ' + this.files.length + ' arquivo(s)' : ''; });
+  document.querySelectorAll('[data-membro]').forEach(function(t){ t.addEventListener('change', function(){ apiFluxo('textos', {membros: textosMembrosCCO()}).catch(function(){}); }); });
+  var bl = $('btLerCCO'); if(bl) bl.addEventListener('click', function(){
+    var mem = textosMembrosCCO(), fs = ac && ac.files ? Array.prototype.slice.call(ac.files, 0, 4) : [];
+    if(!mem.some(function(x){ return x.texto; }) && !fs.length){ m2('<span class="erro">Cole o texto de pelo menos um membro.</span>'); return; }
+    bl.disabled = true; m2('<span class="giro"></span> A IA está lendo as correções e comparando com os seus dados… (até 2 minutos)');
+    Promise.all(fs.map(function(f){ return lerArquivo(f).then(function(u){ return {nome: f.name, mime: f.type, dados: u}; }); }))
+      .then(function(arqs){ return apiFluxo('textos', {membros: mem}).then(function(){ return apiFluxo('ler', {membros: mem, arquivos: arqs, origem: 'cco'}); }); })
+      .then(carregarPacote).catch(function(e){ bl.disabled = false; m2('<span class="erro">' + esc(e.message) + '</span>'); });
+  });
+  var bs = $('btSemCorrCCO'); if(bs) bs.addEventListener('click', function(){ apiFluxo('estado', {campo: 'semCorrecoes', valor: true}).then(carregarPacote); });
+  var ds = $('lnkDesfSem'); if(ds) ds.addEventListener('click', function(ev){ ev.preventDefault(); apiFluxo('estado', {campo: 'semCorrecoes', valor: false}).then(carregarPacote); });
+  document.querySelectorAll('[data-ped]').forEach(function(b){ b.addEventListener('click', function(){
+    var id = b.dataset.ped, acao = b.dataset.pacao; b.disabled = true; b.innerHTML = '<span class="giro"></span>';
+    (acao === 'aplicar' ? apiFluxo('aplicar', {pedido: id}) : apiFluxo('estado', {pedido: id, valor: acao})).then(carregarPacote)
+      .catch(function(e){ b.disabled = false; b.textContent = 'tentar de novo'; alert(e.message); }); }); });
+  var bp = $('btPularResp'); if(bp) bp.addEventListener('click', function(){ apiFluxo('estado', {campo: 'pulouResposta', valor: true}).then(carregarPacote); });
+  // 4 · aprovados
+  var m4 = function(h){ var e = $('msgAprovCCO'); if(e) e.innerHTML = h; };
+  var aa = $('arqAprovCCO'); if(aa) aa.addEventListener('change', function(){
+    var fs = Array.prototype.slice.call(this.files, 0, 12); if(!fs.length) return; var feitos = 0, erros = [];
+    var um = function(i){ if(i >= fs.length){ m4(erros.length ? '<span class="erro">' + esc(erros.join(' · ')) + '</span>' : ''); carregarPacote(); return; }
+      var f = fs[i]; m4('<span class="giro"></span> Lendo "' + esc(f.name) + '" (' + (i + 1) + ' de ' + fs.length + ')… a IA confere o documento e as assinaturas');
+      lerArquivo(f).then(function(u){ return api('progAprovadoCCO', {nome: f.name, dados: u, mime: f.type || 'application/pdf'}).then(function(info){
+        if(!proprio()) return info;
+        return pastaCicloDrv().then(function(c){ return drvPasta(PASTA_APROV, c.id); }).then(function(pa){ return drvListar(pa.id).then(function(l){
+          return Promise.all(l.filter(function(x){ return x.name.indexOf(info.n + ' - ') === 0; }).map(function(x){ return drvLixeira(x.id); })); }).then(function(){ return drvSalvar(pa.id, info.nome, u, f.type || 'application/pdf', '', true); }); })
+          .then(function(r){ info.url = r.webViewLink; return api('progAprovadoRegistrar', {info: info}); }); }); })
+        .then(function(){ feitos++; um(i + 1); }).catch(function(e){ erros.push(f.name + ': ' + e.message); um(i + 1); }); };
+    um(0); });
+  var bm = $('btMeusAprov'); if(bm) bm.addEventListener('click', function(){ bm.disabled = true; m4('<span class="giro"></span> Copiando os PDFs que você assinou…');
+    var feito = proprio() ? pastaCicloDrv().then(function(c){ return drvPasta(PASTA_APROV, c.id); }).then(function(pa){
+        var tem = ((PAC.fluxo || {}).aprovados || []).map(function(a){ return a.n; });
+        var nomes = ['1 - Folha de protocolo (assinada).pdf', '2 - Portaria da última progressão.pdf', '3 - RAD assinada.pdf', '4 - Comprovantes da RAD (assinado).pdf'];
+        return Promise.all(nomes.map(function(nm){ var n = Number(nm.charAt(0)), a = (PAC.arquivos || []).filter(function(x){ return x.nome === nm; })[0]; if(!a || tem.indexOf(n) !== -1) return null;
+          var novo = n + ' - ' + NOMES_APROV[n] + (n === 2 ? '' : ' (assinado)') + '.pdf';
+          return drv('drive/v3/files/' + a.id + '/copy?fields=id,webViewLink', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: novo, parents: [pa.id]})}).then(function(r){ return r.json(); })
+            .then(function(r){ return api('progAprovadoRegistrar', {info: {n: n, nome: novo, titulo: NOMES_APROV[n], assinantes: n === 2 ? [] : [PAC.perfil.nome], faltam: [], url: r.webViewLink, meu: true}}); }); })); })
+      : api('progAprovadosMeus');
+    feito.then(carregarPacote).catch(function(e){ bm.disabled = false; m4('<span class="erro">' + esc(e.message) + '</span>'); }); });
+  var bo = $('btAprovOk'); if(bo) bo.addEventListener('click', function(){
+    var ap = (PAC.fluxo || {}).aprovados || [], falta = [1, 2, 3, 4, 5, 6].filter(function(n){ return !ap.some(function(a){ return a.n === n; }); }), semAss = ap.filter(function(a){ return a.faltam && a.faltam.length; });
+    if((falta.length || semAss.length) && !confirm((falta.length ? 'Ainda falta: ' + falta.map(function(n){ return n + ' (' + NOMES_APROV[n] + ')'; }).join(', ') + '.\n' : '') + (semAss.length ? 'Falta assinatura em: ' + semAss.map(function(a){ return a.nome; }).join(', ') + '.\n' : '') + '\nMarcar como aprovado mesmo assim?')) return;
+    apiFluxo('estado', {campo: 'aprovadoOk', valor: true}).then(carregarPacote); });
+  var bsu = $('btSuapOk'); if(bsu) bsu.addEventListener('click', function(){ apiFluxo('estado', {campo: 'suapOk', valor: !(PAC.fluxo || {}).suapOk}).then(carregarPacote); });
+  // arquivo mexido fora
+  var mf = function(h){ var e = $('msgFora'); if(e) e.innerHTML = h; };
+  document.querySelectorAll('[data-fora-manter]').forEach(function(b){ b.addEventListener('click', function(){
+    var id = b.dataset.foraManter, a = (PAC.arquivos || []).concat(PAC.aprovadosArqs || []).filter(function(x){ return x.id === id; })[0]; b.disabled = true;
+    (proprio() ? drv('drive/v3/files/' + id + '?fields=id', {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({appProperties: {plat: (a && a.md5) || ''}})}) : api('progManterArquivo', {id: id}))
+      .then(carregarPacote).catch(function(e){ b.disabled = false; mf('<span class="erro">' + esc(e.message) + '</span>'); }); }); });
+  document.querySelectorAll('[data-fora-ler]').forEach(function(b){ b.addEventListener('click', function(){
+    var id = b.dataset.foraLer, a = (PAC.arquivos || []).concat(PAC.aprovadosArqs || []).filter(function(x){ return x.id === id; })[0] || {}; b.disabled = true;
+    mf('<span class="giro"></span> Lendo "' + esc(a.nome || '') + '" e comparando com a plataforma…');
+    (proprio() ? drvBaixar(id).then(function(x){ return {nome: x.nome, mime: x.mime, bytes: x.bytes}; }) : api('progArquivoCiclo', {id: id}).then(function(x){ return {nome: x.nome, mime: x.mime, bytes: b64ParaBytes(x.dados)}; }))
+      .then(function(x){
+        if(/spreadsheet|excel/.test(x.mime) || /\.xlsx?$/i.test(x.nome)) return textoDaPlanilha(new File([x.bytes], x.nome, {type: x.mime})).then(function(t){ return {nome: x.nome, texto: t}; });
+        if(/pdf|image\//.test(x.mime)) return {nome: x.nome, mime: x.mime, dados: bytesParaB64(x.bytes)};
+        throw new Error('Este tipo de arquivo (Word) a IA não lê. Se quiser o jeito da plataforma, gere o documento de novo; senão, clique em "Manter como está".'); })
+      .then(function(arq){ return apiFluxo('ler', {arquivos: [arq], origem: 'fora', nomeArquivo: a.nome}); })
+      .then(carregarPacote).catch(function(e){ b.disabled = false; mf('<span class="erro">' + esc(e.message) + '</span>'); }); }); });
 }
 // arquivos 1 a 6 que vão no e-mail: o mais recente de cada nome; onde há PDF assinado, o PDF sem assinatura sai
 function anexosCCO(){
@@ -1251,7 +1407,7 @@ function ligarEmailCCO(){
     var anexosNav = Promise.resolve([]);
     if(proprio()) anexosNav = Promise.all(e.anx.map(function(a){ return drvBaixar(a.id).then(function(x){ return {nome: a.nome, mime: x.mime, dados: bytesParaB64(x.bytes)}; }); }));
     anexosNav.then(function(lista){
-      return api('progEmailCCO', {para: para, assunto: $('assEmailCCO').value, texto: $('txtEmailCCO').value, nomes: e.anx.map(function(a){ return a.nome; }), anexos: lista, links: e.lk.map(function(a){ return {nome: a.nome, url: a.url}; })}); })
+      return api('progEmailCCO', {modo: bt.dataset.modo, para: para, assunto: $('assEmailCCO').value, texto: $('txtEmailCCO').value, nomes: e.anx.map(function(a){ return a.nome; }), anexos: lista, links: e.lk.map(function(a){ return {nome: a.nome, url: a.url}; })}); })
       .then(function(r){ bt.textContent = '✓ Enviado';
         m('<div style="padding:10px 12px;border-radius:8px;background:#e8f5ec;color:#1e6b3a"><b>✓ E-mail enviado para ' + esc(r.para) + '</b> (' + r.anexos + ' anexo(s), ' + String(r.mb).replace('.', ',') + ' MB).<br>Abra a sua <b>caixa de entrada</b> (veja também o spam), confira e <b>encaminhe para a banca</b>. Ele chega como "Aula por IA (para você encaminhar)".' +
           (e.lk.length ? '<br>⚠ Os arquivos que foram como link: confira se a banca tem acesso a eles no Drive (Compartilhar → adicionar os e-mails da banca como leitor).' : '') + '</div>'); })
