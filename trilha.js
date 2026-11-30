@@ -735,6 +735,13 @@ function desenharAssunto(){
   });
 }
 // a própria página do Estudar com IA, embutida, já no assunto do bloco (fica no histórico do aluno)
+// conteúdo da aula para a avaliação por voz ficar presa a ela (título, tema, pontos-chave e a fala do bloco)
+function escopoAula(){
+  var tr = (T && T.trilha) || {}, b = blocoAtual() || {}, pts = [];
+  (tr.blocos || []).forEach(function(x){ (x.passos || []).forEach(function(p){ (p.pontos || []).forEach(function(t){ if(pts.indexOf(t) === -1) pts.push(t); }); }); });
+  return {aula: tr.titulo || '', tema: tr.tema || '', disciplina: T.disciplinaNome || T.materia || '', bloco: b.titulo || '',
+    pontos: pts.map(function(t){ return '- ' + t; }).join('\n').slice(0, 4000), fala: (b.passos || []).map(function(p){ return p.fala || ''; }).join(' ').slice(0, 4500)};
+}
 function abrirAvaliacao(ass){
   pausar();
   var ctl = document.querySelector('.t-app .t-controles'); if(ctl) ctl.style.position = 'static';   // a barra fixa não cobre a avaliação
@@ -746,6 +753,7 @@ var telaAval = '';
 window.addEventListener('message', function(ev){
   var d = ev.data, fr = $('frAval');
   if(!fr || !d || d.tipo !== 'avaliador' || ev.source !== fr.contentWindow) return;
+  if(!fr.dataset.escopo){ fr.dataset.escopo = '1'; try{ fr.contentWindow.postMessage({tipo: 'escopoTrilha', escopo: escopoAula()}, location.origin); }catch(e){} }
   if(d.altura) fr.style.height = Math.max(460, d.altura) + 'px';
   // mudou de tela lá dentro (rodada, resultado…): traz o topo da avaliação para a vista
   if(d.tela && telaAval && d.tela !== telaAval) fr.scrollIntoView({behavior: 'smooth', block: 'start'});

@@ -1844,7 +1844,7 @@ function enviarFala(encerrar){
     token: sessao.token,
     subtopicoId: subtopicoAtual ? subtopicoAtual.id : '',
     assunto: subtopicoAtual ? subtopicoAtual.nome : (colega ? colega.tema : ''),
-    colega: !!colega, naoGuardar: !!colega, trilha: !!(embutido && !colega)
+    colega: !!colega, naoGuardar: !!colega, trilha: !!(embutido && !colega), escopo: (embutido && !colega) ? escopoTrilha : null
   })
   .then(function(r){
     if(r.fora_do_escopo){
@@ -1988,7 +1988,12 @@ function mostrarParcial(r){
 function mostrarParcialGuardado(){ mostrar('pParcial'); }
 // Dentro da trilha (aula por dentro da plataforma): depois da nota, a IA completa e explica o que faltou, para o aluno
 // ler e explicar de novo. No Estudar com IA de fora isto não aparece (lá a IA só pede para falar mais do que faltou).
-var ctxTrilha = {p: '', d: ''};
+var ctxTrilha = {p: '', d: ''}, escopoTrilha = null;
+// a página da trilha (mesmo site) manda o conteúdo da aula: a avaliação fica presa a ele
+window.addEventListener('message', function(ev){
+  if(!embutido || ev.source !== window.parent || ev.origin !== location.origin) return;
+  var x = ev.data; if(x && x.tipo === 'escopoTrilha' && x.escopo && typeof x.escopo === 'object') escopoTrilha = x.escopo;
+});
 try{ var qT = new URLSearchParams(location.search); ctxTrilha = {p: qT.get('p') || '', d: qT.get('d') || ''}; }catch(e){}
 function completarTrilha(r, alvoId, final){
   var el = document.getElementById(alvoId); if(!el) return; el.innerHTML = '';
@@ -1996,7 +2001,7 @@ function completarTrilha(r, alvoId, final){
   var falta = (r.mapa || []).some(function(m){ return m.situacao !== 'coberto'; }) || (r.correcoes || []).length;
   if(!falta) return;
   el.innerHTML = '<div class="convite" style="margin-top:16px;border-left:4px solid var(--verde)"><div class="eyebrow">📖 A IA completa o que faltou</div><p class="legenda">Lendo a sua explicação e preparando o que faltou…</p></div>';
-  apiAulas('avalCompletar', {professorId: ctxTrilha.p, disciplinaId: ctxTrilha.d, tema: r.tema || (subtopicoAtual && subtopicoAtual.nome) || '', mapa: r.mapa || [], correcoes: r.correcoes || [],
+  apiAulas('avalCompletar', {escopo: escopoTrilha, professorId: ctxTrilha.p, disciplinaId: ctxTrilha.d, tema: r.tema || (subtopicoAtual && subtopicoAtual.nome) || '', mapa: r.mapa || [], correcoes: r.correcoes || [],
     falas: (estado.turnos || []).map(function(t){ return t.resposta; })})
     .then(function(x){
       var h = '<div class="convite" style="margin-top:16px;border-left:4px solid var(--verde)"><div class="eyebrow">📖 A IA completa o que faltou</div>' +
