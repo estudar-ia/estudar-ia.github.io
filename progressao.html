@@ -1147,10 +1147,11 @@ function carregarPacote(){
 }
 function arqDo(n){ return (PAC.arquivos || []).filter(function(a){ return a.nome.indexOf(n + ' - ') === 0; }); }
 // PDFs assinados (gov.br): guardam a "impressão" dos dados de quando foram assinados; se os dados mudaram, alerta vermelho
+var ASS_OK = 0;   // último PDF assinado enviado (mostra o "guardado" depois de redesenhar)
 var ASSINADOS = {1: {nome: '1 - Folha de protocolo (assinada).pdf', qual: '', oque: 'a folha de protocolo'}, 3: {nome: '3 - RAD assinada.pdf', qual: 'rad', oque: 'a RAD'}, 4: {nome: '4 - Comprovantes da RAD (assinado).pdf', qual: 'comp', oque: 'a lista de comprovantes'}};
 function assinadoVelho(a){ var m = String(a.desc || '').match(/^impressao:([\w-]+)/), cfg = ASSINADOS[a.nome.charAt(0)]; return !!(m && cfg && a.nome === cfg.nome && PAC.impressao && PAC.impressao[cfg.qual] && m[1] !== PAC.impressao[cfg.qual]); }
 function linkArq(n){ var l = arqDo(n); return l.length ? l.map(function(a){ var velho = assinadoVelho(a);
-  return '<a href="' + esc(a.url) + '" target="_blank" rel="noopener"' + (velho ? ' style="color:#b3261e;text-decoration:line-through"' : '') + '>' + (velho ? '✗ ' : '✓ ') + esc(a.nome) + '</a> <span class="aviso">' + esc(a.em) + '</span>' +
+  return '<a href="' + esc(a.url) + '" target="_blank" rel="noopener"' + (velho ? ' style="color:#b3261e;text-decoration:line-through"' : '') + '>' + (velho ? '✗ ' : '✓ ') + esc(a.nome) + '</a>' + (ASSINADOS[n] && a.nome === ASSINADOS[n].nome && !velho ? ' <span style="display:inline-block;background:#e8f5ec;color:#1e6b3a;border:1px solid #9fd3ae;border-radius:6px;padding:0 6px;font-size:12px;font-weight:bold">✍ ASSINADO (gov.br)</span>' : '') + ' <span class="aviso">' + esc(a.em) + '</span>' +
     (velho ? '<div style="margin:6px 0;padding:8px 10px;border:2px solid #b3261e;border-radius:8px;background:#fdecea;color:#b3261e;font-weight:bold">⚠ ESTE PDF ASSINADO ESTÁ DESATUALIZADO: ' + esc(ASSINADOS[n].oque) + ' mudou depois da assinatura. NÃO mande este para a CCO: gere o documento de novo, assine pelo gov.br e envie o novo PDF assinado.</div>' : ''); }).join('<br>') : '<span class="aviso">ainda não gerado</span>'; }
 // caixa para enviar o PDF assinado de um passo (3 = RAD, 4 = comprovantes)
 function htmlAssinado(n){
@@ -1159,7 +1160,7 @@ function htmlAssinado(n){
   if(n === 3){ var j = PAC.justificativaRad;
     h += '<div class="aviso">Mudou pontos no Excel? Escreva aqui o que mudou e por quê (opcional). A IA confere com as regras e os comprovantes. <b>A sua pontuação e o seu PDF ficam sempre como você mandou.</b></div><textarea id="justRad" rows="3" maxlength="2000" placeholder="Ex.: no item X coloquei 4 pontos e não 2, porque…"></textarea>' +
       (j ? '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:' + (j.concorda ? '#e8f5ec;color:#1e6b3a' : '#fff4e5;color:#8a4b00') + '"><b>' + (j.concorda ? '✓ A IA concordou com a sua mudança (e aprendeu com ela)' : 'ℹ A IA viu a regra de outro jeito, mas a sua pontuação foi mantida') + '</b> <span class="aviso">' + esc(j.em) + '</span><br>' + esc(j.explicacao) + '</div>' : ''); }
-  return h + '<label class="btn sec" style="margin:6px 0 0;color:var(--navy);font-size:14px">📤 Enviar PDF assinado<input type="file" data-assinado="' + n + '" accept="application/pdf" class="oculto"></label></div>';
+  return h + '<label class="btn sec" style="margin:6px 0 0;color:var(--navy);font-size:14px">📤 Enviar PDF assinado<input type="file" data-assinado="' + n + '" accept="application/pdf" class="oculto"></label><div id="stAss' + n + '" style="margin-top:6px">' + (ASS_OK === n ? '<span style="color:#1e6b3a;font-weight:bold">✓ PDF assinado guardado na pasta do ciclo (aparece acima com a etiqueta ✍ ASSINADO).</span>' : '') + '</div></div>';
 }
 function desenharPacote(){
   var b = $('pacoteBox'); if(!b) return; var p = PAC, cco = p.cco || [];
@@ -1179,12 +1180,15 @@ function desenharPacote(){
   if($('arqPortaria')) $('arqPortaria').addEventListener('change', function(){ var f = this.files[0]; if(!f) return; msg('Enviando…');
     (/^image\//.test(f.type) ? imagemParaPdf(f) : lerArquivo(f)).then(function(b64){ return salvarGerado({nome: '2 - Portaria da última progressão.pdf', dados: b64, mime: 'application/pdf'}); }).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   b.querySelectorAll('[data-assinado]').forEach(function(inp){ inp.addEventListener('change', function(){ var f = this.files[0], n = Number(this.dataset.assinado), cfg = ASSINADOS[n]; if(!f) return;
-    if(!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)){ msg('<span class="erro">Envie o PDF assinado (arquivo .pdf).</span>'); return; }
+    var st = $('stAss' + n), lab = this.parentNode, inp = this; ASS_OK = 0;
+    var msg = function(h){ if(st) st.innerHTML = h; $('msgPac').innerHTML = h; };
+    if(!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)){ msg('<span class="erro">Envie o PDF assinado (arquivo .pdf).</span>'); inp.value = ''; return; }
     var just = n === 3 && $('justRad') ? $('justRad').value.trim() : '', dados = '';
-    msg('<span class="giro"></span>Enviando o PDF assinado…');
+    lab.style.opacity = '.5'; lab.style.pointerEvents = 'none';
+    msg('<span class="giro"></span> Enviando "' + esc(f.name) + '"… (aguarde, não feche a página)');
     lerArquivo(f).then(function(b64){ dados = b64; return salvarGerado({nome: cfg.nome, dados: b64, mime: 'application/pdf', impressao: PAC.impressao && PAC.impressao[cfg.qual]}); })
       .then(function(){ if(!just) return; msg('<span class="giro"></span>A IA está conferindo a sua justificativa…'); return api('progJustificarRad', {justificativa: just, dados: dados, mime: 'application/pdf'}); })
-      .then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); }); });
+      .then(function(){ ASS_OK = n; ok(); }).catch(function(e){ lab.style.opacity = ''; lab.style.pointerEvents = ''; inp.value = ''; msg('<span class="erro">Não consegui enviar: ' + esc(e.message) + '</span>'); }); }); });
   if($('btProt')) $('btProt').addEventListener('click', function(){ this.disabled = true; gerarProtocolo(msg).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   if($('btRad')) $('btRad').addEventListener('click', function(){ this.disabled = true; msg('Preenchendo a planilha oficial…'); api('progGerarRad').then(function(r){ if(r && r.aviso) alert(r.aviso); return salvarRetornado(r); }).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   if($('btComp')) $('btComp').addEventListener('click', function(){ this.disabled = true; montarComprovantes(msg).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
