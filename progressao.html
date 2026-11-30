@@ -1208,8 +1208,7 @@ function emailCCO(){
   var linhaAnexo = function(a, i){ var ass = ASSINADOS[a.nome.charAt(0)] && a.nome === ASSINADOS[a.nome.charAt(0)].nome, grande = a.tam > 15 * 1048576;
     return '<label style="display:flex;gap:8px;align-items:center;padding:5px 8px;border:1px solid #e2e8f0;border-radius:8px;margin:4px 0;background:#fff;cursor:pointer"><input type="checkbox" data-anx="' + i + '" checked style="width:auto">' +
       '<span>📎 ' + esc(a.nome) + (ass ? ' <span style="background:#e8f5ec;color:#1e6b3a;border-radius:6px;padding:0 6px;font-size:12px;font-weight:bold">✍ ASSINADO</span>' : '') + '</span>' +
-      '<span class="aviso" style="margin-left:auto">' + (a.tam ? mb(a.tam) : '') + '</span>' +
-      '<select data-anxmodo="' + i + '" style="width:auto;padding:2px 4px;font-size:12px"><option value="anexo"' + (grande ? '' : ' selected') + '>anexar</option><option value="link"' + (grande ? ' selected' : '') + '>mandar link</option></select></label>'; };
+      '<span class="aviso" style="margin-left:auto">' + (a.tam ? mb(a.tam) : '') + '</span>' + '</label>'; };
   return '<details id="detEmailCCO" style="margin-top:10px"><summary style="cursor:pointer"><b>✉ E-mail para a CCO</b> <span class="aviso">(a plataforma manda pronto para VOCÊ; você confere e encaminha para a banca)</span></summary>' +
     '<div style="margin-top:8px;border:1px solid #c9d3e3;border-radius:10px;overflow:hidden;background:#f8fafc">' +
       '<div style="padding:8px 12px;background:#eef2f7;border-bottom:1px solid #c9d3e3;font-size:14px">' +
@@ -1220,9 +1219,8 @@ function emailCCO(){
       '<textarea rows="8" id="txtEmailCCO" style="border:0;border-radius:0;margin:0;background:#fff">' + esc(corpo) + '</textarea>' +
       '<div style="padding:8px 12px;border-top:1px solid #c9d3e3"><b>Anexos</b> <span class="aviso" id="totEmailCCO"></span>' +
         (anexos.length ? anexos.map(linhaAnexo).join('') : '<div class="aviso">Nenhum arquivo na pasta do ciclo ainda.</div>') +
-        '<div class="aviso">Arquivo acima de 15 MB vai como link do Google Drive (o e-mail aceita até 24 MB no total). Onde há o PDF assinado, só ele vai (o PDF sem assinatura fica de fora).</div></div></div>' +
-    '<div class="botoes" style="margin-top:8px"><button type="button" id="btEnviarEmailCCO">📧 Enviar para mim</button>' +
-    '<a class="btn sec" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(mails.join(',')) + '&su=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(corpo) + '">Ou escrever no Gmail (sem anexos)</a></div>' +
+        '<div class="aviso">Todos vão anexados ao e-mail (até 24 MB no total). Onde há o PDF assinado, só ele vai (o PDF sem assinatura fica de fora).</div></div></div>' +
+    '<div class="botoes" style="margin-top:8px"><button type="button" id="btEnviarEmailCCO">📧 Enviar para mim</button></div>' +
     '<div id="msgEmailCCO" style="margin-top:6px"></div></details>';
 }
 // arquivos 1 a 6 que vão no e-mail: o mais recente de cada nome; onde há PDF assinado, o PDF sem assinatura sai
@@ -1237,15 +1235,15 @@ function ligarEmailCCO(){
   var anexos = anexosCCO(), m = function(h){ $('msgEmailCCO').innerHTML = h; };
   var escolha = function(){ var anx = [], lk = [], tot = 0;
     anexos.forEach(function(a, i){ var c = document.querySelector('[data-anx="' + i + '"]'), md = document.querySelector('[data-anxmodo="' + i + '"]'); if(!c || !c.checked) return;
-      if(md && md.value === 'link') lk.push(a); else { anx.push(a); tot += a.tam || 0; } });
+      anx.push(a); tot += a.tam || 0; });
     return {anx: anx, lk: lk, tot: tot}; };
-  var total = function(){ var e = escolha(), t = $('totEmailCCO'); if(t) t.innerHTML = '· ' + e.anx.length + ' anexado(s), ' + (e.tot / 1048576).toFixed(1).replace('.', ',') + ' MB' + (e.lk.length ? ' · ' + e.lk.length + ' como link' : '') + (e.tot > 24 * 1048576 ? ' <span class="erro">· passa de 24 MB: mande algum como link</span>' : ''); };
+  var total = function(){ var e = escolha(), t = $('totEmailCCO'); if(t) t.innerHTML = '· ' + e.anx.length + ' anexado(s), ' + (e.tot / 1048576).toFixed(1).replace('.', ',') + ' MB' + (e.lk.length ? ' · ' + e.lk.length + ' como link' : '') + (e.tot > 24 * 1048576 ? ' <span class="erro">· passa de 24 MB, o limite do e-mail</span>' : ''); };
   document.querySelectorAll('[data-anx],[data-anxmodo]').forEach(function(el){ el.addEventListener('change', total); }); total();
   var cb = $('btCopiarBanca'); if(cb) cb.addEventListener('click', function(){ var t = (PAC.cco || []).map(function(c){ return c.email; }).filter(Boolean).join(', '); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ cb.textContent = '✓ copiado'; }).catch(function(){ prompt('Copie os endereços:', t); }); });
   bt.addEventListener('click', function(){
     var e = escolha(), para = $('paraEmailCCO') ? $('paraEmailCCO').value : ($('paraEmailCCO1') ? $('paraEmailCCO1').textContent : '');
     if(!para){ m('<span class="erro">Coloque o seu e-mail no perfil primeiro.</span>'); return; }
-    if(e.tot > 24 * 1048576){ m('<span class="erro">Os anexos passam de 24 MB. Mude o maior para "mandar link".</span>'); return; }
+    if(e.tot > 24 * 1048576){ m('<span class="erro">Os anexos passam de 24 MB, o limite do e-mail. Desmarque algum arquivo e mande-o num segundo e-mail.</span>'); return; }
     if(!e.anx.length && !e.lk.length){ m('<span class="erro">Marque pelo menos um arquivo.</span>'); return; }
     if(!confirm('Enviar este e-mail SÓ para ' + para + ', com ' + e.anx.length + ' anexo(s)' + (e.lk.length ? ' e ' + e.lk.length + ' link(s)' : '') + '?\n\nDepois você confere na sua caixa de entrada e encaminha para a banca.')) return;
     bt.disabled = true; bt.textContent = '⏳ Enviando…';
