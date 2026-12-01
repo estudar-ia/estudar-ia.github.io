@@ -2737,6 +2737,9 @@ function conectarD(primeira){
   nova.onmessage = function(ev){
     (typeof ev.data === 'string' ? Promise.resolve(ev.data) : ev.data.text()).then(function(txt){
       var m; try{ m = JSON.parse(txt); }catch(e){ return; }
+      // conversa já encerrada (o aluno tocou em Encerrar ou ela caiu): a resposta atrasada do Google é ignorada,
+      // senão ligava o microfone já desligado (erro 'audioWorklet' de null)
+      if(nova !== wsD && nova !== wsPendente){ nova.onclose = null; try{ nova.close(1000); }catch(e){} return; }
       if(m.setupComplete){
         clearTimeout(vigiaD); novasTentativasD = 0;
         var velha = wsD; wsD = nova; wsPendente = null; trocando = false; tentativasRetomar = 0;
@@ -2787,6 +2790,7 @@ function conectarD(primeira){
   }, 12000);
 }
 function ligarMicrofone(){
+  if(!ctxMic || !streamMic) return;   // microfone já desligado (dúvida encerrada)
   var url = URL.createObjectURL(new Blob([CODIGO_WORKLET], {type: 'application/javascript'}));
   ctxMic.audioWorklet.addModule(url).then(function(){
     try{ fonteMic = ctxMic.createMediaStreamSource(streamMic); }
