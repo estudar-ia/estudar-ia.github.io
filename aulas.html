@@ -1491,7 +1491,11 @@ function desenharMsgsProf(discPre){
       return '<div class="msgItem' + (x.ativa ? '' : ' expirada') + '"><span class="tag t-azul">' + esc(x.disc) + '</span> ' + (x.automatica ? '<span class="tag t-cinza" title="registrada pelo sistema">🤖 automática</span> ' : '') + '<span class="aviso">enviada ' + esc(x.em) + ' · ' +
           (x.ativa ? 'some em <b>' + ddmm(x.expiraMs) + '</b> (' + (dias <= 1 ? 'amanhã' : 'em ' + dias + ' dias') + ')' : 'expirou em ' + ddmm(x.expiraMs)) + '</span>' +
         '<p style="margin:6px 0">' + (x.enquete ? '📊 <b>Enquete' + (x.enquete.paraAlguns ? ' (para alguns alunos)' : '') + ':</b> ' : '') + esc(x.texto).replace(/\n/g, '<br>') + '</p>' +
-        (x.enquete ? resultadoEnquete(x.enquete.opcoes, x.enquete.contagem, null, x.enquete.porOpcao) : '') +
+        (x.enquete ? resultadoEnquete(x.enquete.opcoes, x.enquete.contagem, null, x.enquete.porOpcao) +
+          ((x.enquete.alunos || []).length ? '<details style="font-size:13px;margin:2px 0 4px"><summary class="link">➕ registrar o voto de um aluno (ex.: ele respondeu em sala)</summary><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px">' +
+            '<select data-vpal="' + esc(x.id) + '" style="width:auto">' + x.enquete.alunos.map(function(a){ return '<option value="' + esc(a.id) + '">' + esc(a.nome) + (a.voto !== null ? ' · já votou' : '') + '</option>'; }).join('') + '</select>' +
+            '<select data-vpop="' + esc(x.id) + '" style="width:auto">' + x.enquete.opcoes.map(function(o, i){ return '<option value="' + i + '">' + esc(o) + '</option>'; }).join('') + '</select>' +
+            '<button type="button" class="mini" data-vpbt="' + esc(x.id) + '">Registrar voto</button></div><p class="aviso" style="margin:4px 0 0">Fica marcado "(pelo professor)". Se o aluno votar depois no app, vale o voto dele.</p></details>' : '') : '') +
         (x.tipo === 'notas'
           ? '<span style="font-size:12.5px">📱 aviso para ' + x.celulares + ' aluno(s) · 👁 abriu a correção: <b>' + x.lidos + ' de ' + x.total + '</b></span>' +
             ((x.leram || []).length ? '<details style="font-size:12.5px"><summary class="link">quem abriu (' + x.leram.length + ')</summary>' + x.leram.map(esc).join(', ') + '</details>' : '') +
@@ -1608,6 +1612,12 @@ function desenharMsgsProf(discPre){
   }); });
   el.querySelectorAll('[data-msgexpirar]').forEach(function(b){ b.addEventListener('click', function(){ if(window.confirm('Tirar esta mensagem da tela dos alunos agora?')) mudar(b.dataset.msgexpirar, -1); }); });
   el.querySelectorAll('[data-msgreativar]').forEach(function(b){ b.addEventListener('click', function(){ mudar(b.dataset.msgreativar, Date.now() + 15 * 86400000); }); });
+  el.querySelectorAll('[data-vpbt]').forEach(function(b){ b.addEventListener('click', function(){
+    var id = b.dataset.vpbt, al = el.querySelector('[data-vpal="' + id + '"]'), op = el.querySelector('[data-vpop="' + id + '"]');
+    b.disabled = true; b.textContent = 'Registrando…';
+    api('votarEnqueteProf', {recadoId: id, alunoId: al.value, opcao: Number(op.value)}).then(function(n){ MSGS.r = n; desenharMsgsProf(); })
+      .catch(function(e){ b.disabled = false; b.textContent = 'Registrar voto'; erroGeral(e.message); });
+  }); });
   el.querySelectorAll('[data-msgapagar]').forEach(function(b){ b.addEventListener('click', function(){
     if(!window.confirm('Apagar esta mensagem de vez (também da sua lista)?')) return;
     api('apagarMensagem', {id: b.dataset.msgapagar}).then(function(n){ MSGS.r = n; desenharMsgsProf(); }).catch(function(e){ erroGeral(e.message); });
