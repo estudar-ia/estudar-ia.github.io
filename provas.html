@@ -2032,16 +2032,19 @@ function abrirEntregas(provaId){
       '<div class="tabelaBox"><table class="tabEntregas"><thead><tr><th class="colAluno" title="marque para corrigir de novo ou pedir a 2ª opinião só destas">Aluno</th><th>Situação</th><th>Enviado ao aluno</th><th>Visto pelo aluno</th><th>Nota IA</th><th>Nota final</th><th></th></tr></thead><tbody>' +
       r.alunos.map(function(a, i){
         var e = a.entrega;
-        return '<tr><td class="colAluno"><div class="alunoCel">' + (e && e.status === 'corrigida' && !e.naFilaRecorr ? '<input type="checkbox" data-marcarecorr="' + esc(e.id) + '" style="width:17px;height:17px;flex-shrink:0" aria-label="marcar ' + esc(a.nome) + '">' : '<span style="width:17px;flex-shrink:0"></span>') +
+        return '<tr><td class="colAluno"><div class="alunoCel">' + (e && e.status === 'corrigida' && !e.naFilaRecorr && !e.grupoDe ? '<input type="checkbox" data-marcarecorr="' + esc(e.id) + '" style="width:17px;height:17px;flex-shrink:0" aria-label="marcar ' + esc(a.nome) + '">' : '<span style="width:17px;flex-shrink:0"></span>') +
           '<div><b class="nomeCurto" title="' + esc(a.nome) + '">' + esc(nomeCurto(a.nome)) + '</b>' +
           (e && e.corrigidaEm ? '<br><span class="aviso linhaCorr" title="1ª correção: ' + esc(e.corrigidaEm) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + '">1ª ' + esc(semAno(e.corrigidaEm)) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + (e.notaIa !== null && e.notaIa !== undefined ? ' · <b>' + nota10(e.notaIa) + '</b>' : '') + '</span>' : '') +
-          (e && e.segunda ? '<br>' + linhaSegunda(e.segunda) : '') +
+          (e && e.segunda && !e.grupoDe ? '<br>' + linhaSegunda(e.segunda) : '') +
+          (e && e.grupo && e.grupo.length ? '<br><span class="tag t-azul" style="font-size:11px" title="prova em grupo: mesma correção e mesma nota">👥 grupo: ' + esc(e.grupo.map(function(g){ return nomeCurto(g.nome); }).join(', ')) + '</span>' : '') +
+          (e && e.grupoDe ? '<br><span class="tag t-azul" style="font-size:11px" title="prova em grupo: tudo o que muda na correção vale para o grupo todo">👥 mesma correção de ' + esc(nomeCurto(e.grupoDe.nome)) + '</span>' : '') +
           (e && e.naFilaRecorr ? ' <span class="tag t-azul">na fila</span>' : '') + (e && e.revisaoPedida && !e.confirmada ? ' <span class="badge" title="pediu revisão">!</span>' : '') + (e && e.vistaAberta ? ' <span class="tag t-warn" title="questões contestadas ainda sem resposta">vista: ' + e.vistaAberta + '</span>' : '') + '</div></div></td><td>' + (e ? tagEntrega(e, 'fechada') + '' : '<span class="tag t-cinza">sem entrega</span>') + '</td>' +
           '<td>' + (e ? tagEnvio(e, r.prova.resultadosLiberados) : '—') + '</td>' +
           '<td style="font-size:12.5px">' + textoVisto(e) + '</td>' +
           '<td>' + (e ? nota10(e.notaIa) : '—') + '</td><td>' + (e && e.notaFinal !== null ? '<span class="nota n' + classe10(e.notaFinal) + '">' + nota10(e.notaFinal) + '</span>' : '—') + '</td>' +
           '<td><span class="botoes" style="margin:0;flex-wrap:nowrap">' + (e ? '<button type="button" class="mini" data-abrir="' + esc(e.id) + '">Abrir</button>' : '') +
-          '<button type="button" class="secundario mini" data-enviarpor="' + i + '">' + (e ? 'Trocar fotos' : 'Enviar fotos') + '</button></span></td></tr>';
+          (e && !e.grupoDe && e.paginas ? '<button type="button" class="secundario mini" data-grupo="' + esc(e.id) + '" title="prova em grupo: esta folha também é de outros alunos">👥 Grupo</button>' : '') +
+          (e && e.grupoDe ? '' : '<button type="button" class="secundario mini" data-enviarpor="' + i + '">' + (e ? 'Trocar fotos' : 'Enviar fotos') + '</button>') + '</span></td></tr>';
       }).join('') + '</tbody></table></div><div class="botoes"><button type="button" class="secundario mini" id="btAtualEnt">Atualizar</button>' +
       (r.alunos.some(function(a){ return a.entrega; }) ? '<button type="button" class="secundario mini" id="btRecorrMarcadas" disabled>Corrigir de novo só as marcadas</button>' +
         '<button type="button" class="secundario mini" id="btRecorrTodas">Corrigir todas de novo (usa a leitura já feita)</button>' +
@@ -2051,7 +2054,7 @@ function abrirEntregas(provaId){
         '<details class="ajuda"><summary aria-label="O que é isto?">?</summary><div><b>Corrigir todas de novo</b> refaz só a avaliação, com o gabarito, o rigor e as ocorrências atuais, usando a leitura da folha que a IA já fez (e que você pode ter arrumado). É o jeito mais estável: a mesma resposta dá a mesma nota. ' +
           '<b>Reler as fotos</b> lê as folhas de novo do zero; use se a leitura estava ruim. Nos dois casos, os ajustes feitos à mão e as notas definitivas voltam para a correção nova.<br>' +
           '<b>Segunda opinião</b>: a OUTRA IA (Claude, se a 1ª foi o Gemini, e vice-versa) corrige de novo todas as questões, sem ver a 1ª correção. A nota que vale continua a da 1ª até você escolher, em cada questão que divergiu (amarelo, dentro da prova). Roda no servidor: pode fechar a página.</div></details>' : '') +
-      '</div><div id="msgRecorr"></div></div><div id="areaEntrega"></div>';
+      '</div><div id="msgRecorr"></div><div id="painelGrupo"></div></div><div id="areaEntrega"></div>';
     el.innerHTML = h;
     if(r.recorrFila) setTimeout(function(){
       if(provaAtual && provaAtual.id === provaId && $('areaEntrega') && !$('areaEntrega').innerHTML.trim()) abrirEntregas(provaId);
@@ -2090,6 +2093,28 @@ function abrirEntregas(provaId){
     if(r.alunos.some(function(a){ return a.entrega && a.entrega.segunda && a.entrega.segunda.estado === 'pendente'; }) && !r.recorrFila) setTimeout(function(){
       if(provaAtual && provaAtual.id === provaId && $('areaEntrega') && !$('areaEntrega').innerHTML.trim()) abrirEntregas(provaId);
     }, 60000);
+    el.querySelectorAll('[data-grupo]').forEach(function(b){ b.addEventListener('click', function(){
+      var id = b.dataset.grupo, dono = r.alunos.filter(function(a){ return a.entrega && a.entrega.id === id; })[0]; if(!dono) return;
+      var no = (dono.entrega.grupo || []).map(function(g){ return g.id; });
+      var box = $('painelGrupo');
+      box.innerHTML = '<div class="convite" style="margin-top:10px"><b>👥 Prova em grupo · folha de ' + esc(dono.nome) + '</b>' +
+        '<p class="aviso" style="margin:6px 0">Marque os colegas que fizeram esta prova junto. A IA corrige uma vez só e <b>todos ficam com a mesma correção e a mesma nota</b>: o que você mudar (ajuste, divergência, vista, confirmação, liberação) vale para o grupo todo. Cada um vê a correção em "Minhas provas". Quem você desmarcar sai do grupo com uma cópia da correção atual (aí dá para dar uma nota só para ele).</p>' +
+        r.alunos.filter(function(a){ return a.alunoId !== dono.alunoId; }).map(function(a){
+          var e = a.entrega, deste = no.indexOf(a.alunoId) !== -1, outro = e && e.grupoDe && e.grupoDe.id !== id, propria = e && !e.grupoDe && e.paginas && !deste;
+          var trava = outro || propria;
+          return '<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:' + (trava ? 'default' : 'pointer') + ';margin:3px 0;opacity:' + (trava ? .55 : 1) + '"><input type="checkbox" data-gral="' + esc(a.alunoId) + '"' + (deste ? ' checked' : '') + (trava ? ' disabled' : '') + ' style="width:17px;height:17px"> ' + esc(a.nome) +
+            (outro ? ' <span class="aviso">(já está no grupo de ' + esc(nomeCurto(e.grupoDe.nome)) + ')</span>' : propria ? ' <span class="aviso">(já tem entrega própria: tire as fotos dele antes)</span>' : '') + '</label>';
+        }).join('') +
+        '<div class="botoes" style="margin-top:8px"><button type="button" class="mini" id="grSalvar">Salvar o grupo</button><button type="button" class="secundario mini" id="grFechar">Fechar</button></div><div id="grMsg"></div></div>';
+      box.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+      $('grFechar').addEventListener('click', function(){ box.innerHTML = ''; });
+      $('grSalvar').addEventListener('click', function(){
+        var bs = this, ids = Array.prototype.filter.call(box.querySelectorAll('[data-gral]'), function(c){ return c.checked && !c.disabled; }).map(function(c){ return c.dataset.gral; });
+        bs.disabled = true; bs.textContent = 'Salvando…';
+        api('grupoEntrega', {entregaId: id, alunos: ids}).then(function(){ abrirEntregas(provaId); })
+          .catch(function(e){ bs.disabled = false; bs.textContent = 'Salvar o grupo'; $('grMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+      });
+    }); });
     var bPR = $('btPararRecorr');
     if(bPR) bPR.addEventListener('click', function(){
       if(bPR.dataset.conf !== '1'){ bPR.dataset.conf = '1'; bPR.textContent = 'Confirmar: cancelar as que ainda faltam'; return; }
