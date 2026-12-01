@@ -656,6 +656,17 @@ function tagEnvio(e, liberada){
   if(!liberada) return e.confirmada ? '<span class="tag t-cinza" title="O aluno vê quando você liberar a correção para a turma">definitiva salva, não enviada</span>' : '<span class="tag t-cinza">nada enviado</span>';
   return e.confirmada ? '<span class="tag t-ok"' + (e.confirmadaEm ? ' title="em ' + esc(e.confirmadaEm) + '"' : '') + '>✅ definitiva enviada</span>' : '<span class="tag t-warn">📝 provisória enviada</span>';
 }
+// linha da 2ª opinião embaixo do nome do aluno (na lista das entregas)
+function linhaSegunda(s){
+  var st = 'font-size:11.5px';
+  if(s.estado === 'pendente') return '<span class="aviso" style="' + st + '">🔍 2ª opinião: na fila' + (s.pedidaEm ? ' (pedida ' + esc(s.pedidaEm) + ')' : '') + (s.esperas ? ' · o Claude está corrigindo…' : '') + '</span>';
+  if(s.estado === 'erro') return '<span class="aviso" style="' + st + ';color:#9a2318">🔍 2ª opinião: não deu (' + esc(s.erro || 'erro') + ')</span>';
+  if(s.estado === 'nada') return '<span class="aviso" style="' + st + '">🔍 2ª opinião automática: nenhuma questão de risco</span>';
+  if(s.estado === 'feita') return '<span class="aviso" style="' + st + '">🔍 2ª opinião ' + esc(s.em) + ' · ' + esc(s.ia2) + (s.nota !== null && s.nota !== undefined ? ' · nota <b>' + nota10(s.nota) + '</b>' : '') +
+    ' <span title="questões conferidas pela 2ª IA">(' + s.questoes + ' questão' + (s.questoes === 1 ? '' : 'ões') + (s.manual ? '' : ' de risco') + ')</span>' +
+    (s.divergencias ? ' <span class="tag t-warn" title="abra a prova para escolher a nota em cada uma">' + s.divergencias + ' divergência' + (s.divergencias > 1 ? 's' : '') + '</span>' : ' <span style="color:#1a6b3a">✓ concordam</span>') + '</span>';
+  return '';
+}
 function tagEntrega(e, sit){
   if(e && e.status === 'recebida') return '<span class="tag t-ok">fotos enviadas</span>';
   if(!e) return sit === 'fechada' ? '<span class="tag t-err">não enviada</span>' : sit === 'aberta' ? '<span class="tag t-warn">aguardando envio</span>' : '<span class="tag t-cinza">agendada</span>';
@@ -1990,7 +2001,8 @@ function abrirEntregas(provaId){
       r.alunos.map(function(a, i){
         var e = a.entrega;
         return '<tr><td>' + (e && e.status === 'corrigida' && !e.naFilaRecorr ? '<input type="checkbox" data-marcarecorr="' + esc(e.id) + '" style="width:17px;height:17px" aria-label="corrigir de novo">' : '') + '</td><td>' + esc(a.nome) +
-          (e && e.corrigidaEm ? '<br><span class="aviso" style="font-size:11.5px">corrigida ' + esc(e.corrigidaEm) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + '</span>' : '') +
+          (e && e.corrigidaEm ? '<br><span class="aviso" style="font-size:11.5px">corrigida ' + esc(e.corrigidaEm) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + (e.notaIa !== null && e.notaIa !== undefined ? ' · nota ' + nota10(e.notaIa) : '') + '</span>' : '') +
+          (e && e.segunda ? '<br>' + linhaSegunda(e.segunda) : '') +
           (e && e.naFilaRecorr ? ' <span class="tag t-azul">na fila</span>' : '') + (e && e.revisaoPedida && !e.confirmada ? ' <span class="badge" title="pediu revisão">!</span>' : '') + (e && e.vistaAberta ? ' <span class="tag t-warn" title="questões contestadas ainda sem resposta">vista: ' + e.vistaAberta + '</span>' : '') + '</td><td>' + (e ? tagEntrega(e, 'fechada') + '' : '<span class="tag t-cinza">sem entrega</span>') + '</td>' +
           '<td>' + (e ? tagEnvio(e, r.prova.resultadosLiberados) : '—') + '</td>' +
           '<td style="font-size:12.5px">' + textoVisto(e) + '</td>' +
@@ -2001,8 +2013,11 @@ function abrirEntregas(provaId){
       (r.alunos.some(function(a){ return a.entrega; }) ? '<button type="button" class="secundario mini" id="btRecorrMarcadas" disabled>Corrigir de novo só as marcadas</button>' +
         '<button type="button" class="secundario mini" id="btRecorrTodas">Corrigir todas de novo (usa a leitura já feita)</button>' +
         '<button type="button" class="secundario mini" id="btRelerTodas">Reler as fotos e corrigir de novo</button>' +
+        '<button type="button" class="secundario mini" id="btSegMarcadas" disabled>🔍 Segunda opinião nas marcadas</button>' +
+        '<button type="button" class="secundario mini" id="btSegTodas">🔍 Segunda opinião em todas</button>' +
         '<details class="ajuda"><summary aria-label="O que é isto?">?</summary><div><b>Corrigir todas de novo</b> refaz só a avaliação, com o gabarito, o rigor e as ocorrências atuais, usando a leitura da folha que a IA já fez (e que você pode ter arrumado). É o jeito mais estável: a mesma resposta dá a mesma nota. ' +
-          '<b>Reler as fotos</b> lê as folhas de novo do zero; use se a leitura estava ruim. Nos dois casos, os ajustes feitos à mão e as notas definitivas voltam para a correção nova.</div></details>' : '') +
+          '<b>Reler as fotos</b> lê as folhas de novo do zero; use se a leitura estava ruim. Nos dois casos, os ajustes feitos à mão e as notas definitivas voltam para a correção nova.<br>' +
+          '<b>Segunda opinião</b>: a OUTRA IA (Claude, se a 1ª foi o Gemini, e vice-versa) corrige de novo todas as questões, sem ver a 1ª correção. A nota que vale continua a da 1ª até você escolher, em cada questão que divergiu (amarelo, dentro da prova). Roda no servidor: pode fechar a página.</div></details>' : '') +
       '</div><div id="msgRecorr"></div></div><div id="areaEntrega"></div>';
     el.innerHTML = h;
     if(r.recorrFila) setTimeout(function(){
@@ -2014,6 +2029,7 @@ function abrirEntregas(provaId){
     var marcadas = function(){ return Array.prototype.filter.call(el.querySelectorAll('[data-marcarecorr]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.marcarecorr; }); };
     el.querySelectorAll('[data-marcarecorr]').forEach(function(c){ c.addEventListener('change', function(){
       var n = marcadas().length; bRM.disabled = !n; bRM.dataset.conf = ''; bRM.textContent = n ? 'Corrigir de novo só as marcadas (' + n + ')' : 'Corrigir de novo só as marcadas';
+      var bSM = $('btSegMarcadas'); if(bSM){ bSM.disabled = !n; bSM.textContent = n ? '🔍 Segunda opinião nas marcadas (' + n + ')' : '🔍 Segunda opinião nas marcadas'; }
     }); });
     if(bRM) bRM.addEventListener('click', function(){
       var ids = marcadas(); if(!ids.length) return;
@@ -2022,6 +2038,25 @@ function abrirEntregas(provaId){
       api('agendarRecorrecao', {provaId: provaId, ids: ids}).then(function(){ abrirEntregas(provaId); atualizarTopoProvas(); })
         .catch(function(e){ bRM.disabled = false; erroGeral(e.message); });
     });
+    // segunda opinião em lote (as marcadas ou todas as corrigidas)
+    var pedirSegunda = function(b, ids){
+      if(!r.segundaAtiva){ erroGeral('A segunda opinião precisa das duas IAs ligadas: Configurações → Claude nas funções fortes (Claude e Gemini).'); return; }
+      b.disabled = true; var txt = b.textContent; b.textContent = 'Pedindo…';
+      api('segundaLote', {provaId: provaId, ids: ids}).then(function(x){
+        abrirEntregas(provaId);
+        setTimeout(function(){ var m = $('msgRecorr'); if(m) m.innerHTML = '<div class="ok">🔍 Segunda opinião pedida para ' + x.marcadas + ' prova(s). Ela roda no servidor (uns 2 a 5 minutos por prova com o Claude); a lista se atualiza sozinha. Pode fechar a página.</div>'; }, 1200);
+      }).catch(function(e){ b.disabled = false; b.textContent = txt; erroGeral(e.message); });
+    };
+    var bSM2 = $('btSegMarcadas'), bST = $('btSegTodas');
+    if(bSM2) bSM2.addEventListener('click', function(){ var ids = marcadas(); if(ids.length) pedirSegunda(bSM2, ids); });
+    if(bST) bST.addEventListener('click', function(){
+      if(bST.dataset.conf !== '1'){ bST.dataset.conf = '1'; bST.textContent = 'Confirmar: segunda opinião em todas as corrigidas'; return; }
+      pedirSegunda(bST, null);
+    });
+    // 2ª opinião na fila: atualiza a lista sozinha a cada minuto (se nenhuma prova estiver aberta embaixo)
+    if(r.alunos.some(function(a){ return a.entrega && a.entrega.segunda && a.entrega.segunda.estado === 'pendente'; }) && !r.recorrFila) setTimeout(function(){
+      if(provaAtual && provaAtual.id === provaId && $('areaEntrega') && !$('areaEntrega').innerHTML.trim()) abrirEntregas(provaId);
+    }, 60000);
     var bPR = $('btPararRecorr');
     if(bPR) bPR.addEventListener('click', function(){
       if(bPR.dataset.conf !== '1'){ bPR.dataset.conf = '1'; bPR.textContent = 'Confirmar: cancelar as que ainda faltam'; return; }
