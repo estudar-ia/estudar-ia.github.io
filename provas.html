@@ -969,6 +969,7 @@ function formProva(p, pre){
       '<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin:3px 0"><input type="radio" name="pQuem" value="todos"' + ((v.alunos || []).length ? '' : ' checked') + ' style="width:17px;height:17px"> A turma toda</label>' +
       '<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin:3px 0"><input type="radio" name="pQuem" value="alguns"' + ((v.alunos || []).length ? ' checked' : '') + ' style="width:17px;height:17px"> <span id="pQuemAlgunsTxt">Só alguns alunos (2ª chamada)</span></label>' +
       '<div id="pQuemBox"></div></div>' +
+    '<div class="campoLargo"><label style="display:flex;gap:8px;align-items:center;font-size:14.5px;cursor:pointer"><input type="checkbox" id="pGrupo"' + (v.emGrupo ? ' checked' : '') + ' style="width:17px;height:17px"> 👥 <b>Prova em grupo</b> <span class="aviso">(uma folha para vários alunos: na lista das entregas aparece o botão "Grupo" para marcar os colegas; todos ficam com a mesma correção e a mesma nota)</span></label></div>' +
     // critérios prontos para marcar (os dois primeiros vêm marcados) + orientações livres
     '<div class="campoLargo"><label class="rot">Critérios de correção ' +
       '<details class="ajuda"><summary aria-label="O que é isto?">?</summary><div>Regras prontas que a IA segue ao corrigir esta prova. Marque as que valem. Para o que for específico desta prova, use as instruções gerais logo abaixo. Com "usar como padrão", a próxima prova desta disciplina já vem com estes critérios e instruções.</div></details></label>' +
@@ -1074,7 +1075,7 @@ function formProva(p, pre){
       duracao: $('pDur').value, janela: $('pJan').value, item: $('pItem').value, instrucoes: $('pIns').value, rigor: rigorProva,
       criterios: Array.prototype.filter.call(el.querySelectorAll('[data-pcrit]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.pcrit; }),
       salvarPadrao: $('pPadrao').checked, gerada: geradaAtual,
-      restrita: quemFazAlguns(), alunos: quemFazMarcados(),
+      restrita: quemFazAlguns(), alunos: quemFazMarcados(), emGrupo: !!($('pGrupo') && $('pGrupo').checked),
       aulas: Array.prototype.filter.call(el.querySelectorAll('[data-paula]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.paula; }),
       temasFora: assuntosProva.fora(), temasMais: assuntosProva.mais(),
       publicada: $('pPub').checked, questoes: qsEdit.map(function(q){ q.pontos = String(q.pontos).replace(',', '.'); return q; })}})
@@ -2043,7 +2044,7 @@ function abrirEntregas(provaId){
           '<td style="font-size:12.5px">' + textoVisto(e) + '</td>' +
           '<td>' + (e ? nota10(e.notaIa) : '—') + '</td><td>' + (e && e.notaFinal !== null ? '<span class="nota n' + classe10(e.notaFinal) + '">' + nota10(e.notaFinal) + '</span>' : '—') + '</td>' +
           '<td><span class="botoes" style="margin:0;flex-wrap:nowrap">' + (e ? '<button type="button" class="mini" data-abrir="' + esc(e.id) + '">Abrir</button>' : '') +
-          (e && !e.grupoDe && e.paginas ? '<button type="button" class="secundario mini" data-grupo="' + esc(e.id) + '" title="prova em grupo: esta folha também é de outros alunos">👥 Grupo</button>' : '') +
+          (e && !e.grupoDe && e.paginas && (r.prova.emGrupo || (e.grupo && e.grupo.length)) ? '<button type="button" class="secundario mini" data-grupo="' + esc(e.id) + '" title="prova em grupo: esta folha também é de outros alunos">👥 Grupo</button>' : '') +
           (e && e.grupoDe ? '' : '<button type="button" class="secundario mini" data-enviarpor="' + i + '">' + (e ? 'Trocar fotos' : 'Enviar fotos') + '</button>') + '</span></td></tr>';
       }).join('') + '</tbody></table></div><div class="botoes"><button type="button" class="secundario mini" id="btAtualEnt">Atualizar</button>' +
       (r.alunos.some(function(a){ return a.entrega; }) ? '<button type="button" class="secundario mini" id="btRecorrMarcadas" disabled>Corrigir de novo só as marcadas</button>' +
