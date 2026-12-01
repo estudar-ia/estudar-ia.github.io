@@ -97,7 +97,7 @@
   }
   function posicionar() {   // o administrador tem o chip "IA forte" no mesmo canto: o botão sobe
     var b = $('ttBotao'), chip = $('chipIAForte');
-    if (b) b.style.bottom = chip && chip.offsetParent !== null ? '58px' : '12px';
+    if (b) b.style.bottom = chip && chip.getClientRects().length && getComputedStyle(chip).display !== 'none' ? '58px' : '12px';   // (o chip é fixo: offsetParent é sempre null)
   }
   function visivel(sim) {
     var b = $('ttBotao'), p = $('ttPainel');
@@ -265,6 +265,9 @@
     chamar('chatAlunoEnviar', { professorId: S.mat.professorId, disciplinaId: S.mat.disciplinaId, texto: t, pagina: pagina(), navegacao: nav }).then(function (r) {
       S.msgs = S.msgs.filter(function (m) { return m !== temp; });
       juntar(r.mensagens, r.notas); S.restantes = r.restantes;
+      // ele pediu uma questão e o tutor ofereceu: já abre (sem precisar de mais um toque)
+      var ia = (r.mensagens || []).filter(function (m) { return m.papel === 'ia'; })[0];
+      if (ia && ia.extra && ia.extra.acao && ia.extra.acao.tipo === 'questao' && /quest|treinar|exerc/i.test(t)) setTimeout(function () { pedirQuestao(ia.extra.acao.temaId, document.querySelector('[data-ttq]')); }, 50);
     }).catch(function (e) {
       S.msgs = S.msgs.filter(function (m) { return m !== temp; });
       if (tx && !tx.value) tx.value = t;   // devolve o texto para não perder
@@ -292,8 +295,8 @@
   }
   function abrirAula(id) {
     // na tela de Aulas (visão do aluno) abre direto; em outra página, vai para a tela de Aulas já com a aula
-    if (typeof window.abaAluno === 'function' && $('caixaTrilhaAluno')) {
-      try { window.abaAluno('trilha', id); } catch (e) { location.href = 'aulas.html?trilha=' + encodeURIComponent(id); return; }
+    if (typeof window.abrirAulaTrilha === 'function' && $('caixaTrilhaAluno')) {
+      try { window.abrirAulaTrilha(id); } catch (e) { location.href = 'aulas.html?trilha=' + encodeURIComponent(id); return; }
       if (celular()) fechar();
       return;
     }

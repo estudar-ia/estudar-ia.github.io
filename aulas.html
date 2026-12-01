@@ -703,6 +703,11 @@ window.contextoAvisoPagina = function(){
   return c;
 };
 // o que o chat do aluno (chat.js) precisa saber da tela: a matéria estudada, a questão aberta ou a aula em trilha
+// abre uma aula em trilha pela aba de Aulas em trilha (o chat e o link aulas.html?trilha=ID usam)
+window.abrirAulaTrilha = function(id){
+  abaAluno('trilha');
+  var n = 0, t = setInterval(function(){ if(window.Trilha && Trilha.irPara){ clearInterval(t); Trilha.irPara(id); } else if(++n > 60) clearInterval(t); }, 250);
+};
 window.chatPermitido = function(){ return VISAO === 'aluno' && !$('tAluno').classList.contains('oculto'); };
 window.contextoChatPagina = function(){
   var aba = ''; try{ aba = localStorage.getItem('aulas_abaal') || 'mat'; }catch(e){ aba = 'mat'; }
@@ -940,7 +945,7 @@ function abrirAluno(){
   try{
     var qp = new URLSearchParams(location.search);
     if(qp.get('aba') === 'desemp'){ abaAluno('desemp'); history.replaceState(null, '', location.pathname); }   // volta do "explicar para um colega"
-    if(qp.get('trilha')){ var idTr = qp.get('trilha'); history.replaceState(null, '', location.pathname); abaAluno('trilha', idTr); }   // o tutor (chat) sugeriu uma aula em trilha
+    if(qp.get('trilha')){ var idTr = qp.get('trilha'); history.replaceState(null, '', location.pathname); abrirAulaTrilha(idTr); }   // o tutor (chat) sugeriu uma aula em trilha
     if(qp.get('recado') && qp.get('p')){
       api('marcarRecadosLidos', {itens: [{professorId: qp.get('p'), ids: [qp.get('recado')]}]}).catch(function(){});
       history.replaceState(null, '', location.pathname);
@@ -6572,6 +6577,6 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="cabecalho.js?v=7"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=6"></script>
-<script src="chat.js?v=1"></script>
+<script src="chat.js?v=2"></script>
 </body>
 </html>
