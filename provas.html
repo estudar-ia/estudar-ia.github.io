@@ -100,6 +100,12 @@
   .fotosGrandes{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:10px}
   .fotosGrandes img{width:100%;border:2px solid var(--navy);border-radius:10px;cursor:zoom-in;display:block}
   .tabelaBox{overflow-x:auto;border:2px solid var(--linha);border-radius:12px}
+  .tabEntregas .colAluno{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 0 var(--linha);min-width:150px;max-width:230px}
+  .tabEntregas thead .colAluno{z-index:3;background:inherit}
+  .tabEntregas thead th.colAluno{background:var(--bloco,#eef2f9)}
+  .tabEntregas .alunoCel{display:flex;gap:8px;align-items:flex-start}
+  .tabEntregas .nomeCurto{font-weight:600;white-space:nowrap}
+  .tabEntregas .linhaCorr{font-size:11.5px;white-space:nowrap}
   table{border-collapse:collapse;width:100%;font-size:13.5px}
   th,td{padding:8px;border-bottom:1px solid var(--linha);text-align:left;white-space:nowrap}
   th{background:var(--bloco);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--cinza)}
@@ -656,12 +662,21 @@ function tagEnvio(e, liberada){
   if(!liberada) return e.confirmada ? '<span class="tag t-cinza" title="O aluno vê quando você liberar a correção para a turma">definitiva salva, não enviada</span>' : '<span class="tag t-cinza">nada enviado</span>';
   return e.confirmada ? '<span class="tag t-ok"' + (e.confirmadaEm ? ' title="em ' + esc(e.confirmadaEm) + '"' : '') + '>✅ definitiva enviada</span>' : '<span class="tag t-warn">📝 provisória enviada</span>';
 }
+// nome curto na tabela das entregas: 1º nome + o próximo que não é "da/de/dos…" (o completo fica no "title")
+function nomeCurto(n){
+  var fora = String(n || '').match(/\s*\(fora da turma\)$/), base = String(n || '').replace(/\s*\(fora da turma\)$/, '').trim().split(/\s+/);
+  var liga = ['da', 'de', 'do', 'das', 'dos', 'e'], seg = base.slice(1).filter(function(w){ return liga.indexOf(w.toLowerCase()) === -1; })[0];
+  return base[0] + (seg ? ' ' + seg : '') + (fora ? ' (fora)' : '');
+}
+function semAno(d){ return String(d || '').replace(/\/\d{4}/, ''); }
 // linha da 2ª opinião embaixo do nome do aluno (na lista das entregas)
 function linhaSegunda(s){
-  var st = 'font-size:11.5px';
-  if(s.estado === 'pendente') return '<span class="aviso" style="' + st + '">🔍 2ª opinião: na fila' + (s.pedidaEm ? ' (pedida ' + esc(s.pedidaEm) + ')' : '') + (s.esperas ? ' · o Claude está corrigindo…' : '') + '</span>';
-  if(s.estado === 'erro') return '<span class="aviso" style="' + st + ';color:#9a2318">🔍 2ª opinião: não deu (' + esc(s.erro || 'erro') + ')</span>';
-  if(s.estado === 'nada') return '<span class="aviso" style="' + st + '">🔍 2ª opinião automática: nenhuma questão de risco</span>';
+  var st = 'font-size:11.5px', det = 'title="' + esc((s.ia2 ? '2ª opinião: ' + s.ia2 + ' em ' + s.em + ' · ' : '') + (s.questoes ? s.questoes + ' questão(ões) conferida(s)' + (s.manual ? '' : ' (as de risco)') : '')) + '"';
+  if(s.estado === 'feita') return '<span class="aviso linhaCorr" ' + det + '>2ª ' + esc(semAno(s.em)) + ' · ' + esc(s.ia2) + (s.nota !== null && s.nota !== undefined ? ' · <b>' + nota10(s.nota) + '</b>' : '') +
+    (s.divergencias ? ' <span class="tag t-warn" title="abra a prova para escolher a nota em cada uma">' + s.divergencias + ' diverg.</span>' : ' <span style="color:#1a6b3a">✓</span>') + '</span>';
+  if(s.estado === 'pendente') return '<span class="aviso linhaCorr">2ª opinião: na fila' + (s.pedidaEm ? ' (pedida ' + esc(s.pedidaEm) + ')' : '') + (s.esperas ? ' · o Claude está corrigindo…' : '') + '</span>';
+  if(s.estado === 'erro') return '<span class="aviso linhaCorr" style="color:#9a2318" title="' + esc(s.erro || '') + '">2ª opinião: não deu</span>';
+  if(s.estado === 'nada') return '<span class="aviso linhaCorr" title="a 2ª opinião automática só confere questões de risco">2ª: nada de risco</span>';
   if(s.estado === 'feita') return '<span class="aviso" style="' + st + '">🔍 2ª opinião ' + esc(s.em) + ' · ' + esc(s.ia2) + (s.nota !== null && s.nota !== undefined ? ' · nota <b>' + nota10(s.nota) + '</b>' : '') +
     ' <span title="questões conferidas pela 2ª IA">(' + s.questoes + ' questão' + (s.questoes === 1 ? '' : 'ões') + (s.manual ? '' : ' de risco') + ')</span>' +
     (s.divergencias ? ' <span class="tag t-warn" title="abra a prova para escolher a nota em cada uma">' + s.divergencias + ' divergência' + (s.divergencias > 1 ? 's' : '') + '</span>' : ' <span style="color:#1a6b3a">✓ concordam</span>') + '</span>';
@@ -1997,13 +2012,14 @@ function abrirEntregas(provaId){
       (r.recorrFila ? '<div class="convite">🔄 <b>Corrigindo de novo no servidor:</b> faltam ' + r.recorrFila + ' prova(s). Uma por vez, uns 30 segundos cada. <b>Pode fechar a página ou desligar o computador:</b> o servidor continua sozinho. Se a cota do modelo forte acabar, ele continua depois das 6h da manhã. Esta lista se atualiza sozinha a cada minuto.' +
         '<div class="botoes" style="margin-top:8px"><button type="button" class="secundario mini" id="btPararRecorr">Cancelar a recorreção</button><span class="aviso">as que já foram feitas ficam com a correção nova; as outras continuam com a anterior</span></div></div>' : '') +
       resumoVistos(r) +
-      '<div class="tabelaBox"><table><thead><tr><th title="marque para corrigir de novo só estas"></th><th>Aluno</th><th>Situação</th><th>Enviado ao aluno</th><th>Visto pelo aluno</th><th>Nota IA</th><th>Nota final</th><th></th></tr></thead><tbody>' +
+      '<div class="tabelaBox"><table class="tabEntregas"><thead><tr><th class="colAluno" title="marque para corrigir de novo ou pedir a 2ª opinião só destas">Aluno</th><th>Situação</th><th>Enviado ao aluno</th><th>Visto pelo aluno</th><th>Nota IA</th><th>Nota final</th><th></th></tr></thead><tbody>' +
       r.alunos.map(function(a, i){
         var e = a.entrega;
-        return '<tr><td>' + (e && e.status === 'corrigida' && !e.naFilaRecorr ? '<input type="checkbox" data-marcarecorr="' + esc(e.id) + '" style="width:17px;height:17px" aria-label="corrigir de novo">' : '') + '</td><td>' + esc(a.nome) +
-          (e && e.corrigidaEm ? '<br><span class="aviso" style="font-size:11.5px">corrigida ' + esc(e.corrigidaEm) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + (e.notaIa !== null && e.notaIa !== undefined ? ' · nota ' + nota10(e.notaIa) : '') + '</span>' : '') +
+        return '<tr><td class="colAluno"><div class="alunoCel">' + (e && e.status === 'corrigida' && !e.naFilaRecorr ? '<input type="checkbox" data-marcarecorr="' + esc(e.id) + '" style="width:17px;height:17px;flex-shrink:0" aria-label="marcar ' + esc(a.nome) + '">' : '<span style="width:17px;flex-shrink:0"></span>') +
+          '<div><b class="nomeCurto" title="' + esc(a.nome) + '">' + esc(nomeCurto(a.nome)) + '</b>' +
+          (e && e.corrigidaEm ? '<br><span class="aviso linhaCorr" title="1ª correção: ' + esc(e.corrigidaEm) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + '">1ª ' + esc(semAno(e.corrigidaEm)) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + (e.notaIa !== null && e.notaIa !== undefined ? ' · <b>' + nota10(e.notaIa) + '</b>' : '') + '</span>' : '') +
           (e && e.segunda ? '<br>' + linhaSegunda(e.segunda) : '') +
-          (e && e.naFilaRecorr ? ' <span class="tag t-azul">na fila</span>' : '') + (e && e.revisaoPedida && !e.confirmada ? ' <span class="badge" title="pediu revisão">!</span>' : '') + (e && e.vistaAberta ? ' <span class="tag t-warn" title="questões contestadas ainda sem resposta">vista: ' + e.vistaAberta + '</span>' : '') + '</td><td>' + (e ? tagEntrega(e, 'fechada') + '' : '<span class="tag t-cinza">sem entrega</span>') + '</td>' +
+          (e && e.naFilaRecorr ? ' <span class="tag t-azul">na fila</span>' : '') + (e && e.revisaoPedida && !e.confirmada ? ' <span class="badge" title="pediu revisão">!</span>' : '') + (e && e.vistaAberta ? ' <span class="tag t-warn" title="questões contestadas ainda sem resposta">vista: ' + e.vistaAberta + '</span>' : '') + '</div></div></td><td>' + (e ? tagEntrega(e, 'fechada') + '' : '<span class="tag t-cinza">sem entrega</span>') + '</td>' +
           '<td>' + (e ? tagEnvio(e, r.prova.resultadosLiberados) : '—') + '</td>' +
           '<td style="font-size:12.5px">' + textoVisto(e) + '</td>' +
           '<td>' + (e ? nota10(e.notaIa) : '—') + '</td><td>' + (e && e.notaFinal !== null ? '<span class="nota n' + classe10(e.notaFinal) + '">' + nota10(e.notaFinal) + '</span>' : '—') + '</td>' +
