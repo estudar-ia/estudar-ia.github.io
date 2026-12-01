@@ -34,7 +34,9 @@
   .barraVisao{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
   .barraVisao .visao{margin-top:0}
   .btMsg{margin-left:auto;display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--navy);border:2px solid var(--navy);border-radius:999px;padding:7px 15px;font-size:13.5px;font-weight:bold;box-shadow:none;cursor:pointer}
-  .btMsg .badge{background:#c62828;color:#fff;border-radius:999px;padding:1px 8px;font-size:12px}
+  .btMsg{position:relative;overflow:visible}
+  /* bolinha com o número de não lidas, por cima do canto do botão (mais de 9: +9) */
+  .btMsg .badge{position:absolute;top:-8px;right:-8px;margin:0;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#d32f2f;color:#fff;font-size:11.5px;font-weight:bold;line-height:20px;text-align:center;font-family:inherit;box-shadow:0 0 0 2px #fff;pointer-events:none}
   .painelMsgs{position:fixed;inset:0;z-index:900;background:var(--fundo,#f4f6fa);overflow:auto;padding:18px 16px 40px}
   .painelMsgs .dentro{max-width:900px;margin:0 auto}
   .msgItem{border:1.5px solid var(--linha);border-left:4px solid var(--menu);border-radius:10px;background:#fff;padding:10px 12px;margin-top:10px}
@@ -1275,7 +1277,8 @@ function atualizarSeloMsgs(){
   MINHAS_LISTA.forEach(function(m){ (m.recados || []).forEach(function(r){ if(!r.lido) n++; }); });
   if(VISAO === 'prof') n = AVISOS_PROF;   // professor: avisos para ele (ex.: pedido de vista)
   var b = $('msgBadge'); if(!b) return;
-  b.textContent = n + (n > 1 ? ' novas' : ' nova'); b.classList.toggle('oculto', !n);
+  b.textContent = n > 9 ? '+9' : String(n); b.classList.toggle('oculto', !n);
+  b.title = n + (n > 1 ? ' mensagens não lidas' : ' mensagem não lida'); var bm = $('btMensagens'); if(bm) bm.setAttribute('aria-label', 'Mensagens' + (n ? ' (' + n + ' não lida' + (n > 1 ? 's' : '') + ')' : ''));
 }
 $('btMensagens').addEventListener('click', function(){ abrirMensagens(); });
 // Configurações: professor abre a aba (na visão de professor); aluno vai direto para a conta dele
