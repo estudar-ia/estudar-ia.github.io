@@ -1197,6 +1197,77 @@ function htmlAssinado(n){
       (j ? '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:' + (j.concorda ? '#e8f5ec;color:#1e6b3a' : '#fff4e5;color:#8a4b00') + '"><b>' + (j.concorda ? '✓ A IA concordou com a sua mudança (e aprendeu com ela)' : 'ℹ A IA viu a regra de outro jeito, mas a sua pontuação foi mantida') + '</b> <span class="aviso">' + esc(j.em) + '</span><br>' + esc(j.explicacao) + '</div>' : ''); }
   return h + '<label class="btn sec" style="margin:6px 0 0;color:var(--navy);font-size:14px">📤 Enviar PDF assinado<input type="file" data-assinado="' + n + '" accept="application/pdf" class="oculto"></label><div id="stAss' + n + '" style="margin-top:6px">' + (ASS_OK === n ? '<span style="color:#1e6b3a;font-weight:bold">✓ PDF assinado guardado na pasta do ciclo (aparece acima com a etiqueta ✍ ASSINADO).</span>' : '') + '</div></div>';
 }
+// ===== "✍ Assinar no gov.br" (o assinador do ITI não recebe arquivos de outro site nem devolve: a plataforma prepara
+// os PDFs, abre o assinador e, na volta, recebe um ou vários assinados, reconhece qual é qual e confere a RAD) =====
+var PECAS_ASS = {1: 'Folha de protocolo', 3: 'RAD (todas as abas)', 4: 'Comprovantes da RAD'}, ASS_RESULT = '';
+function baixarB64(nome, b64){ var u8 = Uint8Array.from(atob(b64), function(c){ return c.charCodeAt(0); }), url = URL.createObjectURL(new Blob([u8], {type: 'application/pdf'})), a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 3000); }
+function pecaParaAssinar(n){ return arqDo(n).filter(function(a){ return !/assinad/i.test(a.nome); })[0]; }
+function pdfParaAssinar(n){
+  var a = pecaParaAssinar(n); if(!a) return Promise.reject(new Error('Gere o passo ' + n + ' antes.'));
+  if(!proprio()) return api('progParaAssinar', {qual: String(n)});
+  return drvBaixar(a.id).then(function(b){ var b64 = bytesParaB64(b.bytes);
+    if(/\.pdf$/i.test(a.nome)) return {nome: 'ASSINAR ' + n + ' - ' + PECAS_ASS[n] + '.pdf', dados: b64};
+    return api('progParaAssinar', {qual: String(n), dados: b64, nome: a.nome}); });
+}
+function htmlAssinarGov(){
+  var pecas = [1, 3, 4].filter(function(n){ return pecaParaAssinar(n); });
+  return '<div style="border:2px solid #9fd3ae;border-radius:10px;padding:10px 12px;margin:10px 0;background:#f6fbf7"><b>✍ Assinar no gov.br</b> <span class="aviso">(opcional: tudo de uma vez ou um documento de cada vez; o envio de cada passo, acima, continua igual)</span>' +
+    '<div style="margin-top:6px"><b>Documentos que você precisa assinar (gov.br):</b><ul style="margin:4px 0 0 18px;padding:0">' + [1, 3, 4].map(function(n){ var ass = arqDo(n).filter(function(a){ return a.nome === ASSINADOS[n].nome; })[0], velho = ass && assinadoVelho(ass), gerado = pecaParaAssinar(n);
+      return '<li style="margin:2px 0"><b>' + n + ' · ' + PECAS_ASS[n] + '</b> — ' + (ass && !velho ? '<span style="color:#1e6b3a;font-weight:bold">✓ assinado</span>' : velho ? '<span style="color:#b3261e;font-weight:bold">✗ assinado, mas DESATUALIZADO: assine de novo</span>' : gerado ? '<span style="color:#8a6100;font-weight:bold">falta assinar</span>' : '<span class="aviso">gere antes (passo ' + n + ')</span>') + '</li>'; }).join('') +
+      '</ul><div class="aviso" style="margin-top:3px">Os outros documentos não são assinados por você: a portaria (2) já vem assinada, e o formulário (5) e a ata (6) são assinados pela CCO.</div></div>' +
+    '<div style="margin-top:8px"><b>1.</b> Baixe o PDF para assinar: ' + (pecas.length ? pecas.map(function(n){ return '<button type="button" class="sec mini" data-baixarass="' + n + '">⬇ ' + PECAS_ASS[n] + '</button>'; }).join(' ') + (pecas.length > 1 ? ' <button type="button" class="mini" id="btBaixarTodos">⬇ Baixar todos</button>' : '') : '<span class="aviso">gere antes as peças 1, 3 e 4</span>') +
+      '<div class="aviso" style="margin-top:3px">A RAD vem com todas as abas e a folha de protocolo já em PDF. Confira antes de assinar.</div><div id="assBaixMsg"></div></div>' +
+    '<div style="margin-top:8px"><b>2.</b> <a class="btn sec" style="display:inline-block;margin:0" href="https://assinador.iti.br/assinatura/index.xhtml" target="_blank" rel="noopener">Abrir o assinador gov.br ↗</a>' +
+      '<div class="aviso" style="margin-top:3px">Entre com a sua conta gov.br, escolha o(s) PDF(s) baixado(s), posicione a assinatura, digite o código que chega no celular e baixe o(s) PDF(s) assinado(s).</div></div>' +
+    '<div style="margin-top:8px"><b>3.</b> <label class="btn sec" style="margin:0;display:inline-block">📤 Enviar o(s) assinado(s)<input type="file" id="assVarios" accept="application/pdf" multiple class="oculto"></label>' +
+      '<div class="aviso" style="margin-top:3px">Um ou vários de uma vez: a plataforma reconhece qual é qual pelo nome, guarda cada um no lugar certo e, se for a RAD, já confere se tem todas as abas, as linhas e o total.</div><div id="assVolta">' + ASS_RESULT + '</div></div></div>';
+}
+function qualAssinado(nome){
+  var s = String(nome || '');
+  if(/ASSINAR\s*1\b|protocolo/i.test(s)) return 1;
+  if(/ASSINAR\s*4\b|comprovant/i.test(s)) return 4;
+  if(/ASSINAR\s*3\b|\bRAD\b/i.test(s)) return 3;
+  return 0;
+}
+function htmlRadConferida(rr){
+  if(!rr) return '';
+  var falta = (rr.abas || []).filter(function(a){ return !a.presente; }).map(function(a){ return a.nome; }), ruins = (rr.linhas || []).filter(function(l){ return !l.presente || !l.confere; });
+  var bom = !falta.length && !ruins.length && rr.assinatura;
+  return '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:' + (bom ? '#e8f5ec;color:#1e6b3a' : '#fdecea;color:#b3261e') + '"><b>' + (bom ? '✓ RAD assinada conferida: todas as abas, as linhas e a assinatura' : '⚠ A RAD assinada tem problema') + '</b> <span class="aviso">(lida pelo ' + esc(rr.ia || 'IA') + ')</span>' +
+    (falta.length ? '<div>Faltam as abas: <b>' + esc(falta.join(', ')) + '</b>. Gere o PDF de novo (botão "Baixar" acima), assine e envie.</div>' : '') +
+    (ruins.length ? '<div>' + ruins.length + ' linha(s) não batem: ' + esc(ruins.slice(0, 6).map(function(l){ return 'linha ' + l.n + (l.obs ? ' (' + l.obs + ')' : ''); }).join('; ')) + '</div>' : '') +
+    (rr.totalNoPdf ? '<div>Total no PDF: ' + esc(rr.totalNoPdf) + '</div>' : '') + (!rr.assinatura ? '<div>Não achei a assinatura digital no PDF.</div>' : '') + '</div>';
+}
+function ligarAssinarGov(ok){
+  var msgB = function(h){ var m = $('assBaixMsg'); if(m) m.innerHTML = h; };
+  var baixar = function(lista, bt){
+    if(bt) bt.disabled = true; msgB('<p class="carregando">Preparando o(s) PDF(s)…</p>');
+    return lista.reduce(function(p, n){ return p.then(function(){ return pdfParaAssinar(n).then(function(r){ baixarB64(r.nome, r.dados); return new Promise(function(ok2){ setTimeout(ok2, 700); }); }); }); }, Promise.resolve())
+      .then(function(){ if(bt) bt.disabled = false; msgB('<div class="ok" style="margin-top:4px">✓ Baixado(s): ' + lista.map(function(n){ return PECAS_ASS[n]; }).join(', ') + '. Agora abra o assinador (passo 2).</div>'); })
+      .catch(function(e){ if(bt) bt.disabled = false; msgB('<div class="erro">' + esc(e.message) + '</div>'); });
+  };
+  document.querySelectorAll('[data-baixarass]').forEach(function(b){ b.addEventListener('click', function(){ baixar([Number(b.dataset.baixarass)], b); }); });
+  if($('btBaixarTodos')) $('btBaixarTodos').addEventListener('click', function(){ baixar([1, 3, 4].filter(function(n){ return pecaParaAssinar(n); }), this); });
+  var inp = $('assVarios'); if(!inp) return;
+  inp.addEventListener('change', function(){
+    var fs = Array.prototype.slice.call(this.files || []), volta = $('assVolta'), lab = inp.parentNode; if(!fs.length) return;
+    var itens = fs.map(function(f){ return {f: f, n: qualAssinado(f.name)}; }), sem = itens.filter(function(x){ return !x.n; });
+    if(sem.length){ volta.innerHTML = '<div class="erro">Não reconheci: ' + esc(sem.map(function(x){ return x.f.name; }).join(', ')) + '. Envie esse(s) pelo botão do passo certo, acima (1, 3 ou 4).</div>'; }
+    var bons = itens.filter(function(x){ return x.n; }); if(!bons.length){ inp.value = ''; return; }
+    lab.style.opacity = '.5'; lab.style.pointerEvents = 'none';
+    var feitos = [], log = function(h){ volta.innerHTML = (sem.length ? '<div class="erro">Não reconheci: ' + esc(sem.map(function(x){ return x.f.name; }).join(', ')) + '.</div>' : '') + h; };
+    bons.reduce(function(p, x){ return p.then(function(){ var cfg = ASSINADOS[x.n]; log('<p class="carregando">Guardando "' + esc(x.f.name) + '" como ' + esc(cfg.nome) + '…</p>');
+      return lerArquivo(x.f).then(function(b64){ return salvarGerado({nome: cfg.nome, dados: b64, mime: 'application/pdf', impressao: PAC.impressao && PAC.impressao[cfg.qual]}); }).then(function(){ feitos.push(x.n); }); }); }, Promise.resolve())
+      .then(function(){
+        ASS_RESULT = '<div class="ok" style="margin-top:6px">✓ Guardado(s) na pasta do ciclo: ' + feitos.map(function(n){ return ASSINADOS[n].nome; }).join(', ') + '.</div>';
+        if(feitos.indexOf(3) === -1) return;
+        log(ASS_RESULT + '<p class="carregando">Conferindo a RAD assinada (todas as abas, cada linha e o total)…</p>');
+        return arquivosConferencia().then(function(a){ return apiConferir({etapa: 'rad', arquivos: a}, volta, 'Conferindo a RAD assinada…'); }).then(function(r){ ASS_RESULT += htmlRadConferida(r && r.rad); })
+          .catch(function(e){ ASS_RESULT += '<div class="erro">A RAD foi guardada, mas a conferência dela falhou agora: ' + esc(e.message) + ' (ela roda de novo em "Avaliar se está tudo certo").</div>'; });
+      }).then(function(){ ok(); })
+      .catch(function(e){ lab.style.opacity = ''; lab.style.pointerEvents = ''; inp.value = ''; log('<div class="erro">Não consegui enviar: ' + esc(e.message) + '</div>'); });
+  });
+}
 function desenharPacote(){
   var b = $('pacoteBox'); if(!b) return; var p = PAC, cco = p.cco || [];
   var nomesArea = {doc: 'Docência', ori: 'Orientações', out: 'Outras acadêmicas', art: 'Artísticas', comp: 'Complementares', ext: 'Extensão', pes: 'Pesquisa'};
@@ -1208,6 +1279,7 @@ function desenharPacote(){
     passo(4, 'Comprovantes da RAD (um PDF, na ordem da planilha)', linkArq(4) + '<div class="aviso">' + (p.comprovantes.length ? p.comprovantes.length + ' arquivo(s): ' + p.comprovantes.map(function(c){ return nomesArea[c.area] + ': ' + esc(c.nome); }).join(' · ') : 'nenhum comprovante ainda') + '</div>' + htmlAssinado(4), p.comprovantes.length ? '<button type="button" id="btComp">Montar PDF</button>' : '') +
     passo(5, 'Avaliação de desempenho e parecer (formulário da CCO)', linkArq(5) + '<div class="aviso">Formulário oficial com a sua identificação, a comissão e a chefia já escritos. As notas e o parecer ficam para a CCO.</div>', cco.filter(function(c){ return c.nome; }).length === 3 ? '<button type="button" id="btCco">Preencher formulário</button>' : '<span class="aviso">escolha os 3 membros da CCO acima</span>') + faltasCCO() +
     passo(6, 'Ata da reunião da CCO (modelo pré-preenchido)', linkArq(6) + '<div style="margin-top:4px;max-width:200px"><label>Data da reunião</label><input id="dataAta" placeholder="dd/mm/aaaa"></div>', cco.filter(function(c){ return c.nome; }).length === 3 ? '<button type="button" id="btAta">Gerar ata</button>' : '') +
+    htmlAssinarGov() +
     passo(7, 'Avaliar se está tudo certo', '<div class="aviso">Depois de montar tudo: a IA confere cada linha da RAD com o PDF dos comprovantes, faz uma segunda verificação dos problemas que achar e emite um relatório final (fica na pasta do ciclo).</div><div id="confBox"></div>', '<button type="button" id="btConferir">✅ Avaliar se está tudo certo</button>') +
     '<div id="msgPac" class="aviso" style="margin-top:8px"></div>' + htmlFluxoCCO();
   var msg = function(t){ $('msgPac').innerHTML = t; };
@@ -1229,6 +1301,7 @@ function desenharPacote(){
   if($('btComp')) $('btComp').addEventListener('click', function(){ this.disabled = true; montarComprovantes(msg).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   if($('btCco')) $('btCco').addEventListener('click', function(){ var bt = this; bt.disabled = true; completarPerfilCCO().then(function(){ return preencherCCO(msg); }).catch(function(e){ bt.disabled = false; throw e; }).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   if($('btConferir')) $('btConferir').addEventListener('click', conferir);
+  ligarAssinarGov(ok);
   if($('btRadPdf')) $('btRadPdf').addEventListener('click', function(){
     var bt = this, box = $('radPdfMsg'); bt.disabled = true; box.innerHTML = '<p class="carregando">Gerando o PDF com todas as abas da RAD… (uns 20 s)</p>';
     var xl = arqDo(3).filter(function(a){ return /\.xlsx$/i.test(a.nome); })[0];
