@@ -114,7 +114,7 @@
   .tabEntregas thead th.colAluno{background:var(--bloco,#eef2f9)}
   .tabEntregas .alunoCel{display:flex;gap:8px;align-items:flex-start}
   .tabEntregas .nomeCurto{font-weight:600;white-space:nowrap}
-  .tabEntregas .linhaCorr{font-size:11.5px;white-space:nowrap}
+  .tabEntregas .linhaCorr{font-size:11.5px;white-space:normal;display:inline-block}
   table{border-collapse:collapse;width:100%;font-size:13.5px}
   th,td{padding:8px;border-bottom:1px solid var(--linha);text-align:left;white-space:nowrap}
   th{background:var(--bloco);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--cinza)}
@@ -2045,7 +2045,7 @@ function abrirEntregas(provaId){
         return '<tr><td class="colAluno"><div class="alunoCel">' + (e && e.status === 'corrigida' && !e.naFilaRecorr && !e.grupoDe ? '<input type="checkbox" data-marcarecorr="' + esc(e.id) + '" style="width:17px;height:17px;flex-shrink:0" aria-label="marcar ' + esc(a.nome) + '">' : '<span style="width:17px;flex-shrink:0"></span>') +
           '<div><b class="nomeCurto" title="' + esc(a.nome) + '">' + esc(nomeCurto(a.nome)) + '</b>' +
           (e && e.corrigidaEm ? '<br><span class="aviso linhaCorr" title="1ª correção: ' + esc(e.corrigidaEm) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + '">1ª ' + esc(semAno(e.corrigidaEm)) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + (e.notaIa !== null && e.notaIa !== undefined ? ' · <b>' + nota10(e.notaIa) + '</b>' : '') + '</span>' : '') +
-          (e && e.segunda && !e.grupoDe ? '<br>' + linhaSegunda(e.segunda, e.id) : '') +
+          (e && e.segunda ? '<br>' + linhaSegunda(e.segunda, e.id) : '') +
           (e && e.grupo && e.grupo.length ? '<br><span class="tag t-azul tagGrupo" title="prova em grupo (mesma correção e mesma nota): ' + esc(e.grupo.map(function(g){ return g.nome; }).join(', ')) + '">👥 grupo +' + e.grupo.length + '</span>' : '') +
           (e && e.grupoDe ? '<br><span class="tag t-azul tagGrupo" title="prova em grupo: tudo o que muda na correção vale para o grupo todo">👥 grupo de ' + esc(nomeCurto(e.grupoDe.nome)) + '</span>' : '') +
           (e && e.naFilaRecorr ? ' <span class="tag t-azul">na fila</span>' : '') + (e && e.revisaoPedida && !e.confirmada ? ' <span class="badge" title="pediu revisão">!</span>' : '') + (e && e.vistaAberta ? ' <span class="tag t-warn" title="questões contestadas ainda sem resposta">vista: ' + e.vistaAberta + '</span>' : '') + '</div></div></td><td>' + (e ? tagEntrega(e, 'fechada') + '' : '<span class="tag t-cinza">sem entrega</span>') + '</td>' +
@@ -2284,8 +2284,9 @@ function corConf(n){ return n >= 85 ? '#1a7a3c' : n >= 60 ? '#b07d00' : '#c62828
 function marcarIlegivel(t){ return esc(t).replace(/\[(ilegível|ilegivel)[^\]]*\]/gi, function(m){ return '<span class="ilegivel">' + m + '</span>'; }); }
 function htmlSegunda(q, entregaId){
   var g = q.segunda; if(!g) return '';
-  if(g.concorda) return '<p class="aviso" style="margin:6px 0 0">✓ <b>Conferida por 2 IAs</b> (' + esc(g.ia1 || '1ª') + ' e ' + esc(g.ia2) + '): ' + num(g.nota1) + ' e ' + num(g.nota2) + '.</p>';
-  if(g.decidido === 'ia1' || g.decidido === 'ia2') return '<p class="aviso" style="margin:6px 0 0">Divergência decidida por você: vale a nota ' + (g.decidido === 'ia2' ? 'do ' + esc(g.ia2) + ' (' + num(g.nota2) + ')' : 'da 1ª correção (' + num(g.nota1) + ')') + '.</p>';
+  var verSeg = function(){ return (g.acertos || g.faltou || g.leitura) ? '<details style="margin:4px 0 0;font-size:14px"><summary class="link" style="font-size:13px">ver a correção da 2ª IA (' + esc(g.ia2) + ': ' + num(g.nota2) + ')</summary><div style="margin-top:4px;padding:8px 10px;border:1px solid #e3e8f2;border-radius:8px;background:#f8fafc">' + (g.acertos ? '<div class="fb"><b>Acertos:</b> ' + esc(g.acertos) + '</div>' : '') + (g.faltou ? '<div class="fb"><b>Faltou:</b> ' + esc(g.faltou) + '</div>' : '') + (g.leitura ? '<details class="aviso"><summary class="link">o que o ' + esc(g.ia2) + ' leu</summary><div style="white-space:pre-line">' + esc(g.leitura) + '</div></details>' : '') + '</div></details>' : ''; };
+  if(g.concorda) return '<p class="aviso" style="margin:6px 0 0">✓ <b>Conferida por 2 IAs</b> (' + esc(g.ia1 || '1ª') + ' e ' + esc(g.ia2) + '): ' + num(g.nota1) + ' e ' + num(g.nota2) + (Number(g.nota1) !== Number(g.nota2) ? ' <span title="a diferença ficou dentro da margem de concordância (15% do valor da questão)">(dentro da margem)</span>' : '') + '.</p>' + verSeg();
+  if(g.decidido === 'ia1' || g.decidido === 'ia2') return '<p class="aviso" style="margin:6px 0 0">Divergência decidida por você: vale a nota ' + (g.decidido === 'ia2' ? 'do ' + esc(g.ia2) + ' (' + num(g.nota2) + ')' : 'da 1ª correção (' + num(g.nota1) + ')') + '.</p>' + verSeg();
   return '<div style="margin:8px 0 0;padding:8px 10px;border:1px solid #e6c200;background:#fff8d6;border-radius:8px"><b>⚠ As duas IAs discordaram nesta questão</b>' +
     '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px"><div style="flex:1;min-width:200px"><b>1ª correção' + (g.ia1 ? ' (' + esc(g.ia1) + ')' : '') + ': ' + num(g.nota1) + '</b><div class="aviso">(a que está valendo; veja a justificativa acima)</div></div>' +
     '<div style="flex:1;min-width:200px"><b>2ª opinião (' + esc(g.ia2) + '): ' + num(g.nota2) + '</b>' + (g.acertos ? '<div class="fb"><b>Acertos:</b> ' + esc(g.acertos) + '</div>' : '') + (g.faltou ? '<div class="fb"><b>Faltou:</b> ' + esc(g.faltou) + '</div>' : '') +
