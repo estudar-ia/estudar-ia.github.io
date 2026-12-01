@@ -212,6 +212,7 @@
         (r.modelo && r.modelo.passos && r.modelo.passos.length ? '<details style="margin-top:6px;font-size:13.5px"><summary style="cursor:pointer;color:#17389C">Ver a resposta comentada</summary>' + r.modelo.passos.map(function (p) { return '<p style="margin:5px 0"><b>' + esc(p.titulo) + ':</b> ' + esc(p.texto) + '</p>'; }).join('') + (r.modelo.conclusao ? '<p style="margin:5px 0"><b>Conclusão:</b> ' + esc(r.modelo.conclusao) + '</p>' : '') + '</details>' : '') +
         (ultima ? '<div class="tt-acoes"><button type="button" class="tt-bt" data-ttdiz="Me explica o que faltou na minha resposta.">💬 Me explica o que faltou</button><button type="button" class="tt-bt" data-ttdiz="Quero tentar outra questão.">Outra questão</button></div>' : '') + '</div>';
     }
+    if (e.resultado && e.resultado.deixou) return '';   // o card da questão já diz que ficou para depois
     if (e.vozFim) return '<div class="tt-ev">' + esc(m.texto) + (e.notas && e.notas.length ? '<div class="tt-acoes" style="justify-content:center">' + e.notas.map(function (n) { return chipNota(n, true); }).join('') + '</div>' : '') + '</div>';
     if (e.nav) return '';   // por onde ele andou: só para a IA
     return '<div class="tt-ev">' + esc(m.texto) + '</div>';
@@ -219,7 +220,7 @@
   function desenhar(rolar) {
     var l = $('ttLista'); if (!l) return;
     var ult = -1; for (var i = S.msgs.length - 1; i >= 0; i--) { if (S.msgs[i].papel === 'ia' || (S.msgs[i].extra || {}).resultado) { ult = i; break; } }
-    var h = S.msgs.map(function (m, i) { return htmlMsg(m, i, i === ult && i >= S.msgs.length - 2); }).join('');
+    var h = S.msgs.map(function (m, i) { return htmlMsg(m, i, i === ult && S.msgs.slice(i + 1).every(function (x) { return (x.extra || {}).nav; })); }).join('');   // os botões só valem na última mensagem
     if (!S.msgs.filter(function (m) { return !(m.extra || {}).nav; }).length) {
       var pg = pagina();
       h = '<div class="tt-m tt-ia">Oi' + (S.aluno ? ', ' + esc(S.aluno) : '') + '! 👋 Sou o tutor de <b>' + esc(S.mat ? S.mat.nome : 'sua matéria') + '</b>. Pode me perguntar qualquer coisa da matéria, pedir para explicar de outro jeito, treinar questões ou me explicar algo com as suas palavras (eu dou uma nota por conceito, que fica guardada aqui em cima).' +
