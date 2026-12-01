@@ -1258,9 +1258,11 @@ registrarSW();
 // Cartinha ✉️: só para quem NÃO recebe avisos neste aparelho. Mostra as mensagens do professor e quantas são novas;
 // ao abrir, marca como lidas (o professor vê quantos leram).
 function recebeAvisos(){ return avisosSuportados() && Notification.permission === 'granted' && !!lerLS('avisos_token'); }
+var MINHAS_CARREGADA = false;
 function desenharCorreio(lista){
-  MINHAS_LISTA = lista || [];
-  atualizarSeloMsgs();   // as mensagens ficam no botão "Mensagens" do topo
+  MINHAS_LISTA = lista || []; MINHAS_CARREGADA = true;
+  atualizarSeloMsgs();
+  if(MSGS.esperandoAluno){ MSGS.esperandoAluno = false; var am = $('alunoDetalhe'); if(am && !am.classList.contains('oculto')) desenharMsgsAluno(); }   // abriu Mensagens antes de carregar   // as mensagens ficam no botão "Mensagens" do topo
 }
 
 /* ================= MENSAGENS (botão no topo) =================
@@ -1337,6 +1339,8 @@ document.addEventListener('click', function(ev){
 // ---- aluno: mensagens ativas por matéria; abrir marca como lidas ----
 function desenharMsgsAluno(){
   var el = areaMsgs(), grupos = MINHAS_LISTA.filter(function(m){ return (m.recados || []).length; });
+  // as matérias ainda não chegaram do servidor: mostra 'carregando' (e não 'nenhuma mensagem') e redesenha quando chegarem
+  if(!MINHAS_CARREGADA){ MSGS.esperandoAluno = true; el.innerHTML = cabMsgs() + '<div class="caixa"><h2 style="margin-top:0">✉️ Mensagens dos professores</h2><p class="carregando">Carregando as mensagens…</p></div>'; ligarFecharMsgs(); return; }
   el.innerHTML = cabMsgs() + '<div class="caixa"><h2 style="margin-top:0">✉️ Mensagens dos professores</h2>' +
     (grupos.length ? grupos.map(function(m){
       return '<p class="grupoTitulo">' + esc(m.nome) + '</p>' + m.recados.map(function(r){
