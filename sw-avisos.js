@@ -42,7 +42,11 @@ self.addEventListener('notificationclick', function (e) {
   var alvo = new URL((e.notification.data && e.notification.data.url) || 'aulas.html', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (janelas) {
     for (var i = 0; i < janelas.length; i++) {
-      if (janelas[i].url.split('#')[0].split('?')[0] === alvo.split('?')[0] && 'focus' in janelas[i]) return janelas[i].focus();
+      // o app já está aberto: traz para a frente e, se o aviso leva para algo específico (ex.: uma enquete), vai até lá
+      if (janelas[i].url.split('#')[0].split('?')[0] === alvo.split('?')[0] && 'focus' in janelas[i]) {
+        var jan = janelas[i];
+        return jan.focus().then(function (c) { c = c || jan; return alvo.indexOf('?') !== -1 && c.navigate ? c.navigate(alvo) : c; }).catch(function () { return self.clients.openWindow(alvo); });
+      }
     }
     return self.clients.openWindow(alvo);
   }));
