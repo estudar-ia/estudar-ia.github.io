@@ -887,9 +887,12 @@ function quemFazMarcados(){ return quemFazAlguns() ? quemSel.slice() : []; }
 function desenharQuemFaz(){
   var box = $('pQuemBox'); if(!box) return;
   if(!quemFazAlguns()){ box.innerHTML = ''; return; }
-  var al = dadosDisc.alunosDisc || [];
-  box.innerHTML = '<div class="convite" style="margin:6px 0 0"><p class="aviso" style="margin:0 0 6px">Só os marcados veem esta prova em "Minhas provas", recebem o lembrete da véspera e aparecem nas entregas. A nota vai para o item escolhido em "Vale como" (P1, P2…) só deles; para a turma nada muda.</p>' +
-    (al.length ? al.map(function(a){ return '<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin:2px 0"><input type="checkbox" data-quem="' + esc(a.id) + '"' + (quemSel.indexOf(a.id) !== -1 ? ' checked' : '') + ' style="width:17px;height:17px"> ' + esc(a.nome) + (a.semConta ? ' <span class="aviso">(sem conta)</span>' : '') + '</label>'; }).join('') : '<p class="aviso">Nenhum aluno na turma ainda.</p>') +
+  var al = dadosDisc.alunosDisc || [], fin = ehProvaFinal();
+  var parciais = fin && al.some(function(a){ return a.parcial; });
+  box.innerHTML = '<div class="convite" style="margin:6px 0 0"><p class="aviso" style="margin:0 0 6px">' + (fin ? '<b>Prova final:</b> já vêm marcados os alunos que ficaram de final (média do semestre abaixo de 7). Pode marcar ou desmarcar alguém. ' : '') + 'Só os marcados veem esta prova em "Minhas provas", recebem o lembrete da véspera e aparecem nas entregas.' + (fin ? '' : ' A nota vai para o item escolhido em "Vale como" (P1, P2…) só deles; para a turma nada muda.') + '</p>' +
+    (parciais ? '<p class="aviso" style="margin:0 0 6px;color:#8a6100">⚠ Ainda há nota provisória (prova não confirmada ou em correção): confira quem ficou de final antes de salvar.</p>' : '') +
+    (al.length ? al.map(function(a){ return '<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin:2px 0"><input type="checkbox" data-quem="' + esc(a.id) + '"' + (quemSel.indexOf(a.id) !== -1 ? ' checked' : '') + ' style="width:17px;height:17px"> ' + esc(a.nome) + (a.semConta ? ' <span class="aviso">(sem conta)</span>' : '') +
+      (fin && a.media !== null && a.media !== undefined ? ' <span class="aviso">· média ' + nota10(a.media) + (a.parcial ? ' (provisória)' : '') + '</span>' + (a.deFinal ? ' <span class="tag t-warn">de final</span>' : ' <span class="tag t-ok">aprovado</span>') : '') + '</label>'; }).join('') : '<p class="aviso">Nenhum aluno na turma ainda.</p>') +
     '<p class="aviso" style="margin:8px 0 2px">O aluno não está na lista? Cadastre aqui (sem conta; depois dá para vincular à conta dele):</p>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap"><input type="text" id="pQuemNovo" placeholder="nome completo do aluno" style="flex:1;min-width:200px"><button type="button" class="secundario mini" id="pQuemAdd">Cadastrar e marcar</button></div><div id="pQuemMsg"></div></div>';
   box.querySelectorAll('[data-quem]').forEach(function(c){ c.addEventListener('change', function(){
@@ -907,14 +910,28 @@ function desenharQuemFaz(){
     }).catch(function(e){ bt.disabled = false; $('pQuemMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
   });
 }
+function ehProvaFinal(){ var s = $('pItem'); return !!(s && s.value === 'PF'); }
+function marcarDeFinal(){
+  quemSel = (dadosDisc.alunosDisc || []).filter(function(a){ return a.deFinal; }).map(function(a){ return a.id; });
+  var r = document.querySelector('input[name="pQuem"][value="alguns"]'); if(r) r.checked = true;
+}
+function rotuloQuemFaz(){ var l = $('pQuemAlgunsTxt'); if(l) l.textContent = ehProvaFinal() ? 'Só quem ficou de final' : 'Só alguns alunos (2ª chamada)'; }
 function ligarQuemFaz(v){
   quemSel = (v.alunos || []).slice();
+  if(ehProvaFinal() && !quemSel.length && !v.id) marcarDeFinal();   // prova final nova: já vem com quem ficou de final
   document.querySelectorAll('input[name="pQuem"]').forEach(function(r){ r.addEventListener('change', function(){
     var t = $('pTit');
-    if(quemFazAlguns() && t && !/chamada/i.test(t.value)) t.value = t.value.trim() + ' · 2ª chamada';
+    if(quemFazAlguns() && t && !ehProvaFinal() && !/chamada/i.test(t.value)) t.value = t.value.trim() + ' · 2ª chamada';
+    if(quemFazAlguns() && ehProvaFinal() && !quemSel.length) marcarDeFinal();
     desenharQuemFaz();
   }); });
-  desenharQuemFaz();
+  var sel = $('pItem');
+  if(sel && sel.tagName === 'SELECT') sel.addEventListener('change', function(){
+    var t = $('pTit');
+    if(ehProvaFinal()){ marcarDeFinal(); if(t && /^\s*(P\d|Prova\s*\d)?\s*$/i.test(t.value)) t.value = 'Prova final'; }
+    rotuloQuemFaz(); desenharQuemFaz();
+  });
+  rotuloQuemFaz(); desenharQuemFaz();
 }
 
 /* ---- cadastrar ou editar prova ---- */
@@ -950,7 +967,7 @@ function formProva(p, pre){
       '<p class="aviso" style="margin:6px 0 0">A prova é corrigida de 0 a 10; o peso vem da composição da nota.</p></div>' +
     '<div class="campoLargo"><label class="rot">Quem faz esta prova</label>' +
       '<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin:3px 0"><input type="radio" name="pQuem" value="todos"' + ((v.alunos || []).length ? '' : ' checked') + ' style="width:17px;height:17px"> A turma toda</label>' +
-      '<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin:3px 0"><input type="radio" name="pQuem" value="alguns"' + ((v.alunos || []).length ? ' checked' : '') + ' style="width:17px;height:17px"> Só alguns alunos (2ª chamada)</label>' +
+      '<label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin:3px 0"><input type="radio" name="pQuem" value="alguns"' + ((v.alunos || []).length ? ' checked' : '') + ' style="width:17px;height:17px"> <span id="pQuemAlgunsTxt">Só alguns alunos (2ª chamada)</span></label>' +
       '<div id="pQuemBox"></div></div>' +
     // critérios prontos para marcar (os dois primeiros vêm marcados) + orientações livres
     '<div class="campoLargo"><label class="rot">Critérios de correção ' +
