@@ -100,7 +100,16 @@
   .fotosGrandes{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:10px}
   .fotosGrandes img{width:100%;border:2px solid var(--navy);border-radius:10px;cursor:zoom-in;display:block}
   .tabelaBox{overflow-x:auto;border:2px solid var(--linha);border-radius:12px}
-  .tabEntregas .colAluno{position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 0 var(--linha);min-width:150px;max-width:230px}
+  .tabEntregas .colAluno{position:sticky;left:0;z-index:6;background:#fff;box-shadow:2px 0 0 var(--linha);min-width:150px;max-width:230px}
+  .tabEntregas td:not(.colAluno){position:relative;z-index:1}
+  .tabEntregas .tagGrupo{display:inline-block;font-size:11px;white-space:normal;line-height:1.3;max-width:100%}
+  @media (max-width:640px){
+    .tabEntregas .colAluno{min-width:0;width:46vw;max-width:46vw}
+    .tabEntregas .nomeCurto,.tabEntregas .linhaCorr{white-space:normal}
+    .tabEntregas .linhaCorr{font-size:11px;line-height:1.35;display:inline-block}
+    .tabEntregas .tagGrupo{font-size:10px;letter-spacing:0;padding:1px 6px}
+    .tabEntregas .alunoCel{gap:6px}
+  }
   .tabEntregas thead .colAluno{z-index:3;background:inherit}
   .tabEntregas thead th.colAluno{background:var(--bloco,#eef2f9)}
   .tabEntregas .alunoCel{display:flex;gap:8px;align-items:flex-start}
@@ -670,10 +679,10 @@ function nomeCurto(n){
 }
 function semAno(d){ return String(d || '').replace(/\/\d{4}/, ''); }
 // linha da 2ª opinião embaixo do nome do aluno (na lista das entregas)
-function linhaSegunda(s){
+function linhaSegunda(s, entregaId){
   var st = 'font-size:11.5px', det = 'title="' + esc((s.ia2 ? '2ª opinião: ' + s.ia2 + ' em ' + s.em + ' · ' : '') + (s.questoes ? s.questoes + ' questão(ões) conferida(s)' + (s.manual ? '' : ' (as de risco)') : '')) + '"';
   if(s.estado === 'feita') return '<span class="aviso linhaCorr" ' + det + '>2ª ' + esc(semAno(s.em)) + ' · ' + esc(s.ia2) + (s.nota !== null && s.nota !== undefined ? ' · <b>' + nota10(s.nota) + '</b>' : '') +
-    (s.divergencias ? ' <span class="tag t-warn" title="abra a prova para escolher a nota em cada uma">' + s.divergencias + ' diverg.</span>' : ' <span style="color:#1a6b3a">✓</span>') + '</span>';
+    (s.divergencias ? ' <button type="button" class="tag t-warn" style="cursor:pointer;border:0" data-verdiv="' + esc(entregaId || '') + '" title="abre a prova no quadro amarelo para escolher a nota">' + s.divergencias + ' diverg. ›</button>' : ' <span style="color:#1a6b3a">✓</span>') + '</span>';
   if(s.estado === 'pendente') return '<span class="aviso linhaCorr">2ª opinião: na fila' + (s.pedidaEm ? ' (pedida ' + esc(s.pedidaEm) + ')' : '') + (s.esperas ? ' · o Claude está corrigindo…' : '') + '</span>';
   if(s.estado === 'erro') return '<span class="aviso linhaCorr" style="color:#9a2318" title="' + esc(s.erro || '') + '">2ª opinião: não deu</span>';
   if(s.estado === 'nada') return '<span class="aviso linhaCorr" title="a 2ª opinião automática só confere questões de risco">2ª: nada de risco</span>';
@@ -2036,9 +2045,9 @@ function abrirEntregas(provaId){
         return '<tr><td class="colAluno"><div class="alunoCel">' + (e && e.status === 'corrigida' && !e.naFilaRecorr && !e.grupoDe ? '<input type="checkbox" data-marcarecorr="' + esc(e.id) + '" style="width:17px;height:17px;flex-shrink:0" aria-label="marcar ' + esc(a.nome) + '">' : '<span style="width:17px;flex-shrink:0"></span>') +
           '<div><b class="nomeCurto" title="' + esc(a.nome) + '">' + esc(nomeCurto(a.nome)) + '</b>' +
           (e && e.corrigidaEm ? '<br><span class="aviso linhaCorr" title="1ª correção: ' + esc(e.corrigidaEm) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + '">1ª ' + esc(semAno(e.corrigidaEm)) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + (e.notaIa !== null && e.notaIa !== undefined ? ' · <b>' + nota10(e.notaIa) + '</b>' : '') + '</span>' : '') +
-          (e && e.segunda && !e.grupoDe ? '<br>' + linhaSegunda(e.segunda) : '') +
-          (e && e.grupo && e.grupo.length ? '<br><span class="tag t-azul" style="font-size:11px" title="prova em grupo: mesma correção e mesma nota">👥 grupo: ' + esc(e.grupo.map(function(g){ return nomeCurto(g.nome); }).join(', ')) + '</span>' : '') +
-          (e && e.grupoDe ? '<br><span class="tag t-azul" style="font-size:11px" title="prova em grupo: tudo o que muda na correção vale para o grupo todo">👥 mesma correção de ' + esc(nomeCurto(e.grupoDe.nome)) + '</span>' : '') +
+          (e && e.segunda && !e.grupoDe ? '<br>' + linhaSegunda(e.segunda, e.id) : '') +
+          (e && e.grupo && e.grupo.length ? '<br><span class="tag t-azul tagGrupo" title="prova em grupo (mesma correção e mesma nota): ' + esc(e.grupo.map(function(g){ return g.nome; }).join(', ')) + '">👥 grupo +' + e.grupo.length + '</span>' : '') +
+          (e && e.grupoDe ? '<br><span class="tag t-azul tagGrupo" title="prova em grupo: tudo o que muda na correção vale para o grupo todo">👥 grupo de ' + esc(nomeCurto(e.grupoDe.nome)) + '</span>' : '') +
           (e && e.naFilaRecorr ? ' <span class="tag t-azul">na fila</span>' : '') + (e && e.revisaoPedida && !e.confirmada ? ' <span class="badge" title="pediu revisão">!</span>' : '') + (e && e.vistaAberta ? ' <span class="tag t-warn" title="questões contestadas ainda sem resposta">vista: ' + e.vistaAberta + '</span>' : '') + '</div></div></td><td>' + (e ? tagEntrega(e, 'fechada') + '' : '<span class="tag t-cinza">sem entrega</span>') + '</td>' +
           '<td>' + (e ? tagEnvio(e, r.prova.resultadosLiberados) : '—') + '</td>' +
           '<td style="font-size:12.5px">' + textoVisto(e) + '</td>' +
@@ -2158,6 +2167,10 @@ function abrirEntregas(provaId){
       recorrigirTodas(provaId, false);
     });
     el.querySelectorAll('[data-abrir]').forEach(function(b){ b.addEventListener('click', function(){ abrirEntrega(b.dataset.abrir); }); });
+    el.querySelectorAll('[data-verdiv]').forEach(function(b){ b.addEventListener('click', function(){
+      abrirEntrega(b.dataset.verdiv);
+      var n = 0, t2 = setInterval(function(){ var y = document.querySelector('#areaEntrega [data-seg]'); if(y){ clearInterval(t2); var bx = y.closest('div[style*="fff8d6"]') || y; bx.scrollIntoView({behavior: 'smooth', block: 'center'}); } else if(++n > 40) clearInterval(t2); }, 300);
+    }); });
     el.querySelectorAll('[data-enviarpor]').forEach(function(b){ b.addEventListener('click', function(){ envioPeloProfessor(r.alunos[Number(b.dataset.enviarpor)], provaId); }); });
     el.scrollIntoView({behavior:'smooth', block:'start'});
   }).catch(function(e){ el.innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; });
