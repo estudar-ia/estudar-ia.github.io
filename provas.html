@@ -115,6 +115,9 @@
   .tabEntregas .alunoCel{display:flex;gap:8px;align-items:flex-start}
   .tabEntregas .nomeCurto{font-weight:600;white-space:nowrap}
   .tabEntregas .linhaCorr{font-size:11.5px;white-space:normal;display:inline-block}
+  /* computador: a coluna do aluno mais larga (as linhas da correção cabem numa linha só); os botões do fim podem sair da tela (rola para o lado) */
+  @media (min-width:641px){ .tabEntregas .colAluno{min-width:330px;max-width:420px} .tabEntregas .linhaCorr{white-space:nowrap} }
+  @media (max-width:640px){ .tabEntregas .colAluno{min-width:0;width:46vw;max-width:46vw} .tabEntregas .linhaCorr{font-size:11px;line-height:1.35} }
   table{border-collapse:collapse;width:100%;font-size:13.5px}
   th,td{padding:8px;border-bottom:1px solid var(--linha);text-align:left;white-space:nowrap}
   th{background:var(--bloco);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--cinza)}
