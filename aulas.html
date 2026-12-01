@@ -5040,13 +5040,13 @@ function desenharDiario(){
     var per = []; for(var i = 1; i <= a.periodos; i++) per.push('P' + i);
     var texto = a.texto || a.sugerido;
     h += '<div class="diaAula' + (tudo ? ' feito' : '') + '" data-dia="' + esc(a.id) + '">' +
-      '<div class="diaCab"><b>' + DIAS_SEMANA[Number(a.semana)] + ', ' + esc(a.dia) + '</b> <span class="aviso">aula ' + a.numero + ' · ' + a.periodos + ' período' + (a.periodos > 1 ? 's' : '') + ' (' + per.join(', ') + ')' + (a.gravada ? '' : ' · não gravada') + '</span>' + (tudo ? ' <span class="tag t-ok">lançado</span>' : '') + '</div>' +
+      '<div class="diaCab"><b>' + DIAS_SEMANA[Number(a.semana)] + ', ' + esc(a.dia) + '</b> <span class="aviso">aula ' + a.numero + ' · ' + a.periodos + ' período' + (a.periodos > 1 ? 's' : '') + ' (' + per.join(', ') + ')' + (a.gravada ? '' : ' · não gravada') + '</span>' + (a.prova ? ' <span class="tag">📝 dia de prova</span>' : '') + (tudo ? ' <span class="tag t-ok">lançado</span>' : '') + '</div>' +
       '<div class="diaLinha"><span class="rotDia">Conteúdo</span><input type="text" data-dtexto value="' + esc(texto) + '" placeholder="escreva o conteúdo ministrado">' +
         '<button type="button" class="secundario mini" data-dcopiar="texto">📋</button>' +
         '<label class="chk"><input type="checkbox" data-dok="conteudoOk"' + (a.conteudoOk ? ' checked' : '') + '> lançado</label></div>' +
       '<div class="diaLinha"><span class="rotDia">Faltas</span><span class="faltasTxt">' + (a.faltas.length ? '<b>' + a.faltas.length + '</b>: ' + a.faltas.map(function(f){
           return esc(f.nome) + (f.portal && f.portal.toLowerCase() !== f.nome.toLowerCase() ? ' <span class="aviso">(portal: ' + esc(f.portal) + ')</span>' : '');
-        }).join(' · ') + ' <span class="aviso">→ F em ' + per.join(' e ') + '</span>' : '<span class="aviso">ninguém faltou ✓</span>') + (r.semConta.length ? ' <span class="aviso">· +' + r.semConta.length + ' sem conta: confira</span>' : '') + '</span>' +
+        }).join(' · ') + ' <span class="aviso">→ F em ' + per.join(' e ') + '</span>' : a.prova && a.registros < r.totalAlunos ? '<span class="aviso">' + (r.totalAlunos - a.registros) + ' aluno(s) ainda sem registro: presença marcada só para quem tem a prova entregue; confira quem faltou</span>' : '<span class="aviso">ninguém faltou ✓</span>') + (r.semConta.length ? ' <span class="aviso">· +' + r.semConta.length + ' sem conta: confira</span>' : '') + '</span>' +
         (a.faltas.length ? '<button type="button" class="secundario mini" data-dcopiar="faltas">📋</button>' : '') +
         '<label class="chk"><input type="checkbox" data-dok="faltasOk"' + (a.faltasOk ? ' checked' : '') + '> lançado</label></div>' +
       // o que a extensão fez no portal da última vez (e quem ficou sem marcar)
