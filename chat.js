@@ -111,6 +111,7 @@
     p = document.createElement('div'); p.id = 'ttPainel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Tutor da matéria');
     p.innerHTML = '<div class="tt-topo"><b>🎓 Tutor</b><button type="button" class="tt-mat" id="ttMat" title="Trocar de matéria">…</button>' +
       '<button type="button" class="tt-ico" id="ttVerNotas" title="Minhas notas por conceito">📊</button>' +
+      '<button type="button" class="tt-ico" id="ttAjuda" title="Como funciona o tutor" aria-label="Como funciona o tutor" style="font-size:15px;font-weight:bold">?</button>' +
       '<button type="button" class="tt-ico" id="ttMin" title="Minimizar (a conversa continua)" aria-label="Minimizar">—</button></div>' +
       '<div class="tt-notas" id="ttNotas"></div>' +
       '<div class="tt-lista" id="ttLista" aria-live="polite"></div>' +
@@ -126,7 +127,10 @@
     $('ttMic').addEventListener('click', function () { abrirVoz(); });
     var tx = $('ttTexto');
     tx.addEventListener('input', function () { tx.style.height = 'auto'; tx.style.height = Math.min(120, tx.scrollHeight) + 'px'; });
-    tx.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !celular()) { e.preventDefault(); enviar(); } });
+    // Enter pula linha (como no celular); Ctrl+Enter (ou ⌘+Enter) envia
+    tx.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } });
+    if (!celular()) tx.placeholder = 'Escreva sua pergunta ou o que quer estudar… (Ctrl+Enter envia)';
+    $('ttAjuda').addEventListener('click', function () { apresentacao(); });
     return p;
   }
   function abrir() {
@@ -136,9 +140,37 @@
     // a matéria da tela tem preferência (se o aluno está estudando uma matéria, a conversa é dela)
     if (pg.profId && pg.discId && (!S.mat || S.mat.disciplinaId !== pg.discId)) { S.mat = { professorId: pg.profId, disciplinaId: pg.discId, nome: pg.materia || '' }; gravarJ('chat_mat', S.mat); }
     S.ultimoLugar = lugarTexto(pg);
+    if (!lerJ('tutor_intro_v1', 0)) apresentacao();   // a 1ª vez: apresentação de como funciona (fica guardado que já viu)
     if (!S.mat) { escolherMateria(); return; }
     carregar();
     if (!celular()) setTimeout(function () { var t = $('ttTexto'); if (t) t.focus(); }, 50);
+  }
+  // apresentação para o aluno (aparece uma vez; o "?" no topo abre de novo)
+  var SLIDES = [
+    ['🎓', 'Seu tutor da matéria', 'Converse sobre a matéria como num chat: pergunte, peça para explicar de outro jeito, tire dúvidas antes da prova. Ele responde com base nas aulas da plataforma e sabe em que tela você está (a aula ou a questão que está aberta).'],
+    ['📊', 'Nota por conceito', 'Quando você explica algo com as suas palavras, o tutor dá uma nota de 0 a 10 para aquele conceito (ex.: <b>Ponto isoelétrico 6,0</b>). As notas ficam nas etiquetas lá em cima e mostram a sua evolução (↑). Toque numa etiqueta para saber o porquê e o que falta para o 10.<br><br><b>Perguntar não vale nota:</b> pode perguntar à vontade, você nunca perde ponto por isso.'],
+    ['📝', 'Questões e aulas', 'Escreva "quero treinar uma questão": ela abre aqui mesmo, com a mesma correção do Estudo, e a nota conta. O tutor também pode sugerir uma aula da trilha com um botão para assistir. Se não quiser agora, é só dizer: a conversa continua.'],
+    ['🎙', 'Por voz e sempre de onde parou', 'Toque no 🎙 para conversar falando. Ao encerrar, a conversa entra no chat e as notas saem dela.<br><br>A conversa fica guardada: pode fechar, trocar de página ou voltar outro dia que o tutor lembra do que vocês estudaram.' + (celular() ? '' : '<br><br><b>No computador:</b> Enter pula linha; <b>Ctrl+Enter</b> (ou o botão ➤) envia.')]
+  ];
+  function apresentacao() {
+    var p = painel(), velho = p.querySelector('.tt-intro'); if (velho) velho.remove();
+    var f = document.createElement('div'); f.className = 'tt-fundoNotas tt-intro'; p.appendChild(f);
+    var i = 0;
+    var desenharSlide = function () {
+      var s = SLIDES[i], ult = i === SLIDES.length - 1;
+      f.innerHTML = '<div class="tt-topo"><b>Como funciona o tutor</b><span style="flex:1"></span><button type="button" class="tt-ico" id="ttIntroPular" style="font-size:13px">pular</button></div>' +
+        '<div style="flex:1;overflow-y:auto;padding:22px 20px;display:flex;flex-direction:column;align-items:center;text-align:center">' +
+        '<div style="font-size:46px;line-height:1">' + s[0] + '</div><h3 style="margin:12px 0 8px;font-size:19px;color:#17389C">' + s[1] + '</h3>' +
+        '<p style="margin:0;font-size:15px;line-height:1.55;color:#1f2a44;max-width:340px">' + s[2] + '</p></div>' +
+        '<div style="display:flex;justify-content:center;gap:6px;padding:4px 0">' + SLIDES.map(function (x, k) { return '<span style="width:8px;height:8px;border-radius:50%;background:' + (k === i ? '#17389C' : '#c9d3e3') + '"></span>'; }).join('') + '</div>' +
+        '<div style="display:flex;gap:8px;padding:10px 14px 14px">' + (i ? '<button type="button" class="tt-bt" id="ttIntroVoltar" style="flex:1;padding:9px">← Voltar</button>' : '') +
+        '<button type="button" class="tt-bt cheio" id="ttIntroProx" style="flex:2;padding:9px;font-weight:bold">' + (ult ? 'Começar a conversar' : 'Próximo →') + '</button></div>';
+      var fim = function () { gravarJ('tutor_intro_v1', 1); f.remove(); var t = $('ttTexto'); if (t && !celular()) t.focus(); };
+      $('ttIntroPular').addEventListener('click', fim);
+      $('ttIntroProx').addEventListener('click', function () { if (ult) fim(); else { i++; desenharSlide(); } });
+      if ($('ttIntroVoltar')) $('ttIntroVoltar').addEventListener('click', function () { i--; desenharSlide(); });
+    };
+    desenharSlide();
   }
   function fechar() {
     if (S.voz) { if (!window.confirm('Encerrar a conversa por voz?')) return; encerrarVoz(); }
@@ -471,6 +503,6 @@
       if (lerJ('chat_aberto', 0, true) && permitido()) abrir();   // estava aberto na página anterior: continua aberto
     }).catch(function () {});
   }
-  window.TutorChat = { abrir: function () { if (liberado) abrir(); }, perguntar: function (t) { if (!liberado) return; abrir(); setTimeout(function () { enviar(t); }, 300); } };
+  window.TutorChat = { comoFunciona: function () { estilo(); apresentacao(); }, abrir: function () { if (liberado) abrir(); }, perguntar: function (t) { if (!liberado) return; abrir(); setTimeout(function () { enviar(t); }, 300); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
