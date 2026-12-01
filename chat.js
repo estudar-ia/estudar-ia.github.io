@@ -191,15 +191,41 @@
     var m = S.mat; if (!m) return;
     $('ttMat').textContent = (m.nome || 'Matéria') + ' ▾';
     var guardadas = lerJ(chaveCache(), null, true);
-    if (guardadas && S.carregado !== m.disciplinaId) { S.msgs = guardadas.msgs || []; S.notas = guardadas.notas || []; desenhar(); }
+    if (guardadas && S.carregado !== m.disciplinaId && !S.bloq) { S.msgs = guardadas.msgs || []; S.notas = guardadas.notas || []; desenhar(); }
     if (S.carregado === m.disciplinaId) { desenhar(); return; }
     if (!guardadas) $('ttLista').innerHTML = '<div class="tt-ev">Abrindo a conversa…</div>';
     chamar('chatAlunoAbrir', { professorId: m.professorId, disciplinaId: m.disciplinaId }).then(function (r) {
       if (!S.mat || S.mat.disciplinaId !== m.disciplinaId) return;
+      if (r.bloqueio) { S.carregado = ''; mostrarBloqueio(r.bloqueio, r.disciplina || m.nome); return; }
+      liberarBase();
       S.carregado = m.disciplinaId; S.msgs = r.mensagens || []; S.notas = r.notas || []; S.restantes = r.restantes; S.aluno = r.aluno;
       if (r.disciplina && r.disciplina !== m.nome) { m.nome = r.disciplina; gravarJ('chat_mat', m); $('ttMat').textContent = m.nome + ' ▾'; }
       guardar(); desenhar();
     }).catch(function (e) { $('ttLista').insertAdjacentHTML('beforeend', '<div class="tt-erro">' + esc(e.message) + '</div>'); });
+  }
+  // questão de aula aberta nesta matéria: o tutor dela fica fechado até o aluno responder (as outras matérias seguem livres)
+  function mostrarBloqueio(b, nome) {
+    S.bloq = b;
+    var l = $('ttLista'); if (!l) return;
+    if ($('ttNotas')) $('ttNotas').innerHTML = '';
+    var base = $('ttBase'); if (base) base.style.display = 'none';
+    l.innerHTML = '<div class="tt-card" style="text-align:center;padding:16px 14px"><div style="font-size:34px">🔒</div>' +
+      '<p style="margin:8px 0 6px;font-size:15.5px"><b>Você tem ' + (b.questoes > 1 ? b.questoes + ' questões' : 'uma questão') + ' de aula aberta' + (b.questoes > 1 ? 's' : '') + ' em ' + esc(nome || 'esta matéria') + '</b>' +
+      (b.aulas && b.aulas.length ? ' (aula ' + b.aulas.join(', ') + ')' : '') + '.</p>' +
+      '<p style="margin:0 0 10px;font-size:14px;color:#4b5563">Responda primeiro: o tutor desta matéria volta a funcionar assim que você responder' + (b.ate ? ' (o prazo vai até ' + esc(b.ate) + ')' : '') + '. O tutor das outras matérias continua liberado.</p>' +
+      '<div class="tt-acoes" style="justify-content:center"><button type="button" class="tt-bt cheio" id="ttIrQuestoes">✍ Responder agora</button><button type="button" class="tt-bt" id="ttOutraMat">Outra matéria</button></div></div>';
+    $('ttIrQuestoes').addEventListener('click', irParaQuestoes);
+    $('ttOutraMat').addEventListener('click', function () { liberarBase(); escolherMateria(); });
+  }
+  function liberarBase() { S.bloq = null; var base = $('ttBase'); if (base && !S.voz) base.style.display = ''; }
+  function irParaQuestoes() {
+    if (typeof window.irParaQuestoesAbertas === 'function' && $('qAbertas')) { try { window.irParaQuestoesAbertas(); } catch (e) {} if (celular()) fechar(); return; }
+    gravarJ('chat_aberto', 0, true); location.href = 'aulas.html';
+  }
+  function bloqueioDoErro(e) {   // o servidor recusou porque há questão de aula aberta: mostra a tela do bloqueio
+    var m = /^\[QUESTAO_AULA\] (.*)$/.exec(e && e.message || ''); if (!m) return false;
+    var b = {}; try { b = JSON.parse(m[1]); } catch (x) {}
+    S.carregado = ''; mostrarBloqueio(b, S.mat ? S.mat.nome : ''); return true;
   }
   function guardar() { gravarJ(chaveCache(), { msgs: S.msgs.slice(-40), notas: S.notas.slice(0, 40) }, true); }
 
@@ -304,14 +330,14 @@
     }).catch(function (e) {
       S.msgs = S.msgs.filter(function (m) { return m !== temp; });
       if (tx && !tx.value) tx.value = t;   // devolve o texto para não perder
-      S.enviando = false; desenhar(); erroNaLista(e.message);
+      S.enviando = false; if (bloqueioDoErro(e)) return 'erro'; desenhar(); erroNaLista(e.message);
       return 'erro';
     }).then(function (x) { S.enviando = false; $('ttEnviar').disabled = false; if (x !== 'erro') desenhar(); });
   }
   function pedirQuestao(temaId, b) {
     if (b) { b.disabled = true; b.textContent = 'Preparando a questão…'; }
     chamar('chatAlunoQuestao', { professorId: S.mat.professorId, disciplinaId: S.mat.disciplinaId, temaId: temaId }).then(function (r) { juntar(r.mensagens); desenhar(); })
-      .catch(function (e) { if (b) { b.disabled = false; b.textContent = '📝 Tentar de novo'; } erroNaLista(e.message); });
+      .catch(function (e) { if (bloqueioDoErro(e)) return; if (b) { b.disabled = false; b.textContent = '📝 Tentar de novo'; } erroNaLista(e.message); });
   }
   function responder(qid, b) {
     var ta = $('ttResp_' + qid), t = ta ? ta.value.trim() : '';
@@ -319,7 +345,7 @@
     if (t.length < 15) { if (msg) msg.innerHTML = '<div class="tt-erro" style="margin-top:6px">Escreva a sua resposta (pelo menos uma ou duas frases).</div>'; return; }
     b.disabled = true; b.textContent = 'Corrigindo…'; if (msg) msg.innerHTML = '<div class="tt-ev" style="margin-top:6px">A correção leva uns segundos.</div>';
     chamar('chatAlunoResponder', { professorId: S.mat.professorId, disciplinaId: S.mat.disciplinaId, questaoId: qid, resposta: t }).then(function (r) { juntar(r.mensagens); desenhar(); })
-      .catch(function (e) { b.disabled = false; b.textContent = 'Enviar resposta'; if (msg) msg.innerHTML = '<div class="tt-erro" style="margin-top:6px">' + esc(e.message) + '</div>'; });
+      .catch(function (e) { if (bloqueioDoErro(e)) return; b.disabled = false; b.textContent = 'Enviar resposta'; if (msg) msg.innerHTML = '<div class="tt-erro" style="margin-top:6px">' + esc(e.message) + '</div>'; });
   }
   function deixar(qid, b) {
     b.disabled = true;
@@ -385,7 +411,7 @@
       conectar(V, 0);
     }).catch(function (e) {
       var m = /Permission|NotAllowed/i.test(e.name || e.message) ? 'O navegador não liberou o microfone. Permita o microfone para este site e tente de novo.' : e.message;
-      desligarVoz(V); erroNaLista(m);
+      desligarVoz(V); if (bloqueioDoErro(e)) return; erroNaLista(m);
     });
   }
   function conectar(V, tentativa) {

@@ -708,6 +708,13 @@ window.abrirAulaTrilha = function(id){
   abaAluno('trilha');
   var n = 0, t = setInterval(function(){ if(window.Trilha && Trilha.irPara){ clearInterval(t); Trilha.irPara(id); } else if(++n > 60) clearInterval(t); }, 250);
 };
+// o tutor manda para as questões de aula abertas (Minhas matérias, no topo)
+window.irParaQuestoesAbertas = function(){
+  try{ VOLTA = null; voltarListaAluno(); }catch(e){}
+  abaAluno('mat');
+  try{ carregarAbertas(); }catch(e){}
+  setTimeout(function(){ var q = $('qAbertas'); if(q) q.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 300);
+};
 window.chatPermitido = function(){ return VISAO === 'aluno' && !$('tAluno').classList.contains('oculto'); };
 window.contextoChatPagina = function(){
   var aba = ''; try{ aba = localStorage.getItem('aulas_abaal') || 'mat'; }catch(e){ aba = 'mat'; }
@@ -6592,6 +6599,6 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="cabecalho.js?v=7"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=6"></script>
-<script src="chat.js?v=4"></script>
+<script src="chat.js?v=5"></script>
 </body>
 </html>
