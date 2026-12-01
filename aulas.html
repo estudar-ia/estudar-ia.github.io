@@ -702,6 +702,18 @@ window.contextoAvisoPagina = function(){
   try{ var t = window.Trilha && Trilha.contexto ? Trilha.contexto() : null; if(t){ c.aula = t; if(!c.profId){ c.profId = t.professorId; c.discId = t.discId; } } }catch(e){}
   return c;
 };
+// o que o chat do aluno (chat.js) precisa saber da tela: a matéria estudada, a questão aberta ou a aula em trilha
+window.chatPermitido = function(){ return VISAO === 'aluno' && !$('tAluno').classList.contains('oculto'); };
+window.contextoChatPagina = function(){
+  var aba = ''; try{ aba = localStorage.getItem('aulas_abaal') || 'mat'; }catch(e){ aba = 'mat'; }
+  var nomes = {mat: 'Minhas matérias', provas: 'Minhas provas', desemp: 'Meu desempenho', trilha: 'Aulas em trilha', insc: 'Inscrever-se'};
+  var c = {tela: 'aluno: ' + (nomes[aba] || aba)};
+  try{ if(aba === 'mat' && EST && EST.m && !$('alunoDetalhe').classList.contains('oculto')){
+    c.materia = EST.m.nome || ''; c.profId = EST.m.professorId; c.discId = EST.m.disciplinaId; c.tela = 'aluno: estudando a matéria ' + (EST.m.nome || '');
+    if(EST.q) c.questao = {id: EST.q.id, tema: EST.q.tema, temaId: EST.q.temaId, enunciado: String(EST.q.enunciado || '').slice(0, 400)}; } }catch(e){}
+  try{ if(aba === 'trilha'){ var t = window.Trilha && Trilha.contexto ? Trilha.contexto() : null; if(t){ c.aula = t; c.profId = t.professorId; c.discId = t.discId; c.tela = 'aluno: assistindo uma aula em trilha'; } } }catch(e){}
+  return c;
+};
 function chipIAForte(){
   api('claudeConfig', {}).then(function(c){
     if(!c || !c.professores || !c.permitido) return;   // só o administrador (e com o Claude liberado)
@@ -928,6 +940,7 @@ function abrirAluno(){
   try{
     var qp = new URLSearchParams(location.search);
     if(qp.get('aba') === 'desemp'){ abaAluno('desemp'); history.replaceState(null, '', location.pathname); }   // volta do "explicar para um colega"
+    if(qp.get('trilha')){ var idTr = qp.get('trilha'); history.replaceState(null, '', location.pathname); abaAluno('trilha', idTr); }   // o tutor (chat) sugeriu uma aula em trilha
     if(qp.get('recado') && qp.get('p')){
       api('marcarRecadosLidos', {itens: [{professorId: qp.get('p'), ids: [qp.get('recado')]}]}).catch(function(){});
       history.replaceState(null, '', location.pathname);
@@ -6559,5 +6572,6 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="cabecalho.js?v=7"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=6"></script>
+<script src="chat.js?v=1"></script>
 </body>
 </html>
