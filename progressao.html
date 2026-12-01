@@ -65,6 +65,33 @@ document.addEventListener('input', function(e){
 });
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function num(n, c){ return (Math.round(Number(n || 0) * Math.pow(10, c === undefined ? 2 : c)) / Math.pow(10, c === undefined ? 2 : c)).toString().replace('.', ','); }
+// chip "🧠 IA forte" (o mesmo das Aulas e do Prova por IA): troca qual IA vai primeiro nas funções fortes, inclusive a conferência da progressão
+function chipIAForte(){
+  api('claudeConfig', {}).then(function(c){
+    if(!c || !c.permitido) return;
+    var b = document.getElementById('chipIAForte');
+    if(!b){
+      b = document.createElement('button'); b.type = 'button'; b.id = 'chipIAForte';
+      b.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9999;border:1px solid #c9d3e3;border-radius:999px;padding:7px 12px;font-size:13px;background:#fff;color:#1f2a44;box-shadow:0 2px 8px rgba(0,0,0,.15);cursor:pointer';
+      document.body.appendChild(b);
+      b.addEventListener('click', function(){
+        if(b.dataset.so){ alert(b.dataset.so); return; }
+        var nova = b.dataset.pref === 'claude' ? 'gemini' : 'claude';
+        b.disabled = true; b.textContent = 'trocando…';
+        api('salvarClaudeConfig', {dados: {preferir: nova}}).then(function(x){ pintar(x); }).catch(function(e){ b.disabled = false; pintar(c); alert(e.message); });
+      });
+    }
+    var pintar = function(x){
+      c = x; b.disabled = false; b.dataset.pref = x.preferir;
+      var so = x.usarClaude && !x.usarGemini ? 'Só o Claude está ligado para as funções fortes (Configurações → Claude nas funções fortes).' : !x.usarClaude ? 'Só o Gemini está disponível agora (Configurações → Claude nas funções fortes).' : '';
+      if(so) b.dataset.so = so; else delete b.dataset.so;
+      b.innerHTML = '🧠 IA forte: <b>' + (x.preferir === 'claude' ? 'Claude' : 'Gemini') + '</b>' + (so ? ' <span style="opacity:.6">(só este)</span>' : ' ⇄');
+      b.title = so || ((x.preferir === 'claude' ? 'A conferência e as funções fortes usam primeiro o Claude (se falhar, o Gemini).' : 'A conferência e as funções fortes usam primeiro o Gemini (se falhar, o Claude).') + ' Clique para trocar.');
+    };
+    pintar(c);
+  }).catch(function(){});
+}
+(function esperarChip(n){ if(typeof token !== 'undefined' && token) chipIAForte(); else if(n < 40) setTimeout(function(){ esperarChip(n + 1); }, 1500); })(0);
 function api(acao, dados){
   dados = dados || {}; dados.token = token; var sim = ''; try { sim = sessionStorage.getItem('progSim') || ''; } catch(e){} if(sim && /^prog/.test(acao)) dados.simular = sim;
   return fetch(BACKEND_AULAS, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: dados})})
@@ -1157,7 +1184,8 @@ var ASS_OK = 0;   // último PDF assinado enviado (mostra o "guardado" depois de
 var ASSINADOS = {1: {nome: '1 - Folha de protocolo (assinada).pdf', qual: '', oque: 'a folha de protocolo'}, 3: {nome: '3 - RAD assinada.pdf', qual: 'rad', oque: 'a RAD'}, 4: {nome: '4 - Comprovantes da RAD (assinado).pdf', qual: 'comp', oque: 'a lista de comprovantes'}};
 function assinadoVelho(a){ var m = String(a.desc || '').match(/^impressao:([\w-]+)/), cfg = ASSINADOS[a.nome.charAt(0)]; return !!(m && cfg && a.nome === cfg.nome && PAC.impressao && PAC.impressao[cfg.qual] && m[1] !== PAC.impressao[cfg.qual]); }
 function linkArq(n){ var l = arqDo(n); return l.length ? l.map(function(a){ var velho = assinadoVelho(a);
-  return '<a href="' + esc(a.url) + '" target="_blank" rel="noopener"' + (velho ? ' style="color:#b3261e;text-decoration:line-through"' : '') + '>' + (velho ? '✗ ' : '✓ ') + esc(a.nome) + '</a>' + (ASSINADOS[n] && a.nome === ASSINADOS[n].nome && !velho ? ' <span style="display:inline-block;background:#e8f5ec;color:#1e6b3a;border:1px solid #9fd3ae;border-radius:6px;padding:0 6px;font-size:12px;font-weight:bold">✍ ASSINADO (gov.br)</span>' : '') + ' <span class="aviso">' + esc(a.em) + '</span>' +
+  var planilha = /\.xlsx$/i.test(a.nome) && a.id && !/^nav-/.test(a.id);
+  return (planilha ? '<a href="https://docs.google.com/spreadsheets/d/' + esc(a.id) + '/edit" target="_blank" rel="noopener" title="abre a própria planilha no Google Planilhas: o que você mudar fica salvo nela (é a mesma que a plataforma confere)">✏️ editar no Google Planilhas</a> · ' : '') + '<a href="' + esc(a.url) + '" target="_blank" rel="noopener"' + (velho ? ' style="color:#b3261e;text-decoration:line-through"' : '') + '>' + (velho ? '✗ ' : '✓ ') + esc(a.nome) + '</a>' + (ASSINADOS[n] && a.nome === ASSINADOS[n].nome && !velho ? ' <span style="display:inline-block;background:#e8f5ec;color:#1e6b3a;border:1px solid #9fd3ae;border-radius:6px;padding:0 6px;font-size:12px;font-weight:bold">✍ ASSINADO (gov.br)</span>' : '') + ' <span class="aviso">' + esc(a.em) + '</span>' +
     (velho ? '<div style="margin:6px 0;padding:8px 10px;border:2px solid #b3261e;border-radius:8px;background:#fdecea;color:#b3261e;font-weight:bold">⚠ ESTE PDF ASSINADO ESTÁ DESATUALIZADO: ' + esc(ASSINADOS[n].oque) + ' mudou depois da assinatura. NÃO mande este para a CCO: gere o documento de novo, assine pelo gov.br e envie o novo PDF assinado.</div>' : ''); }).join('<br>') : '<span class="aviso">ainda não gerado</span>'; }
 // caixa para enviar o PDF assinado de um passo (3 = RAD, 4 = comprovantes)
 function htmlAssinado(n){
@@ -1175,7 +1203,7 @@ function desenharPacote(){
   b.innerHTML = '<h2>📦 Pacote para a CCO</h2><p class="aviso" style="margin-top:0">Tudo vai para <a href="' + esc(p.pasta) + '" target="_blank" rel="noopener">a pasta do ciclo no seu Drive</a>, numerado como o SUAP pede. Depois é só assinar pelo gov.br e mandar para a CCO.</p>' +
     passo(1, 'Folha de protocolo', linkArq(1) + '<div class="grade" style="margin-top:4px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div><label>CPF (não fica guardado)</label><input id="protCpf" placeholder="000.000.000-00" autocomplete="off"></div><div><label>Data</label><input id="protData" value="' + new Date().toLocaleDateString('pt-BR') + '"></div><div><label>Local</label><input id="protLocal" value="' + esc(({VA: 'Valença', MA: 'Rio de Janeiro', MG: 'Rio de Janeiro', NI: 'Nova Iguaçu', NF: 'Nova Friburgo', PE: 'Petrópolis', IT: 'Itaguaí', AR: 'Angra dos Reis'}[p.perfil.campus] || 'Valença') + ' - RJ') + '"></div></div><div class="aviso">Modelo oficial da CPPD com "Progressão/Promoção" marcado. Abra no Word, confira, salve em PDF, assine pelo gov.br e envie abaixo. Para o CPF ir no documento, digite acima (ele não é guardado na plataforma).</div>' + htmlAssinado(1), '<button type="button" id="btProt">Gerar folha</button>') +
     passo(2, 'Portaria da última progressão', linkArq(2) + ' <span class="aviso">(na 1ª progressão, o termo de posse)</span>', '<label class="btn sec" style="margin:0;color:var(--navy);font-size:14px">📤 Enviar<input type="file" id="arqPortaria" accept="application/pdf,image/*" class="oculto"></label>') +
-    passo(3, 'Planilha RAD preenchida', linkArq(3) + '<div class="aviso">Total ' + num(p.resumo.total) + ' · nota ' + p.resumo.nota + '. Abra no Excel, confira, salve em PDF (aba TOTAL primeiro) e assine.</div>' + htmlAssinado(3), '<button type="button" id="btRad">Gerar planilha</button>') +
+    passo(3, 'Planilha RAD preenchida', linkArq(3) + '<div class="aviso">Total ' + num(p.resumo.total) + ' · nota ' + p.resumo.nota + '. Confira a planilha (✏️ editar no Google Planilhas), depois clique em <b>📄 Gerar PDF</b>: a plataforma junta <b>todas as abas</b> num PDF só. Assine esse PDF pelo gov.br e envie abaixo.</div><div id="radPdfMsg"></div>' + htmlAssinado(3), '<button type="button" id="btRad">Gerar planilha</button>' + (arqDo(3).some(function(a){ return /\.xlsx$/i.test(a.nome); }) ? '<button type="button" class="sec" id="btRadPdf">📄 Gerar PDF (todas as abas)</button>' : '')) +
     passo(4, 'Comprovantes da RAD (um PDF, na ordem da planilha)', linkArq(4) + '<div class="aviso">' + (p.comprovantes.length ? p.comprovantes.length + ' arquivo(s): ' + p.comprovantes.map(function(c){ return nomesArea[c.area] + ': ' + esc(c.nome); }).join(' · ') : 'nenhum comprovante ainda') + '</div>' + htmlAssinado(4), p.comprovantes.length ? '<button type="button" id="btComp">Montar PDF</button>' : '') +
     passo(5, 'Avaliação de desempenho e parecer (formulário da CCO)', linkArq(5) + '<div class="aviso">Formulário oficial com a sua identificação, a comissão e a chefia já escritos. As notas e o parecer ficam para a CCO.</div>', cco.filter(function(c){ return c.nome; }).length === 3 ? '<button type="button" id="btCco">Preencher formulário</button>' : '<span class="aviso">escolha os 3 membros da CCO acima</span>') + faltasCCO() +
     passo(6, 'Ata da reunião da CCO (modelo pré-preenchido)', linkArq(6) + '<div style="margin-top:4px;max-width:200px"><label>Data da reunião</label><input id="dataAta" placeholder="dd/mm/aaaa"></div>', cco.filter(function(c){ return c.nome; }).length === 3 ? '<button type="button" id="btAta">Gerar ata</button>' : '') +
@@ -1200,6 +1228,17 @@ function desenharPacote(){
   if($('btComp')) $('btComp').addEventListener('click', function(){ this.disabled = true; montarComprovantes(msg).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   if($('btCco')) $('btCco').addEventListener('click', function(){ var bt = this; bt.disabled = true; completarPerfilCCO().then(function(){ return preencherCCO(msg); }).catch(function(e){ bt.disabled = false; throw e; }).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
   if($('btConferir')) $('btConferir').addEventListener('click', conferir);
+  if($('btRadPdf')) $('btRadPdf').addEventListener('click', function(){
+    var bt = this, box = $('radPdfMsg'); bt.disabled = true; box.innerHTML = '<p class="carregando">Gerando o PDF com todas as abas da RAD… (uns 20 s)</p>';
+    var xl = arqDo(3).filter(function(a){ return /\.xlsx$/i.test(a.nome); })[0];
+    (proprio() && xl ? drvBaixar(xl.id).then(function(a){ return api('progRadPdf', {xlsx: bytesParaB64(a.bytes)}); }) : api('progRadPdf', {})).then(function(r){
+      var baixar = function(){ var u8 = Uint8Array.from(atob(r.dados), function(c){ return c.charCodeAt(0); }), url = URL.createObjectURL(new Blob([u8], {type: 'application/pdf'})), a = document.createElement('a'); a.href = url; a.download = r.nome; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 2000); };
+      baixar();
+      var fim = function(link){ bt.disabled = false; box.innerHTML = '<div class="ok" style="margin-top:6px">✓ PDF gerado com <b>' + (r.paginas || '?') + ' página(s)</b> (todas as abas) e baixado: <b>' + esc(r.nome) + '</b>' + (link ? ' · <a href="' + esc(link) + '" target="_blank" rel="noopener">abrir na pasta</a>' : '') + '. Confira, assine pelo gov.br e envie em "📤 Enviar PDF assinado".</div>'; };
+      if(proprio()) return pastaCicloDrv().then(function(c){ return drvSalvar(c.id, r.nome, r.dados, 'application/pdf'); }).then(function(){ fim(''); }).catch(function(){ fim(''); });
+      fim(r.url);
+    }).catch(function(e){ bt.disabled = false; box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+  });
   ligarEmailCCO(); ligarFluxoCCO();
   if($('btAta')) $('btAta').addEventListener('click', function(){ this.disabled = true; msg('Escrevendo a ata no modelo oficial…'); gerarAta($('dataAta').value.trim()).then(ok).catch(function(e){ msg('<span class="erro">' + esc(e.message) + '</span>'); }); });
 }
@@ -1736,15 +1775,28 @@ function arquivosConferencia(){
   if(!proprio()) return Promise.resolve(null);
   return pastaCicloDrv().then(function(c){ return drvListar(c.id).then(function(fs){ var l = fs.filter(function(f){ return /^[1-6] - /.test(f.name); });
     return Promise.all(l.map(function(f){ var o = {id: f.id, nome: f.name, em: new Date(f.modifiedTime).getTime(), desc: f.description || '', mime: f.mimeType, url: f.webViewLink};
-      return !/assinad/i.test(f.name) ? drvBaixar(f.id).then(function(a){ o.dados = bytesParaB64(a.bytes); o.mime = a.mime; return o; }) : o; })); }); }); }
+      return !/assinad/i.test(f.name) || /^3 - /.test(f.name) ? drvBaixar(f.id).then(function(a){ o.dados = bytesParaB64(a.bytes); o.mime = a.mime; return o; }) : o; })); }); }); }
+// o Claude leva alguns minutos para começar: enquanto ele estiver lendo, tenta de novo a cada 1 min (até 8 vezes; aproveita o que ficou pronto)
+function apiConferir(dados, box, txt){
+  var n = 0;
+  var vai = function(){ return api('progConferir', dados).catch(function(e){
+    if(/Claude ainda está conferindo/i.test(e.message) && ++n <= 8){ box.innerHTML = '<p class="carregando">' + txt + ' <br><span class="aviso">O Claude está lendo os documentos (são muitas páginas): tento de novo em 1 minuto (' + n + '/8). Pode deixar esta aba aberta.</span></p>'; return new Promise(function(ok){ setTimeout(ok, 60000); }).then(vai); }
+    throw e; }); };
+  return vai();
+}
 function conferir(){
   var box = $('confBox'), bt = $('btConferir'); bt.disabled = true, ARQC = null;
-  box.innerHTML = '<p class="carregando">1/2 · A IA está conferindo cada linha da RAD com o PDF dos comprovantes… (1 a 3 min)</p>';
-  arquivosConferencia().then(function(a){ ARQC = a; return api('progConferir', {etapa: 1, arquivos: a}); }).then(function(r1){
+  var t0 = '1/3 · Lendo o PDF ASSINADO da RAD (todas as abas, cada linha e o total)…';
+  box.innerHTML = '<p class="carregando">' + t0 + '</p>';
+  arquivosConferencia().then(function(a){ ARQC = a; return apiConferir({etapa: 'rad', arquivos: a}, box, t0); }).then(function(){
+    var t1 = '2/3 · A IA está conferindo cada linha da RAD com o PDF dos comprovantes… (1 a 4 min)';
+    box.innerHTML = '<p class="carregando">' + t1 + '</p>';
+    return apiConferir({etapa: 1, arquivos: ARQC}, box, t1); }).then(function(r1){
     if(r1.semIA){ box.innerHTML = htmlConferencia(r1); bt.disabled = false; return; }
     var n = (r1.r1.linhas || []).filter(function(l){ return l.situacao !== 'ok'; }).length;
-    box.innerHTML = '<p class="carregando">2/2 · Segunda verificação: conferindo de novo ' + (n ? 'os ' + n + ' ponto(s) levantados' : 'o resultado') + '…</p>';
-    return api('progConferir', {etapa: 2, arquivos: ARQC}).then(function(rel){ box.innerHTML = htmlConferencia(rel); bt.disabled = false;
+    var t2 = '3/3 · Segunda verificação (pela outra IA): conferindo de novo ' + (n ? 'os ' + n + ' ponto(s) levantados' : 'o resultado') + '…';
+    box.innerHTML = '<p class="carregando">' + t2 + '</p>';
+    return apiConferir({etapa: 2, arquivos: ARQC}, box, t2).then(function(rel){ box.innerHTML = htmlConferencia(rel); bt.disabled = false;
       if(rel.docx && proprio()) pastaCicloDrv().then(function(c){ return drvSalvar(c.id, 'Conferência do processo (Aula por IA).docx', rel.docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }).catch(function(){}); });
   }).catch(function(e){ box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; bt.disabled = false; });
 }
