@@ -3198,7 +3198,7 @@ function desenharEstudoTurma(disc, r){
   var tdNivel = function(v, txt, sub){ var c = corNivel(v); return '<td data-v="' + (v === null || v === undefined ? '' : v) + '" style="background:' + c[0] + ';color:' + c[1] + ';text-align:center;font-weight:bold;white-space:nowrap">' + (v === null || v === undefined ? '—' : txt) + (sub ? '<div style="font-weight:normal;font-size:11px">' + sub + '</div>' : '') + '</td>'; };
   var cols = [['Aluno', 'txt'], ['Média', 'num'], ['Preparo', 'num'], ['Sala', 'num'], ['Dedicação', 'num'], ['Dias (4 sem.)', 'num']]
     .concat(temV ? [['Vídeo (h)', 'num'], ['Vídeo %', 'num']] : []).concat([['Questões', 'num'], ['Refeitas', 'num']]).concat(temA ? [['Estudar c/ IA', 'num']] : [])
-    .concat([['Evolução', 'num'], ['Semana', 'nao'], ['Ponto fraco', 'txt'], ['Última atividade', 'num'], ['', 'nao']]);
+    .concat([['Tutor (0–10)', 'num'], ['Evolução', 'num'], ['Semana', 'nao'], ['Ponto fraco', 'txt'], ['Última atividade', 'num'], ['', 'nao']]);
   h += lista.length ? '<div class="tabelaBox"><table data-tabelao><thead><tr>' + cols.map(function(c, i){ return '<th' + (c[1] !== 'nao' ? ' data-col="' + i + '" data-tipo="' + c[1] + '" style="cursor:pointer;white-space:nowrap" title="clique para ordenar"' : '') + '>' + c[0] + (c[1] !== 'nao' ? ' <span data-seta class="aviso"></span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' + lista.map(function(a){
     var x = pa[a.id] || {}, fi = FI[a.id] || null, d = fi ? fi.dedicacao : null;
     var aum = a.inicio !== null && a.inicio !== undefined && a.fim !== null && a.fim !== undefined ? a.fim - a.inicio : null;
@@ -3211,11 +3211,26 @@ function desenharEstudoTurma(disc, r){
       (temV ? td(x.tempo ? Math.round(x.tempo / 360) / 10 : 0, x.tempo ? tempoCurto(x.tempo) : '<span class="aviso">0</span>') + td(x.video === null || x.video === undefined ? '' : x.video, x.video ? x.video + '%' : '<span class="aviso">—</span>') : '') +
       td(a.questoes || 0, a.questoes ? a.questoes + ' <span class="aviso">· ' + dez(a.media) + '</span>' : '<span class="aviso">0</span>') + td(d ? d.refeitas : '', d ? d.refeitas : '—') +
       (temA ? td(x.avaliacoes || 0, x.avaliacoes ? x.avaliacoes + ' <span class="aviso">· melhor ' + x.melhorAv + '</span>' : '<span class="aviso">0</span>') : '') +
+      (function(){ var ch = a.chat, tem = ch && ch.media !== null && ch.media !== undefined;
+        return td(tem ? ch.media : '', ch && (ch.mensagens || (ch.conceitos || []).length) ? (tem ? '<b>' + String(ch.media).replace('.', ',') + '</b>' : '—') + ' <span class="aviso">· ' + (ch.mensagens || 0) + ' msg</span>' : '<span class="aviso">—</span>',
+          ch && ch.resumo ? ' title="' + esc(ch.resumo) + '"' : ''); })() +
       td(aum === null ? '' : aum, aum === null ? '<span class="aviso" title="precisa de 4 questões ou mais">—</span>' : '<b style="color:' + (aum > 0 ? '#1a6b3a' : aum < 0 ? '#9a2318' : '#5b6b86') + '">' + (aum > 0 ? '▲ +' : aum < 0 ? '▼ ' : '') + dez(aum) + '</b> <span class="aviso">(' + dez(a.inicio) + ' → ' + dez(a.fim) + ')</span>') +
       '<td>' + semana(x.dias) + '</td>' + td(String(a.temaFraco || '').toLowerCase(), esc(a.temaFraco || '—')) +
       td(ultMs, x.ultima ? esc(x.ultima) + (x.diasSem >= 7 ? ' <span class="tag t-warn">parado</span>' : '') : '<span class="tag t-warn">não estudou</span>') +
       '<td><button type="button" class="link" data-relaluno="' + esc(a.id) + '">👤 ver aluno</button></td></tr>';
   }).join('') + '</tbody></table></div><p class="aviso" style="margin:4px 0 0"><b>Evolução</b> = média das 3 últimas questões do estudo menos a das 3 primeiras (precisa de 4 ou mais). <b>Dedicação</b> = esforço (dias, vídeo, questões, refeitas, Estudar com IA), não nota.</p>' : '<p class="aviso">Nenhum aluno nesta visão.</p>';
+  var comChat = lista.filter(function(a){ return a.chat && (a.chat.mensagens || (a.chat.conceitos || []).length); });
+  if(comChat.length) h += '<details class="caixa" style="margin-top:10px"><summary style="cursor:pointer"><b>🎓 Tutor (chat dos alunos)</b> <span class="aviso">' + comChat.length + ' aluno(s) · notas por conceito de 0 a 10 · resumo feito pela IA (de madrugada, pelo Claude)</span></summary>' +
+    comChat.map(function(a){ var ch = a.chat;
+      return '<div style="border-top:1px solid #e5e7eb;padding:8px 0"><b>' + esc(nmA(a.id, a.nome)) + '</b> <span class="aviso">' + (ch.mensagens || 0) + ' mensagens' + (ch.ultima ? ' · última ' + esc(ch.ultima) : '') +
+        (ch.media !== null && ch.media !== undefined ? ' · média ' + String(ch.media).replace('.', ',') : '') + (ch.por ? ' · resumo: ' + esc(ch.por) : '') + '</span>' +
+        (ch.resumo ? '<p style="margin:4px 0;font-size:14px">' + esc(ch.resumo) + '</p>' : '') +
+        (ch.fortes && ch.fortes.length ? '<p class="aviso" style="margin:2px 0">Fortes: ' + esc(ch.fortes.join('; ')) + '</p>' : '') +
+        (ch.fracos && ch.fracos.length ? '<p class="aviso" style="margin:2px 0">Fracos: ' + esc(ch.fracos.join('; ')) + '</p>' : '') +
+        (ch.proximo ? '<p class="aviso" style="margin:2px 0">Próximo passo: ' + esc(ch.proximo) + '</p>' : '') +
+        ((ch.conceitos || []).length ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">' + ch.conceitos.map(function(n){ var c = n.nota >= 8 ? ['#e8f5ec', '#1e6b3a'] : n.nota >= 6 ? ['#fff6dc', '#8a6100'] : ['#fdecea', '#b3261e'];
+          return '<span style="font-size:12.5px;border-radius:999px;padding:2px 8px;background:' + c[0] + ';color:' + c[1] + '">' + esc(n.conceito) + ' <b>' + String(n.nota).replace('.', ',') + '</b>' + (n.antes !== null && n.antes !== undefined ? (n.nota > n.antes ? ' ↑' : n.nota < n.antes ? ' ↓' : '') : '') + '</span>'; }).join('') + '</div>' : '') + '</div>';
+    }).join('') + '</details>';
   $('estTurma').innerHTML = h;
   ligarPainelTurma($('estTurma'), disc, r);
   ligarTabelao($('estTurma'));
