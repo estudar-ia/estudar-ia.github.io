@@ -1615,7 +1615,7 @@ function desenharMsgsProf(discPre){
   el.querySelectorAll('[data-vpbt]').forEach(function(b){ b.addEventListener('click', function(){
     var id = b.dataset.vpbt, al = el.querySelector('[data-vpal="' + id + '"]'), op = el.querySelector('[data-vpop="' + id + '"]');
     b.disabled = true; b.textContent = 'Registrando…';
-    api('votarEnqueteProf', {recadoId: id, alunoId: al.value, opcao: Number(op.value)}).then(function(n){ MSGS.r = n; desenharMsgsProf(); })
+    api('votarEnqueteProf', {recadoId: id, alunoId: al.value, opcao: Number(op.value)}).then(function(n){ (MSGS.r.recados || []).forEach(function(x){ if(x.id === id) Object.assign(x, n); }); desenharMsgsProf(); })
       .catch(function(e){ b.disabled = false; b.textContent = 'Registrar voto'; erroGeral(e.message); });
   }); });
   el.querySelectorAll('[data-msgapagar]').forEach(function(b){ b.addEventListener('click', function(){
