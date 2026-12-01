@@ -1220,7 +1220,19 @@ function htmlAssinarGov(){
     '<div style="margin-top:8px"><b>2.</b> <a class="btn sec" style="display:inline-block;margin:0" href="https://assinador.iti.br/assinatura/index.xhtml" target="_blank" rel="noopener">Abrir o assinador gov.br ↗</a>' +
       '<div class="aviso" style="margin-top:3px">Entre com a sua conta gov.br, escolha o(s) PDF(s) baixado(s), posicione a assinatura, digite o código que chega no celular e baixe o(s) PDF(s) assinado(s).</div></div>' +
     '<div style="margin-top:8px"><b>3.</b> <label class="btn sec" style="margin:0;display:inline-block">📤 Enviar o(s) assinado(s)<input type="file" id="assVarios" accept="application/pdf" multiple class="oculto"></label>' +
-      '<div class="aviso" style="margin-top:3px">Um ou vários de uma vez: a plataforma reconhece qual é qual pelo nome, guarda cada um no lugar certo e, se for a RAD, já confere se tem todas as abas, as linhas e o total.</div><div id="assVolta">' + ASS_RESULT + '</div></div></div>';
+      '<div class="aviso" style="margin-top:3px">Um ou vários de uma vez: a plataforma reconhece qual é qual pelo nome, guarda cada um no lugar certo e, se for a RAD, já confere se tem todas as abas, as linhas e o total.</div><div id="assVolta">' + ASS_RESULT + '</div>' + htmlJustRad() + '</div></div>';
+}
+// "Mudou pontos no Excel?": a caixa aparece quando a RAD assinada não bate com a plataforma (ou se o docente quiser explicar);
+// a IA confere com as regras da CPPD e diz se concorda. A pontuação e o PDF do docente ficam sempre como ele mandou.
+var RAD_DIVERGE = false;
+function htmlJustRad(){
+  var j = PAC.justificativaRad, temAss = arqDo(3).some(function(a){ return a.nome === ASSINADOS[3].nome; });
+  if(!temAss && !j) return '';
+  var res = j ? '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:' + (j.concorda ? '#e8f5ec;color:#1e6b3a' : '#fff4e5;color:#8a4b00') + '"><b>' + (j.concorda ? '✓ A IA concordou com a sua mudança (pelas regras da CPPD) e aprendeu com ela' : 'ℹ Pelas regras da CPPD a IA viu de outro jeito, mas a sua pontuação foi mantida') + '</b> <span class="aviso">' + esc(j.em) + '</span><br>' + esc(j.explicacao) + '</div>' : '';
+  var caixa = '<div style="margin-top:4px"><div class="aviso">Escreva o que mudou e por quê. A IA confere com as regras da CPPD e os comprovantes. <b>A sua pontuação e o seu PDF ficam sempre como você mandou.</b></div>' +
+    '<textarea id="justRad" rows="3" maxlength="2000" placeholder="Ex.: no item X coloquei 4 pontos e não 2, porque…"></textarea><div class="botoes" style="margin-top:4px"><button type="button" class="mini" id="btJustRad">Enviar a explicação</button></div><div id="justRadMsg"></div></div>';
+  return '<div style="margin-top:10px;padding:8px 10px;border:1px solid ' + (RAD_DIVERGE ? '#e6c200;background:#fff8d6' : '#d8dee8;background:#fff') + ';border-radius:8px"><b>✏️ Mudou pontos da RAD fora da plataforma?</b>' +
+    (RAD_DIVERGE ? ' <span style="color:#8a4b00">A RAD assinada não bate com a plataforma: explique a mudança.</span>' + caixa : '<details style="margin-top:2px"><summary class="link" style="font-size:13.5px">explicar uma mudança</summary>' + caixa + '</details>') + res + '</div>';
 }
 function qualAssinado(nome){
   var s = String(nome || '');
@@ -1248,6 +1260,14 @@ function ligarAssinarGov(ok){
   };
   document.querySelectorAll('[data-baixarass]').forEach(function(b){ b.addEventListener('click', function(){ baixar([Number(b.dataset.baixarass)], b); }); });
   if($('btBaixarTodos')) $('btBaixarTodos').addEventListener('click', function(){ baixar([1, 3, 4].filter(function(n){ return pecaParaAssinar(n); }), this); });
+  if($('btJustRad')) $('btJustRad').addEventListener('click', function(){
+    var bt = this, just = ($('justRad').value || '').trim(), m = $('justRadMsg');
+    if(just.length < 8){ m.innerHTML = '<div class="erro">Escreva o que mudou e por quê.</div>'; return; }
+    bt.disabled = true; m.innerHTML = '<p class="carregando">A IA está conferindo a sua explicação com as regras da CPPD…</p>';
+    var ass = arqDo(3).filter(function(a){ return a.nome === ASSINADOS[3].nome; })[0];
+    (proprio() && ass ? drvBaixar(ass.id).then(function(b){ return bytesParaB64(b.bytes); }) : Promise.resolve('')).then(function(b64){ return api('progJustificarRad', {justificativa: just, dados: b64, mime: 'application/pdf'}); })
+      .then(function(){ RAD_DIVERGE = false; ok(); }).catch(function(e){ bt.disabled = false; m.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+  });
   var inp = $('assVarios'); if(!inp) return;
   inp.addEventListener('change', function(){
     var fs = Array.prototype.slice.call(this.files || []), volta = $('assVolta'), lab = inp.parentNode; if(!fs.length) return;
@@ -1262,7 +1282,9 @@ function ligarAssinarGov(ok){
         ASS_RESULT = '<div class="ok" style="margin-top:6px">✓ Guardado(s) na pasta do ciclo: ' + feitos.map(function(n){ return ASSINADOS[n].nome; }).join(', ') + '.</div>';
         if(feitos.indexOf(3) === -1) return;
         log(ASS_RESULT + '<p class="carregando">Conferindo a RAD assinada (todas as abas, cada linha e o total)…</p>');
-        return arquivosConferencia().then(function(a){ return apiConferir({etapa: 'rad', arquivos: a}, volta, 'Conferindo a RAD assinada…'); }).then(function(r){ ASS_RESULT += htmlRadConferida(r && r.rad); })
+        return arquivosConferencia().then(function(a){ return apiConferir({etapa: 'rad', arquivos: a}, volta, 'Conferindo a RAD assinada…'); }).then(function(r){ var rr = r && r.rad; ASS_RESULT += htmlRadConferida(rr);
+          var tP = rr ? parseFloat(String(rr.totalNoPdf || '').replace(',', '.')) : NaN;
+          RAD_DIVERGE = !!(rr && ((rr.linhas || []).some(function(l){ return l.presente && !l.confere; }) || (isFinite(tP) && Math.abs(tP - Number(rr.totalPlataforma)) >= 0.05))); })
           .catch(function(e){ ASS_RESULT += '<div class="erro">A RAD foi guardada, mas a conferência dela falhou agora: ' + esc(e.message) + ' (ela roda de novo em "Avaliar se está tudo certo").</div>'; });
       }).then(function(){ ok(); })
       .catch(function(e){ lab.style.opacity = ''; lab.style.pointerEvents = ''; inp.value = ''; log('<div class="erro">Não consegui enviar: ' + esc(e.message) + '</div>'); });
@@ -1273,10 +1295,10 @@ function desenharPacote(){
   var nomesArea = {doc: 'Docência', ori: 'Orientações', out: 'Outras acadêmicas', art: 'Artísticas', comp: 'Complementares', ext: 'Extensão', pes: 'Pesquisa'};
   var passo = function(n, tit, conteudo, botoes){ return '<div class="item"><div><b>' + n + ' · ' + tit + '</b><div style="margin-top:3px">' + conteudo + '</div></div><div class="botoes" style="margin:0">' + (botoes || '') + '</div></div>'; };
   b.innerHTML = '<h2>📦 Pacote para a CCO</h2><p class="aviso" style="margin-top:0">Tudo vai para <a href="' + esc(p.pasta) + '" target="_blank" rel="noopener">a pasta do ciclo no seu Drive</a>, numerado como o SUAP pede. Depois é só assinar pelo gov.br e mandar para a CCO.</p>' +
-    passo(1, 'Folha de protocolo', linkArq(1) + '<div class="grade" style="margin-top:4px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div><label>CPF (não fica guardado)</label><input id="protCpf" placeholder="000.000.000-00" autocomplete="off"></div><div><label>Data</label><input id="protData" value="' + new Date().toLocaleDateString('pt-BR') + '"></div><div><label>Local</label><input id="protLocal" value="' + esc(({VA: 'Valença', MA: 'Rio de Janeiro', MG: 'Rio de Janeiro', NI: 'Nova Iguaçu', NF: 'Nova Friburgo', PE: 'Petrópolis', IT: 'Itaguaí', AR: 'Angra dos Reis'}[p.perfil.campus] || 'Valença') + ' - RJ') + '"></div></div><div class="aviso">Modelo oficial da CPPD com "Progressão/Promoção" marcado. Abra no Word, confira, salve em PDF, assine pelo gov.br e envie abaixo. Para o CPF ir no documento, digite acima (ele não é guardado na plataforma).</div>' + htmlAssinado(1), '<button type="button" id="btProt">Gerar folha</button>') +
+    passo(1, 'Folha de protocolo', linkArq(1) + '<div class="grade" style="margin-top:4px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div><label>CPF (não fica guardado)</label><input id="protCpf" placeholder="000.000.000-00" autocomplete="off"></div><div><label>Data</label><input id="protData" value="' + new Date().toLocaleDateString('pt-BR') + '"></div><div><label>Local</label><input id="protLocal" value="' + esc(({VA: 'Valença', MA: 'Rio de Janeiro', MG: 'Rio de Janeiro', NI: 'Nova Iguaçu', NF: 'Nova Friburgo', PE: 'Petrópolis', IT: 'Itaguaí', AR: 'Angra dos Reis'}[p.perfil.campus] || 'Valença') + ' - RJ') + '"></div></div><div class="aviso">Modelo oficial da CPPD com "Progressão/Promoção" marcado. Para o CPF ir no documento, digite acima (ele não é guardado na plataforma). Para assinar, use o quadro <b>✍ Assinar no gov.br</b>, abaixo.</div>', '<button type="button" id="btProt">Gerar folha</button>') +
     passo(2, 'Portaria da última progressão', linkArq(2) + ' <span class="aviso">(na 1ª progressão, o termo de posse)</span>', '<label class="btn sec" style="margin:0;color:var(--navy);font-size:14px">📤 Enviar<input type="file" id="arqPortaria" accept="application/pdf,image/*" class="oculto"></label>') +
-    passo(3, 'Planilha RAD preenchida', linkArq(3) + '<div class="aviso">Total ' + num(p.resumo.total) + ' · nota ' + p.resumo.nota + '. Confira a planilha (✏️ editar no Google Planilhas), depois clique em <b>📄 Gerar PDF</b>: a plataforma junta <b>todas as abas</b> num PDF só. Assine esse PDF pelo gov.br e envie abaixo.</div><div id="radPdfMsg"></div>' + htmlAssinado(3), '<button type="button" id="btRad">Gerar planilha</button>' + (arqDo(3).some(function(a){ return /\.xlsx$/i.test(a.nome); }) ? '<button type="button" class="sec" id="btRadPdf">📄 Gerar PDF (todas as abas)</button>' : '')) +
-    passo(4, 'Comprovantes da RAD (um PDF, na ordem da planilha)', linkArq(4) + '<div class="aviso">' + (p.comprovantes.length ? p.comprovantes.length + ' arquivo(s): ' + p.comprovantes.map(function(c){ return nomesArea[c.area] + ': ' + esc(c.nome); }).join(' · ') : 'nenhum comprovante ainda') + '</div>' + htmlAssinado(4), p.comprovantes.length ? '<button type="button" id="btComp">Montar PDF</button>' : '') +
+    passo(3, 'Planilha RAD preenchida', linkArq(3) + '<div class="aviso">Total ' + num(p.resumo.total) + ' · nota ' + p.resumo.nota + '. Confira a planilha (✏️ editar no Google Planilhas). Para assinar, use o quadro <b>✍ Assinar no gov.br</b>, abaixo: ele já gera o PDF com <b>todas as abas</b>.</div><div id="radPdfMsg"></div>', '<button type="button" id="btRad">Gerar planilha</button>' + (arqDo(3).some(function(a){ return /\.xlsx$/i.test(a.nome); }) ? '<button type="button" class="sec" id="btRadPdf">📄 Gerar PDF (todas as abas)</button>' : '')) +
+    passo(4, 'Comprovantes da RAD (um PDF, na ordem da planilha)', linkArq(4) + '<div class="aviso">' + (p.comprovantes.length ? p.comprovantes.length + ' arquivo(s): ' + p.comprovantes.map(function(c){ return nomesArea[c.area] + ': ' + esc(c.nome); }).join(' · ') : 'nenhum comprovante ainda') + '</div>', p.comprovantes.length ? '<button type="button" id="btComp">Montar PDF</button>' : '') +
     passo(5, 'Avaliação de desempenho e parecer (formulário da CCO)', linkArq(5) + '<div class="aviso">Formulário oficial com a sua identificação, a comissão e a chefia já escritos. As notas e o parecer ficam para a CCO.</div>', cco.filter(function(c){ return c.nome; }).length === 3 ? '<button type="button" id="btCco">Preencher formulário</button>' : '<span class="aviso">escolha os 3 membros da CCO acima</span>') + faltasCCO() +
     passo(6, 'Ata da reunião da CCO (modelo pré-preenchido)', linkArq(6) + '<div style="margin-top:4px;max-width:200px"><label>Data da reunião</label><input id="dataAta" placeholder="dd/mm/aaaa"></div>', cco.filter(function(c){ return c.nome; }).length === 3 ? '<button type="button" id="btAta">Gerar ata</button>' : '') +
     htmlAssinarGov() +
