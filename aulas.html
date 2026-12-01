@@ -954,8 +954,16 @@ function abrirAluno(){
     if(qp.get('aba') === 'desemp'){ abaAluno('desemp'); history.replaceState(null, '', location.pathname); }   // volta do "explicar para um colega"
     if(qp.get('trilha')){ var idTr = qp.get('trilha'); history.replaceState(null, '', location.pathname); abrirAulaTrilha(idTr); }   // o tutor (chat) sugeriu uma aula em trilha
     if(qp.get('recado') && qp.get('p')){
-      api('marcarRecadosLidos', {itens: [{professorId: qp.get('p'), ids: [qp.get('recado')]}]}).catch(function(){});
+      var recAbrir = qp.get('recado');
+      api('marcarRecadosLidos', {itens: [{professorId: qp.get('p'), ids: [recAbrir]}]}).catch(function(){});
       history.replaceState(null, '', location.pathname);
+      var nRec = 0, tentaRec = function(){
+        var tem = MINHAS_LISTA.some(function(m){ return (m.recados || []).some(function(r){ return r.id === recAbrir; }); });
+        if(!tem){ if(++nRec < 40) setTimeout(tentaRec, 500); return; }
+        abrirMensagens();
+        setTimeout(function(){ var x = document.querySelector('[data-recado="' + recAbrir + '"]'); if(x){ x.scrollIntoView({behavior: 'smooth', block: 'center'}); x.style.outline = '3px solid #E8B923'; x.style.borderRadius = '10px'; setTimeout(function(){ x.style.outline = ''; }, 4000); } }, 400);
+      };
+      tentaRec();
     }
   }catch(e){}
   if(!timerAbertas){
@@ -1332,7 +1340,7 @@ function desenharMsgsAluno(){
   el.innerHTML = cabMsgs() + '<div class="caixa"><h2 style="margin-top:0">✉️ Mensagens dos professores</h2>' +
     (grupos.length ? grupos.map(function(m){
       return '<p class="grupoTitulo">' + esc(m.nome) + '</p>' + m.recados.map(function(r){
-        return '<div class="msgItem' + (r.lido ? '' : ' nova') + '">' + (r.lido ? '' : '<span class="tag t-err">nova</span> ') + '<span class="aviso">' + esc(r.em) + ' · fica até ' + esc(String(r.expira || '').slice(0, 5)) + '</span><br>' + (r.enquete ? '📊 <b>Enquete:</b> ' : '') + esc(r.texto).replace(/\n/g, '<br>') +
+        return '<div class="msgItem' + (r.lido ? '' : ' nova') + '" data-recado="' + esc(r.id) + '">' + (r.lido ? '' : '<span class="tag t-err">nova</span> ') + '<span class="aviso">' + esc(r.em) + ' · fica até ' + esc(String(r.expira || '').slice(0, 5)) + '</span><br>' + (r.enquete ? '📊 <b>Enquete:</b> ' : '') + esc(r.texto).replace(/\n/g, '<br>') +
           (r.enquete ? htmlEnqueteAluno(r, m.professorId) : '') +
           (r.tipo === 'notas' ? '<div class="botoes" style="margin-top:6px"><button type="button" class="mini" data-vercorrecao>Ver minha correção</button></div>' : '') + '</div>';
       }).join('');
