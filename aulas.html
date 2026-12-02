@@ -4893,7 +4893,7 @@ function abrirNotas(){
         (et.aulasNumeros.length ? ' · exercícios das aulas ' + esc(et.aulasNumeros.join(', ')) : '') + '</p>';
       if(!itens.length) return t + '<p class="aviso">Nenhum item com valor nesta etapa. Ajuste em Disciplinas → Editar.</p></div>';
       t += '<div class="tabelaBox"><table class="tabNotas"><thead><tr><th>Aluno</th>' + itens.map(function(x){
-        return '<th>' + esc(x.it.nome) + '<br><span style="font-weight:normal;text-transform:none">vale ' + nota10(x.it.valor) + '</span></th>';
+        return '<th>' + esc(x.it.nome) + '<br><span style="font-weight:normal;text-transform:none">vale ' + nota10(x.it.valor) + ' · pontos de 0 a ' + nota10(x.it.valor) + '</span></th>';
       }).join('') + '<th>' + esc(et.nome) + '</th></tr></thead><tbody>' +
         r.alunos.map(function(al){
           var n = cp.porAluno[al.id].etapas[k];
@@ -4901,15 +4901,16 @@ function abrirNotas(){
             var v = n.itens[x.j], dica = [];
             if(v.situacao) dica.push(v.situacao);
             if(v.ajustada && v.automatica !== null) dica.push('automática: ' + nota10(v.automatica));
-            return '<td><input type="number" min="0" max="10" step="0.1" class="notaInp" data-et="' + k + '" data-item="' + esc(x.it.id) + '" data-aluno="' + esc(al.id) + '"' +
-              ' data-auto="' + (v.automatica === null ? '' : v.automatica) + '" data-orig="' + (v.nota === null ? '' : v.nota) + '" value="' + (v.nota === null ? '' : v.nota) + '"' +
+            var pts = function(n){ return n === null || n === undefined ? '' : Math.round(n * x.it.valor / 10 * 100) / 100; };
+            return '<td><input type="number" min="0" max="' + x.it.valor + '" step="0.05" class="notaInp" data-et="' + k + '" data-item="' + esc(x.it.id) + '" data-aluno="' + esc(al.id) + '" data-valor="' + x.it.valor + '"' +
+              ' data-auto="' + pts(v.automatica) + '" data-orig="' + pts(v.nota) + '" value="' + pts(v.nota) + '"' +
               ' placeholder="—" title="' + esc(dica.join(' · ')) + '" aria-label="' + esc(x.it.nome + ' de ' + al.nome) + '">' +
               (v.provisoria ? '<span class="tag t-warn" title="provisória">*</span>' : '') + (v.ajustada ? '<span class="tag t-azul" title="nota lançada/ajustada por você">✎</span>' : '') +
               (v.abaixo ? '<span class="tag t-err" title="abaixo da presença mínima">!</span>' : '') + '</td>';
           }).join('') + '<td><span class="nota n' + classe(n.nota * 10) + '">' + nota10(n.nota) + (n.parcial ? '*' : '') + '</span></td></tr>';
         }).join('') + '</tbody></table></div>' +
         '<div class="botoes"><button type="button" class="mini" data-salvaretapa="' + k + '">Salvar notas da ' + esc(et.nome) + '</button><span class="aviso" data-msgetapa="' + k + '"></span></div>' +
-        '<p class="aviso" style="margin-top:8px">Notas de 0 a 10. Prova do Prova por IA e exercícios em aula vêm automáticos; digite para ajustar e apague o campo para voltar ao automático. ' +
+        '<p class="aviso" style="margin-top:8px"><b>Digite os pontos de cada item</b>, de 0 até o valor dele (ex.: num trabalho que vale 5, a nota máxima é 5). A nota da etapa é a <b>soma</b> dos itens. Prova do Prova por IA e exercícios em aula vêm automáticos (já convertidos em pontos); digite para ajustar e apague o campo para voltar ao automático. ' +
         '✎ = lançada por você · * = provisória · ! = abaixo da presença mínima. Passe o mouse para ver detalhes.</p></div>';
       return t;
     }).join('');
@@ -4942,11 +4943,15 @@ function abrirNotas(){
       var k = b.dataset.salvaretapa, msg = c.querySelector('[data-msgetapa="' + k + '"]');
       var notas = Array.prototype.filter.call(c.querySelectorAll('.notaInp[data-et="' + k + '"]'), function(inp){ return String(inp.value) !== String(inp.dataset.orig); })
         .map(function(inp){
-          var v = String(inp.value).replace(',', '.');
+          var v = String(inp.value).replace(',', '.'), val = Number(inp.dataset.valor) || 10;
           // igual ao automático: não precisa guardar ajuste
-          if(v !== '' && inp.dataset.auto !== '' && Number(v) === Number(inp.dataset.auto)) v = '';
-          return {itemId: inp.dataset.item, alunoId: inp.dataset.aluno, nota: v};
+          if(v !== '' && inp.dataset.auto !== '' && Math.abs(Number(v) - Number(inp.dataset.auto)) < 0.005) v = '';
+          if(v !== '' && Number(v) > val + 1e-9) return {erro: 'Nota acima do valor do item (máximo ' + nota10(val) + ').'};
+          // pontos → escala de 0 a 10 (é como fica guardado)
+          return {itemId: inp.dataset.item, alunoId: inp.dataset.aluno, nota: v === '' ? '' : String(Math.round(Number(v) * 10 / val * 10000) / 10000)};
         });
+      var errNota = notas.filter(function(n){ return n.erro; })[0];
+      if(errNota){ msg.textContent = errNota.erro; return; }
       if(!notas.length){ msg.textContent = 'Nenhuma nota alterada.'; return; }
       b.disabled = true; msg.textContent = 'Salvando…';
       api('salvarNotasItens', {disciplinaId: notasDisc, notas: notas}).then(abrirNotas)
@@ -6135,10 +6140,11 @@ function desenharEtapas(){
       '<div style="margin:2px 0 6px;font-size:14px"><label>Ou escreva o que cai <span class="aviso">(vale também para os temas que ainda vão surgir)</span><input type="text" data-c="assuntos" value="' + esc(e.assuntos || '') + '" placeholder="ex.: água, pH e acidez, carboidratos" style="width:100%;margin-top:3px"></label></div>' +
       '<table class="itensEd"><tbody>' + e.itens.map(function(it, j){
         return '<tr data-it="' + j + '"><td><select data-t="tipo" aria-label="Tipo">' + ['prova', 'trabalho', 'aulas'].map(function(t){ return '<option value="' + t + '"' + (it.tipo === t ? ' selected' : '') + '>' + NOMES_TIPO[t] + '</option>'; }).join('') + '</select></td>' +
-          '<td><input type="text" data-t="nome" value="' + esc(it.nome) + '" aria-label="Nome do item"></td>' +
+          '<td><input type="text" data-t="nome" value="' + esc(it.nome) + '" aria-label="Título do item" title="título que aparece na tela de notas (ex.: Trabalho de embutidos)" placeholder="título, ex.: Trabalho de embutidos" style="min-width:190px"></td>' +
           '<td style="white-space:nowrap"><input type="number" min="0" max="10" step="0.5" data-t="valor" value="' + esc(it.valor) + '" aria-label="Valor" style="width:70px"> <span class="aviso">pontos</span></td>' +
           '<td><button type="button" class="secundario mini" data-tirarit="' + i + '|' + j + '" aria-label="Remover item">×</button></td></tr>';
       }).join('') + '</tbody></table>' +
+      '<p class="aviso" style="margin:4px 0 0">Dê um <b>título</b> a cada item (ex.: "Trabalho de embutidos", "Lista de exercícios 2"): é ele que aparece na tela de notas. A nota da etapa é a soma dos pontos dos itens.</p>' +
       '<div class="linha" style="border:0;padding:6px 0 0"><button type="button" class="secundario mini" data-maisit="' + i + '">+ Item</button>' +
       '<span>Total: <b' + (Math.abs(soma - 10) > 0.01 ? ' style="color:#c62828"' : '') + '>' + nota10(soma) + '</b> de 10' + (Math.abs(soma - 10) > 0.01 ? ' <span class="tag t-warn">precisa somar 10</span>' : '') + '</span></div></div>';
   }).join('') + avisoTemasSemProva() +
@@ -6695,7 +6701,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 </script>
 <script src="cabecalho.js?v=7"></script>
 <script src="ajuda.js?v=8"></script>
-<script src="avisos.js?v=6"></script>
+<script src="avisos.js?v=7"></script>
 <script src="chat.js?v=5"></script>
 </body>
 </html>

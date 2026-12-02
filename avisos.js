@@ -127,8 +127,15 @@
         var t = $('avChatTxt').value.trim(), b = this; if (t.length < 3) return;
         var l = lerConversa(); l.push({ papel: 'eu', texto: t }); gravarConversa(l); $('avChatTxt').value = ''; desenharChat();
         b.disabled = true; b.textContent = 'O Claude está pensando…'; msgChat('');
-        chamar('conversaMudanca', { mensagens: l, contexto: ctx }).then(function (r) { var l2 = lerConversa(); l2.push({ papel: 'ia', texto: r.resposta }); gravarConversa(l2); desenharChat(); })
-          .catch(function (e) { msgChat(e.message, true); }).then(function () { b.disabled = false; b.textContent = 'Enviar'; });
+        // o Claude leva de 30 s a alguns minutos: a página pergunta de novo até a resposta chegar (o mesmo pedido não dispara de novo)
+        var tent = 0, perguntar = function () {
+          return chamar('conversaMudanca', { mensagens: l, contexto: ctx }).then(function (r) {
+            if (r && r.aguardando && ++tent <= 30) { b.textContent = 'O Claude está pensando… (' + Math.max(1, Math.round(tent * 0.5)) + ' min)'; return new Promise(function (ok) { setTimeout(ok, 3000); }).then(perguntar); }
+            if (r && r.aguardando) throw new Error('O Claude está demorando mais que o normal. Clique em Enviar de novo daqui a pouco: a resposta pronta é aproveitada.');
+            var l2 = lerConversa(); l2.push({ papel: 'ia', texto: r.resposta }); gravarConversa(l2); desenharChat();
+          });
+        };
+        perguntar().catch(function (e) { msgChat(e.message, true); }).then(function () { b.disabled = false; b.textContent = 'Enviar'; });
       });
       $('avImplementar').addEventListener('click', function () {
         var l = lerConversa(), b = this;
