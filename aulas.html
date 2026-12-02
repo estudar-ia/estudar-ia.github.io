@@ -4907,7 +4907,7 @@ function abrirNotas(){
               ' placeholder="—" title="' + esc(dica.join(' · ')) + '" aria-label="' + esc(x.it.nome + ' de ' + al.nome) + '">' +
               (v.provisoria ? '<span class="tag t-warn" title="provisória">*</span>' : '') + (v.ajustada ? '<span class="tag t-azul" title="nota lançada/ajustada por você">✎</span>' : '') +
               (v.abaixo ? '<span class="tag t-err" title="abaixo da presença mínima">!</span>' : '') + '</td>';
-          }).join('') + '<td><span class="nota n' + classe(n.nota * 10) + '">' + nota10(n.nota) + (n.parcial ? '*' : '') + '</span></td></tr>';
+          }).join('') + '<td data-totaletapa="1"><span class="nota n' + classe(n.nota * 10) + '">' + nota10(n.nota) + (n.parcial ? '*' : '') + '</span></td></tr>';
         }).join('') + '</tbody></table></div>' +
         '<div class="botoes"><button type="button" class="mini" data-salvaretapa="' + k + '">Salvar notas da ' + esc(et.nome) + '</button><span class="aviso" data-msgetapa="' + k + '"></span></div>' +
         '<p class="aviso" style="margin-top:8px"><b>Digite os pontos de cada item</b>, de 0 até o valor dele (ex.: num trabalho que vale 5, a nota máxima é 5). A nota da etapa é a <b>soma</b> dos itens. Prova do Prova por IA e exercícios em aula vêm automáticos (já convertidos em pontos); digite para ajustar e apague o campo para voltar ao automático. ' +
@@ -4938,6 +4938,15 @@ function abrirNotas(){
     c.querySelectorAll('.notaInp').forEach(function(inp){ inp.addEventListener('input', function(){
       var mudou = String(inp.value) !== String(inp.dataset.orig);
       inp.classList.toggle('mudou', mudou);
+      // a nota da etapa soma na hora (sem salvar): pontos digitados; campo vazio = volta ao automático
+      var trL = inp.closest('tr'), cel = trL && trL.querySelector('[data-totaletapa]');
+      if(cel && inp.dataset.et !== undefined){
+        var soma = 0, falta = false;
+        trL.querySelectorAll('.notaInp[data-et]').forEach(function(x){ var v = String(x.value).replace(',', '.'); if(v === '') v = x.dataset.auto; if(v === '' || v === undefined) falta = true; else soma += Number(v) || 0; });
+        soma = Math.round(soma * 100) / 100;
+        var algumMudou = Array.prototype.some.call(trL.querySelectorAll('.notaInp[data-et]'), function(x){ return String(x.value) !== String(x.dataset.orig); });
+        cel.innerHTML = '<span class="nota n' + classe(soma * 10) + '">' + nota10(soma) + (falta ? '*' : '') + '</span>' + (algumMudou ? '<div class="aviso" style="font-size:11px">não salva</div>' : '');
+      }
     }); });
     c.querySelectorAll('[data-salvaretapa]').forEach(function(b){ b.addEventListener('click', function(){
       var k = b.dataset.salvaretapa, msg = c.querySelector('[data-msgetapa="' + k + '"]');
