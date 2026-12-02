@@ -2459,6 +2459,9 @@ function abrirEntrega(entregaId){
         (e.confirmada ? '<button type="button" class="secundario" id="eDesfazer">↩ Voltar para nota provisória</button>' : '') + '</div>' +
       '<div id="eMsg"></div></div>';
     el.innerHTML = h;
+    // quadro de mensagens DESTA prova: guardado agora porque a IA pode demorar e, se o professor abrir
+    // outra prova (ou voltar à lista) antes da resposta, $('eMsg') já não existe e a página dava erro
+    var caixaMsg = $('eMsg');
     el.querySelectorAll('.fotosGrandes img').forEach(function(img){ img.addEventListener('click', function(){ ampliar(img.src); }); });
     el.querySelectorAll('[data-simrig]').forEach(function(b){ b.addEventListener('click', function(){
       var n = Number(b.dataset.simrig);
@@ -2487,8 +2490,8 @@ function abrirEntrega(entregaId){
         e.status = 'corrigida'; e.confirmada = !!r.confirmada; e.confirmadaEm = r.confirmadaEm || '';
         if($('eEnvio')) $('eEnvio').innerHTML = tagEnvio(e, e.prova.resultadosLiberados);
         atualizarTopoProvas();
-        $('eMsg').innerHTML = '<div class="ok">Salvo. Nota final: ' + nota10(r.notaFinal) + (r.confirmada ? ' (definitiva' + (e.prova.resultadosLiberados ? '; o aluno foi avisado no celular).' : '; o aluno vê quando você liberar a correção para a turma).') : e.prova.resultadosLiberados ? ' (provisória; o aluno já vê).' : ' (provisória; a correção ainda está oculta para a turma).') + ' Clique em Atualizar na lista para ver a tabela nova.</div>';
-      }).catch(function(x){ bt.disabled = false; $('eMsg').innerHTML = '<div class="erro">' + esc(x.message) + '</div>'; });
+        caixaMsg.innerHTML = '<div class="ok">Salvo. Nota final: ' + nota10(r.notaFinal) + (r.confirmada ? ' (definitiva' + (e.prova.resultadosLiberados ? '; o aluno foi avisado no celular).' : '; o aluno vê quando você liberar a correção para a turma).') : e.prova.resultadosLiberados ? ' (provisória; o aluno já vê).' : ' (provisória; a correção ainda está oculta para a turma).') + ' Clique em Atualizar na lista para ver a tabela nova.</div>';
+      }).catch(function(x){ bt.disabled = false; caixaMsg.innerHTML = '<div class="erro">' + esc(x.message) + '</div>'; });
     }
     $('eConf').addEventListener('click', function(){ salvar(true, this); });
     $('eSalvar').addEventListener('click', function(){ salvar(false, this); });
@@ -2497,14 +2500,14 @@ function abrirEntrega(entregaId){
       if(!window.confirm('Voltar a nota de ' + e.alunoNome + ' para PROVISÓRIA? Os pontos e comentários ficam como estão. O aluno não recebe aviso; se ainda estiver no prazo, ele volta a poder pedir vista.')) return;
       bd.disabled = true;
       api('voltarParaProvisoria', {entregaId: entregaId}).then(function(){ abrirEntrega(entregaId); atualizarTopoProvas(); })
-        .catch(function(x){ bd.disabled = false; $('eMsg').innerHTML = '<div class="erro">' + esc(x.message) + '</div>'; });
+        .catch(function(x){ bd.disabled = false; caixaMsg.innerHTML = '<div class="erro">' + esc(x.message) + '</div>'; });
     });
     $('eRecorr').addEventListener('click', function(){
       var b = this;
       if(b.dataset.conf !== '1'){ b.dataset.conf = '1'; b.textContent = 'Confirmar: refazer a correção (apaga os ajustes)'; return; }
-      b.disabled = true; $('eMsg').innerHTML = '<p class="carregando">Corrigindo com a IA… (até 2 minutos)</p>';
+      b.disabled = true; caixaMsg.innerHTML = '<p class="carregando">Corrigindo com a IA… (até 2 minutos)</p>';
       api('corrigirEntregaProf', {entregaId: entregaId}).then(function(){ abrirEntrega(entregaId); })
-        .catch(function(x){ b.disabled = false; $('eMsg').innerHTML = '<div class="erro">' + esc(x.message) + '</div>'; });
+        .catch(function(x){ b.disabled = false; caixaMsg.innerHTML = '<div class="erro">' + esc(x.message) + '</div>'; });
     });
     el.scrollIntoView({behavior:'smooth', block:'start'});
   }).catch(function(x){ el.innerHTML = '<div class="caixa"><p class="erro">' + esc(x.message) + '</p></div>'; });
