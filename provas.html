@@ -124,8 +124,8 @@
   .qEdit{border:2px solid var(--linha);border-radius:14px;padding:12px 14px;margin-bottom:12px;background:#fbfcfe}
   .folhaTela{background:#e9edf4;padding:16px;border-radius:12px;overflow-x:auto;margin-top:10px}
   .folhaTela .folha{max-width:800px;margin:0 auto;padding:34px 44px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
-  .ajQ{font-family:inherit;background:var(--bloco);border:2px dashed var(--linha);border-radius:10px;padding:8px 10px;margin:-6px 0 24px}
-  .ajQ label,.ajQ textarea,.ajQ button{font-family:Arial,Helvetica,sans-serif}
+  .ajusteQ{display:block;width:auto;height:auto;font-family:inherit;background:var(--bloco);border:2px dashed var(--linha);border-radius:10px;padding:8px 10px;margin:-6px 0 24px}
+  .ajusteQ label,.ajusteQ textarea,.ajusteQ button{font-family:Arial,Helvetica,sans-serif}
   .figsEdit{display:flex;flex-direction:column;gap:10px;margin:8px 0 10px}
   .figEdit{border:1px solid var(--linha);border-radius:10px;padding:8px;background:#fff;text-align:center}
   .figEdit svg{max-width:100%;height:auto}
@@ -1921,7 +1921,7 @@ function desenharGerador(aviso){
     '<div class="folhaTela"><div class="folha">' + topoFolha(dadosFolhaGER()) +
       d.questoes.map(function(q, i){
         return htmlQuestaoFolha(q, i, cont, {gabarito: true, avisos: true}) +
-          '<div class="ajQ"><label class="rot" for="gvAj' + i + '">Ajuste na questão ' + (i + 1) + '</label><textarea id="gvAj' + i + '" style="min-height:44px" placeholder="ex.: troque o produto por iogurte; o gráfico deve mostrar 3 temperaturas; o item b está ambíguo"></textarea>' +
+          '<div class="ajusteQ"><label class="rot" for="gvAj' + i + '">Ajuste na questão ' + (i + 1) + '</label><textarea id="gvAj' + i + '" style="min-height:44px" placeholder="ex.: troque o produto por iogurte; o gráfico deve mostrar 3 temperaturas; o item b está ambíguo"></textarea>' +
           '<div class="botoes" style="margin-top:6px"><button type="button" class="mini" data-ajq="' + i + '">Pedir ajuste à IA</button>' +
           (i ? '<button type="button" class="secundario mini" data-subirq="' + i + '">↑ Subir</button>' : '') +
           '<button type="button" class="secundario mini" data-tiraq="' + i + '">Remover questão</button></div></div>';
@@ -1958,7 +1958,7 @@ function desenharGerador(aviso){
   }
   $('gvAjGeralBt').addEventListener('click', function(){ pedirAjuste(-1, $('gvAjGeral').value, this, $('gvMsg')); });
   el.querySelectorAll('[data-ajq]').forEach(function(b){ b.addEventListener('click', function(){
-    var i = Number(b.dataset.ajq), box = b.closest('.ajQ'), m = box.querySelector('.ajMsg') || box.appendChild(document.createElement('div'));
+    var i = Number(b.dataset.ajq), box = b.closest('.ajusteQ'), m = box.querySelector('.ajMsg') || box.appendChild(document.createElement('div'));
     m.className = 'ajMsg';
     pedirAjuste(i, $('gvAj' + i).value, b, m);
   }); });
