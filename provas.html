@@ -233,6 +233,13 @@
   details.ajuda>div{position:absolute;z-index:60;top:19px;left:-10px;width:300px;max-width:78vw;margin:0;background:#fff;color:var(--navy);
     border:1px solid var(--linha,#d9dee8);border-left:4px solid var(--menu);border-radius:8px;box-shadow:0 8px 24px rgba(14,42,92,.18);
     padding:10px 12px;font-size:13px;line-height:1.5;font-weight:normal;text-transform:none;letter-spacing:0;text-align:left;white-space:normal}
+.painelCorr{border:1px solid var(--borda,#d6dbe6);border-radius:10px;padding:10px 12px;margin:10px 0 4px;background:#f7f9fd}
+.painelCorr .pcTit{font-weight:700;margin-bottom:6px}
+.painelCorr .pcLinha{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0;font-size:14px}
+.painelCorr .pcLinha label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+.painelCorr .pcNum{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#1d3d8f;color:#fff;font-size:12px;font-weight:700;flex-shrink:0}
+.painelCorr .pcAtalhos{display:inline-flex;flex-wrap:wrap;gap:4px}
+.painelCorr select{max-width:100%;font-size:14px;padding:4px 6px}
 </style>
 <style>
   input[type=number]{-moz-appearance:textfield;appearance:textfield}
@@ -2045,7 +2052,7 @@ function abrirEntregas(provaId){
       '<div class="tabelaBox"><table class="tabEntregas"><thead><tr><th class="colAluno" title="marque para corrigir de novo ou pedir a 2ª opinião só destas">Aluno</th><th>Situação</th><th>Enviado ao aluno</th><th>Visto pelo aluno</th><th>Nota IA</th><th>Nota final</th><th></th></tr></thead><tbody>' +
       r.alunos.map(function(a, i){
         var e = a.entrega;
-        return '<tr><td class="colAluno"><div class="alunoCel">' + (e && e.status === 'corrigida' && !e.naFilaRecorr && !e.grupoDe ? '<input type="checkbox" data-marcarecorr="' + esc(e.id) + '" style="width:17px;height:17px;flex-shrink:0" aria-label="marcar ' + esc(a.nome) + '">' : '<span style="width:17px;flex-shrink:0"></span>') +
+        return '<tr><td class="colAluno"><div class="alunoCel">' + (e && e.status === 'corrigida' && !e.naFilaRecorr && !e.grupoDe ? '<input type="checkbox" data-marcarecorr="' + esc(e.id) + '"' + (e.segunda && e.segunda.divergencias ? ' data-div="1"' : '') + ' style="width:17px;height:17px;flex-shrink:0" aria-label="marcar ' + esc(a.nome) + '">' : '<span style="width:17px;flex-shrink:0"></span>') +
           '<div><b class="nomeCurto" title="' + esc(a.nome) + '">' + esc(nomeCurto(a.nome)) + '</b>' +
           (e && e.corrigidaEm ? '<br><span class="aviso linhaCorr" title="1ª correção: ' + esc(e.corrigidaEm) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + '">1ª ' + esc(semAno(e.corrigidaEm)) + (e.modeloIA ? ' · ' + esc(e.modeloIA) : '') + (e.notaIa !== null && e.notaIa !== undefined ? ' · <b>' + nota10(e.notaIa) + '</b>' : '') + '</span>' : '') +
           (e && e.segunda ? '<br>' + linhaSegunda(e.segunda, e.id) : '') +
@@ -2058,13 +2065,15 @@ function abrirEntregas(provaId){
           '<td><span class="botoes" style="margin:0;flex-wrap:nowrap">' + (e ? '<button type="button" class="mini" data-abrir="' + esc(e.id) + '">Abrir</button>' : '') +
           (e && !e.grupoDe && e.paginas && (r.prova.emGrupo || (e.grupo && e.grupo.length)) ? '<button type="button" class="secundario mini" data-grupo="' + esc(e.id) + '" title="prova em grupo: esta folha também é de outros alunos">👥 Grupo</button>' : '') +
           (e && e.grupoDe ? '' : '<button type="button" class="secundario mini" data-enviarpor="' + i + '">' + (e ? 'Trocar fotos' : 'Enviar fotos') + '</button>') + '</span></td></tr>';
-      }).join('') + '</tbody></table></div><div class="botoes"><button type="button" class="secundario mini" id="btAtualEnt">Atualizar</button>' +
-      (r.alunos.some(function(a){ return a.entrega; }) ? '<button type="button" class="secundario mini" id="btRecorrMarcadas" disabled>Corrigir de novo só as marcadas</button>' +
-        '<button type="button" class="secundario mini" id="btRecorrTodas">Corrigir todas de novo (usa a leitura já feita)</button>' +
-        '<button type="button" class="secundario mini" id="btRelerTodas">Reler as fotos e corrigir de novo</button>' +
-        '<button type="button" class="secundario mini" id="btSegMarcadas" disabled>🔍 Segunda opinião nas marcadas</button>' +
-        '<button type="button" class="secundario mini" id="btSegTodas">🔍 Segunda opinião em todas</button>' +
-        '<details class="ajuda"><summary aria-label="O que é isto?">?</summary><div><b>Corrigir todas de novo</b> refaz só a avaliação, com o gabarito, o rigor e as ocorrências atuais, usando a leitura da folha que a IA já fez (e que você pode ter arrumado). É o jeito mais estável: a mesma resposta dá a mesma nota. ' +
+      }).join('') + '</tbody></table></div>' +
+      (r.alunos.some(function(a){ return a.entrega; }) ? '<div class="painelCorr"><div class="pcTit">🔄 Corrigir de novo</div>' +
+        '<div class="pcLinha"><span class="pcNum">1</span><b>Quais provas:</b> <label><input type="radio" name="pcQuais" value="todas" checked> Todas as corrigidas</label> <label><input type="radio" name="pcQuais" value="marcadas"> Só as marcadas (<span id="pcN">0</span>)</label>' +
+          '<span class="pcAtalhos"><button type="button" class="secundario mini" id="pcMarcarTodas">Marcar todas</button><button type="button" class="secundario mini" id="pcDesmarcar">Desmarcar</button>' +
+          (r.alunos.some(function(a){ return a.entrega && a.entrega.segunda && a.entrega.segunda.divergencias; }) ? '<button type="button" class="secundario mini" id="pcMarcarDiv">Marcar as com divergência</button>' : '') + '</span></div>' +
+        '<div class="pcLinha"><span class="pcNum">2</span><b>O que fazer:</b> <select id="pcAcao"><option value="recorr">Corrigir de novo com a 1ª IA (usa a leitura já feita)</option><option value="segunda">🔍 Segunda opinião com a outra IA</option><option value="reler">Reler as fotos e corrigir de novo</option></select></div>' +
+        '<div class="pcLinha"><span class="pcNum">3</span><button type="button" class="mini" id="pcExec">▶ Executar</button> <span class="aviso" id="pcResumo"></span></div></div>' : '') +
+      '<div class="botoes"><button type="button" class="secundario mini" id="btAtualEnt">Atualizar a lista</button>' +
+      (r.alunos.some(function(a){ return a.entrega; }) ? '<details class="ajuda"><summary aria-label="O que é isto?">?</summary><div><b>Corrigir de novo com a 1ª IA</b> refaz só a avaliação, com o gabarito, o rigor e as ocorrências atuais, usando a leitura da folha que a IA já fez (e que você pode ter arrumado). É o jeito mais estável: a mesma resposta dá a mesma nota. ' +
           '<b>Reler as fotos</b> lê as folhas de novo do zero; use se a leitura estava ruim. Nos dois casos, os ajustes feitos à mão e as notas definitivas voltam para a correção nova.<br>' +
           '<b>Segunda opinião</b>: a OUTRA IA (Claude, se a 1ª foi o Gemini, e vice-versa) corrige de novo todas as questões, sem ver a 1ª correção. A nota que vale continua a da 1ª até você escolher, em cada questão que divergiu (amarelo, dentro da prova). Roda no servidor: pode fechar a página.</div></details>' : '') +
       '</div><div id="msgRecorr"></div><div id="painelGrupo"></div></div><div id="areaEntrega"></div>';
@@ -2073,20 +2082,28 @@ function abrirEntregas(provaId){
       if(provaAtual && provaAtual.id === provaId && $('areaEntrega') && !$('areaEntrega').innerHTML.trim()) abrirEntregas(provaId);
     }, 60000);
     $('btAtualEnt').addEventListener('click', function(){ abrirEntregas(provaId); atualizarTopoProvas(); });
-    // corrigir de novo só as marcadas (ex.: continuar de onde parou: veja a hora "corrigida" de cada uma)
-    var bRM = $('btRecorrMarcadas');
-    var marcadas = function(){ return Array.prototype.filter.call(el.querySelectorAll('[data-marcarecorr]'), function(c){ return c.checked; }).map(function(c){ return c.dataset.marcarecorr; }); };
-    el.querySelectorAll('[data-marcarecorr]').forEach(function(c){ c.addEventListener('change', function(){
-      var n = marcadas().length; bRM.disabled = !n; bRM.dataset.conf = ''; bRM.textContent = n ? 'Corrigir de novo só as marcadas (' + n + ')' : 'Corrigir de novo só as marcadas';
-      var bSM = $('btSegMarcadas'); if(bSM){ bSM.disabled = !n; bSM.textContent = n ? '🔍 Segunda opinião nas marcadas (' + n + ')' : '🔍 Segunda opinião nas marcadas'; }
-    }); });
-    if(bRM) bRM.addEventListener('click', function(){
-      var ids = marcadas(); if(!ids.length) return;
-      if(bRM.dataset.conf !== '1'){ bRM.dataset.conf = '1'; bRM.textContent = 'Confirmar: corrigir de novo ' + ids.length + ' prova(s) com o rigor e o gabarito atuais'; return; }
-      bRM.disabled = true;
-      api('agendarRecorrecao', {provaId: provaId, ids: ids}).then(function(){ abrirEntregas(provaId); atualizarTopoProvas(); })
-        .catch(function(e){ bRM.disabled = false; erroGeral(e.message); });
-    });
+    // painel "Corrigir de novo": 1. quais provas (todas ou as marcadas) · 2. o que fazer · 3. Executar (com confirmação)
+    var caixas = function(){ return Array.prototype.slice.call(el.querySelectorAll('[data-marcarecorr]')); };
+    var marcadas = function(){ return caixas().filter(function(c){ return c.checked; }).map(function(c){ return c.dataset.marcarecorr; }); };
+    var bEx = $('pcExec'), selAc = $('pcAcao');
+    var NOMES_AC = {recorr: 'corrigir de novo com a 1ª IA', segunda: 'pedir a segunda opinião (outra IA)', reler: 'reler as fotos e corrigir de novo'};
+    var AVISO_AC = {recorr: 'os ajustes à mão e as notas definitivas voltam para a correção nova', segunda: 'a nota que vale continua a da 1ª até você escolher nas divergências', reler: 'os ajustes feitos à mão e as confirmações serão perdidos'};
+    var quais = function(){ var x = el.querySelector('input[name="pcQuais"]:checked'); return x ? x.value : 'todas'; };
+    var resumoPainel = function(){
+      if(!bEx) return;
+      var n = marcadas().length; $('pcN').textContent = n;
+      bEx.dataset.conf = ''; bEx.disabled = false; bEx.textContent = '▶ Executar';
+      var qtd = quais() === 'marcadas' ? n + ' prova(s) marcada(s)' : 'todas as corrigidas (' + caixas().length + ')';
+      $('pcResumo').textContent = quais() === 'marcadas' && !n ? 'marque as provas na lista acima' : 'vai ' + NOMES_AC[selAc.value] + ': ' + qtd;
+    };
+    var marcarComo = function(fn){ caixas().forEach(function(c){ c.checked = fn(c); }); var r2 = el.querySelector('input[name="pcQuais"][value="' + (marcadas().length ? 'marcadas' : 'todas') + '"]'); if(r2) r2.checked = true; resumoPainel(); };
+    caixas().forEach(function(c){ c.addEventListener('change', function(){ var r2 = el.querySelector('input[name="pcQuais"][value="' + (marcadas().length ? 'marcadas' : 'todas') + '"]'); if(r2) r2.checked = true; resumoPainel(); }); });
+    el.querySelectorAll('input[name="pcQuais"]').forEach(function(x){ x.addEventListener('change', resumoPainel); });
+    if(selAc) selAc.addEventListener('change', resumoPainel);
+    if($('pcMarcarTodas')) $('pcMarcarTodas').addEventListener('click', function(){ marcarComo(function(){ return true; }); });
+    if($('pcDesmarcar')) $('pcDesmarcar').addEventListener('click', function(){ marcarComo(function(){ return false; }); });
+    if($('pcMarcarDiv')) $('pcMarcarDiv').addEventListener('click', function(){ marcarComo(function(c){ return c.dataset.div === '1'; }); });
+    resumoPainel();
     // segunda opinião em lote (as marcadas ou todas as corrigidas)
     var pedirSegunda = function(b, ids){
       if(!r.segundaAtiva){ erroGeral('A segunda opinião precisa das duas IAs ligadas: Configurações → Claude nas funções fortes (Claude e Gemini).'); return; }
@@ -2096,11 +2113,21 @@ function abrirEntregas(provaId){
         setTimeout(function(){ var m = $('msgRecorr'); if(m) m.innerHTML = '<div class="ok">🔍 Segunda opinião pedida para ' + x.marcadas + ' prova(s). Ela roda no servidor (uns 2 a 5 minutos por prova com o Claude); a lista se atualiza sozinha. Pode fechar a página.</div>'; }, 1200);
       }).catch(function(e){ b.disabled = false; b.textContent = txt; erroGeral(e.message); });
     };
-    var bSM2 = $('btSegMarcadas'), bST = $('btSegTodas');
-    if(bSM2) bSM2.addEventListener('click', function(){ var ids = marcadas(); if(ids.length) pedirSegunda(bSM2, ids); });
-    if(bST) bST.addEventListener('click', function(){
-      if(bST.dataset.conf !== '1'){ bST.dataset.conf = '1'; bST.textContent = 'Confirmar: segunda opinião em todas as corrigidas'; return; }
-      pedirSegunda(bST, null);
+    if(bEx) bEx.addEventListener('click', function(){
+      var ac = selAc.value, ids = quais() === 'marcadas' ? marcadas() : null;
+      if(ids && !ids.length){ $('pcResumo').textContent = 'Marque ao menos uma prova na lista (a caixinha ao lado do nome).'; return; }
+      if(bEx.dataset.conf !== '1'){
+        bEx.dataset.conf = '1';
+        bEx.textContent = 'Confirmar: ' + NOMES_AC[ac] + ' em ' + (ids ? ids.length + ' prova(s)' : 'todas');
+        $('pcResumo').textContent = '⚠ ' + AVISO_AC[ac] + '. Clique de novo para confirmar.';
+        return;
+      }
+      if(ac === 'segunda') return pedirSegunda(bEx, ids);
+      if(ac === 'reler') return recorrigirTodas(provaId, false, ids);
+      if(!ids) return agendarRecorrecao(provaId);
+      bEx.disabled = true;
+      api('agendarRecorrecao', {provaId: provaId, ids: ids}).then(function(){ abrirEntregas(provaId); atualizarTopoProvas(); })
+        .catch(function(e){ bEx.disabled = false; erroGeral(e.message); });
     });
     // 2ª opinião na fila: atualiza a lista sozinha a cada minuto (se nenhuma prova estiver aberta embaixo)
     if(r.alunos.some(function(a){ return a.entrega && a.entrega.segunda && a.entrega.segunda.estado === 'pendente'; }) && !r.recorrFila) setTimeout(function(){
@@ -2156,19 +2183,6 @@ function abrirEntregas(provaId){
         .catch(function(e){ b.disabled = false; $('ocMsg').textContent = ''; erroGeral(e.message); });
     });
     if(ABRIR_DIRETO && ABRIR_DIRETO.prova === provaId){ var ent = ABRIR_DIRETO.entrega; ABRIR_DIRETO = null; try{ history.replaceState(null, '', location.pathname); }catch(x){} abrirEntrega(ent); }
-    var btR = $('btRecorrTodas'), btL = $('btRelerTodas');
-    if(btR) btR.addEventListener('click', function(){
-      if(btR.dataset.conf !== '1'){ btR.dataset.conf = '1'; btR.textContent = 'Confirmar: corrigir todas de novo (ajustes à mão e notas definitivas voltam para a correção nova)'; return; }
-      agendarRecorrecao(provaId);
-    });
-    if(btL) btL.addEventListener('click', function(){
-      if(btL.dataset.conf !== '1'){
-        btL.dataset.conf = '1';
-        btL.textContent = 'Confirmar: reler as fotos e recorrigir todas (os ajustes feitos à mão e as confirmações serão perdidos)';
-        return;
-      }
-      recorrigirTodas(provaId, false);
-    });
     el.querySelectorAll('[data-abrir]').forEach(function(b){ b.addEventListener('click', function(){ abrirEntrega(b.dataset.abrir); }); });
     el.querySelectorAll('[data-verdiv]').forEach(function(b){ b.addEventListener('click', function(){
       abrirEntrega(b.dataset.verdiv);
@@ -2184,18 +2198,18 @@ function abrirEntregas(provaId){
 // "Corrigir todas de novo": vai para a fila do servidor, que continua mesmo com a página fechada
 function agendarRecorrecao(provaId){
   var msg = $('msgRecorr');
-  ['btRecorrTodas', 'btRelerTodas', 'ocRecorr'].forEach(function(k){ var b = $(k); if(b) b.disabled = true; });
+  ['pcExec', 'ocRecorr'].forEach(function(k){ var b = $(k); if(b) b.disabled = true; });
   msg.innerHTML = '<p class="carregando">Colocando na fila…</p>';
   api('agendarRecorrecao', {provaId: provaId}).then(function(x){
     abrirEntregas(provaId); atualizarTopoProvas();
   }).catch(function(e){
     msg.innerHTML = '<div class="erro">' + esc(e.message) + '</div>';
-    ['btRecorrTodas', 'btRelerTodas'].forEach(function(k){ var b = $(k); if(b) b.disabled = false; });
+    ['pcExec'].forEach(function(k){ var b = $(k); if(b) b.disabled = false; });
   });
 }
 function recorrigirPelaLeitura(provaId, r){
   var msg = $('msgRecorr'), ids = r.alunos.filter(function(a){ return a.entrega && a.entrega.status === 'corrigida'; }).map(function(a){ return {id: a.entrega.id, nome: a.nome}; });
-  ['btRecorrTodas', 'btRelerTodas', 'ocRecorr'].forEach(function(k){ var b = $(k); if(b) b.disabled = true; });
+  ['pcExec', 'ocRecorr'].forEach(function(k){ var b = $(k); if(b) b.disabled = true; });
   if(!ids.length){ msg.innerHTML = '<div class="erro">Nenhuma entrega corrigida para corrigir de novo.</div>'; return; }
   var feitas = 0, semLeitura = [], tentativa = 0;
   function proxima(i){
@@ -2217,16 +2231,16 @@ function recorrigirPelaLeitura(provaId, r){
       }
       msg.innerHTML = '<div class="erro">Parou em ' + esc(ids[i].nome) + ' (' + feitas + ' de ' + ids.length + ' feitas): ' + esc(e.message) +
         '<br><b>Esta recorreção não continua sozinha.</b> Quem ficou de fora continua com a correção anterior (nada se perdeu). Para terminar, clique de novo em "Corrigir todas de novo" mais tarde' + (/cota/i.test(e.message) ? ' (depois das 6h da manhã)' : ' (em uns 15 minutos)') + '.</div>';
-      ['btRecorrTodas', 'btRelerTodas'].forEach(function(k){ var b = $(k); if(b) b.disabled = false; });
+      ['pcExec'].forEach(function(k){ var b = $(k); if(b) b.disabled = false; });
     });
   }
   proxima(0);
 }
-function recorrigirTodas(provaId, continuar){
-  var msg = $('msgRecorr'), bt = $('btRecorrTodas');
+function recorrigirTodas(provaId, continuar, ids){
+  var msg = $('msgRecorr'), bt = $('pcExec');
   if(bt) bt.disabled = true;
   msg.innerHTML = '<p class="carregando">Corrigindo todas as entregas de novo com a IA… (pode levar alguns minutos)</p>';
-  api('recorrigirTodas', {provaId: provaId, continuar: continuar}).then(function(x){
+  api('recorrigirTodas', {provaId: provaId, continuar: continuar, ids: ids || null}).then(function(x){
     if(x.semQuestoes){ msg.innerHTML = '<div class="erro">A prova ainda não tem questões cadastradas.</div>'; return; }
     if(x.restantes){
       msg.innerHTML = '<div class="convite">' + x.feitas + ' corrigida(s) agora; faltam ' + x.restantes + '. <button type="button" class="mini" id="btContRecorr">Continuar</button> (ou deixe: a rotina automática termina sozinha)</div>';
