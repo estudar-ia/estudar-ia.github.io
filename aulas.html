@@ -2906,7 +2906,7 @@ function abrirLeitura(el, professorId, disciplinaId){
     function(){ return el.dataset.leitura === chaveL; }).then(function(r){
     var pdf = r.pdf ? '<div class="caixa"><h2 style="margin-top:0">Apostila do professor</h2><p style="margin:0 0 8px">📄 ' + esc(r.pdf) + '</p><div class="botoes" style="margin-top:0"><button type="button" data-pdf="abrir">Abrir</button><button type="button" class="secundario" data-pdf="baixar">⬇ Baixar</button></div><div id="msgPdfApostila"></div></div>' : '';
     var ligarPdf = function(){ el.querySelectorAll('[data-pdf]').forEach(function(b){ b.addEventListener('click', function(){ abrirPdfApostila(b, professorId, disciplinaId, b.dataset.pdf === 'baixar'); }); }); };
-    if(!r.capitulos.length){ el.innerHTML = pdf + (r.pdf ? '' : '<div class="caixa"><h2>Apostila</h2><p>A apostila ainda não tem capítulos. Eles são escritos no sábado de madrugada, a partir das aulas da semana.</p></div>'); ligarPdf(); return; }
+    if(!r.capitulos.length){ el.innerHTML = pdf + (r.pdf ? '' : '<div class="caixa"><h2>Apostila</h2><p>O professor ainda não colocou a apostila desta disciplina.</p></div>'); ligarPdf(); return; }
     el.innerHTML = pdf + '<div class="caixa leitura"><h2>' + (r.pdf ? 'Resumo das aulas' : 'Apostila') + ' · ' + esc(r.disciplina) + '</h2><p class="aviso">Gerada por IA a partir das aulas. O que não foi dito em sala aparece marcado como complemento.</p>' +
       r.capitulos.map(function(c){
         return '<details class="capitulo"><summary>Capítulo ' + c.numero + ' · ' + esc(c.titulo) + '</summary><p class="aviso" style="margin-top:6px">' + esc(c.origem) + ' · ' + esc(c.gerado) + '</p>' + textoCapitulo(c.texto) + '</details>';
