@@ -4162,7 +4162,7 @@ function nivel(A){
   var db = 20 * Math.log10(Math.sqrt(s / A.buf.length) || 1e-6);
   return Math.max(0, Math.min(100, (db + 55) * 100 / 50));   // -55 dB → 0, -5 dB → 100
 }
-function corNivel(n){ return n > 88 ? '#FF6E61' : n > 65 ? '#E3AE55' : '#4FBF96'; }
+function corVuMic(n){ return n > 88 ? '#FF6E61' : n > 65 ? '#E3AE55' : '#4FBF96'; }
 
 function ativoSeg(){ return (G.ativoAcum + (G.ativoDesde ? Date.now() - G.ativoDesde : 0)) / 1000; }
 
@@ -4380,7 +4380,7 @@ function atualizarPainel(){
   var set = function(doc, id, fn){ var el = doc && doc.getElementById(id); if(el) fn(el); };
   set(document, 'avisoMic', function(el){ el.textContent = avisoMic; el.classList.toggle('oculto', !avisoMic); });
   set(document, 'relMain', function(el){ el.textContent = hms(s); });
-  set(document, 'vuMain', function(el){ el.style.width = n + '%'; el.style.background = corNivel(n); });
+  set(document, 'vuMain', function(el){ el.style.width = n + '%'; el.style.background = corVuMic(n); });
   set(document, 'trilhoMain', function(el){ el.innerHTML = t.html; });
   set(document, 'statusMain', function(el){ el.textContent = status; });
   set(document, 'pontoMain', function(el){ el.classList.toggle('pausado', !!G.pausado); });
@@ -4389,7 +4389,7 @@ function atualizarPainel(){
   if(G.pip){
     var d = G.pip.document;
     set(d, 'pClk', function(el){ el.textContent = hms(s); });
-    set(d, 'pVu', function(el){ el.style.height = Math.max(4, n) + '%'; el.style.background = corNivel(n); });
+    set(d, 'pVu', function(el){ el.style.height = Math.max(4, n) + '%'; el.style.background = corVuMic(n); });
     set(d, 'pUp', function(el){ el.textContent = t.feitos + '/' + t.total; el.className = 'up' + (G.ordem > t.feitos || G.statusEnvio ? ' wait' : ''); });
     set(d, 'pTxt', function(el){ el.textContent = G.discInfo.nome.split(' ')[0] + ' · aula ' + G.aula.numero + ' · ' + status; });
     set(d, 'pBlk', function(el){ el.innerHTML = t.html; });
@@ -4567,7 +4567,7 @@ function testarGravacao(){
     $('tParar').addEventListener('click', function(){ if(rec.state !== 'inactive') rec.stop(); });
     timer = setInterval(function(){
       var r = 30 - Math.floor((Date.now() - t0) / 1000), n = nivel(A);
-      var v = $('tVu'); if(v){ v.style.width = n + '%'; v.style.background = corNivel(n); }
+      var v = $('tVu'); if(v){ v.style.width = n + '%'; v.style.background = corVuMic(n); }
       var e = $('tRest'); if(e) e.textContent = Math.max(0, r);
       if(r <= 0 && rec.state !== 'inactive') rec.stop();
     }, 150);
