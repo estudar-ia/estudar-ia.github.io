@@ -1625,11 +1625,31 @@ function desenharMsgsProf(discPre){
 }
 
 /* ---- matérias ---- */
+// matérias da Biblioteca sem inscrição: treinar questões, ver as respostas e ir às aulas (o tutor também atende nelas)
+function desenharLivres(el){
+  api('bibliotecaAbertas', {}).then(function(l){
+    var velho = document.getElementById('livresBox'); if(velho) velho.remove();
+    if(!l || !l.length) return;
+    var box = document.createElement('div'); box.id = 'livresBox';
+    box.innerHTML = '<details class="encerradas" style="margin-top:10px"><summary>📚 Estudar sem inscrição (' + l.length + ')</summary><div style="margin-top:10px">' +
+      '<p class="aviso" style="margin:0 0 8px">Matérias da Biblioteca abertas a todos: treine as questões, veja as aulas e converse com o 🎓 Tutor, mesmo sem estar inscrito. Chamada, provas e notas são só de quem cursa a matéria.</p>' +
+      l.map(function(m, i){
+        return '<div class="cartao"><div class="l1"><span>' + esc(m.nome) + '</span><span class="tag t-azul">Biblioteca</span></div>' +
+          '<div class="botoes" style="margin-top:8px"><button type="button" class="mini" data-livtreino="' + i + '">📝 Treinar questões</button>' +
+          '<button type="button" class="secundario mini" data-livcad="' + i + '">📒 Minhas respostas</button>' +
+          '<button type="button" class="secundario mini" data-livaulas="1">▶ Aulas na Biblioteca</button></div></div>';
+      }).join('') + '</div></details>';
+    el.appendChild(box);
+    box.querySelectorAll('[data-livtreino]').forEach(function(b){ b.addEventListener('click', function(){ abrirTreino(l[Number(b.dataset.livtreino)]); }); });
+    box.querySelectorAll('[data-livcad]').forEach(function(b){ b.addEventListener('click', function(){ abrirCaderno(l[Number(b.dataset.livcad)]); }); });
+    box.querySelectorAll('[data-livaulas]').forEach(function(b){ b.addEventListener('click', function(){ abaAluno('trilha'); }); });
+  }).catch(function(){ /* sem a lista extra */ });
+}
 function carregarMinhas(){
   apiLembrar('minhas', 'minhasMaterias', {}).then(function(lista){
     desenharCorreio(lista);
     var el = $('listaMinhas');
-    if(!lista.length){ el.innerHTML = '<p class="aviso">Você ainda não está em nenhuma matéria. Peça inscrição na aba <a href="#" class="link" onclick="abaAluno(\'insc\');return false">Inscrever-se numa matéria</a>.</p>'; return; }
+    if(!lista.length){ el.innerHTML = '<p class="aviso">Você ainda não está em nenhuma matéria. Peça inscrição na aba <a href="#" class="link" onclick="abaAluno(\'insc\');return false">Inscrever-se numa matéria</a>.</p>'; desenharLivres(el); return; }
     var cartaoMateria = function(m, i){
       var tag = m.situacao === 'aprovada' ? '<span class="tag t-ok">inscrito</span>' : '<span class="tag t-warn">aguardando aprovação</span>';
       return '<div class="cartao"><div class="l1"><span>' + esc(m.nome) + ' · ' + esc(m.semestre) + '</span>' + tag + '</div>' +
@@ -1647,6 +1667,7 @@ function carregarMinhas(){
     lista.forEach(function(m, i){ (m.ativa ? emCurso : encerradas).push(cartaoMateria(m, i)); });
     el.innerHTML = (emCurso.length ? emCurso.join('') : '<p class="aviso">Nenhuma matéria em andamento.</p>') +
       (encerradas.length ? '<details class="encerradas" style="margin-top:6px"><summary>📦 Matérias encerradas (' + encerradas.length + ')</summary><div style="margin-top:10px">' + encerradas.join('') + '</div></details>' : '');
+    desenharLivres(el);
     el.querySelectorAll('[data-abrir]').forEach(function(b){ b.addEventListener('click', function(){ abrirMateria(lista[Number(b.dataset.abrir)]); }); });
     el.querySelectorAll('[data-estudar]').forEach(function(b){ b.addEventListener('click', function(){ abrirEstudo(lista[Number(b.dataset.estudar)]); }); });
     el.querySelectorAll('[data-caderno]').forEach(function(b){ b.addEventListener('click', function(){ abrirCaderno(lista[Number(b.dataset.caderno)]); }); });
@@ -2531,7 +2552,7 @@ function abrirTreino(m){
   var el = $('alunoDetalhe');
   $('alunoLista').classList.add('oculto'); el.classList.remove('oculto');
   el.innerHTML = cabEstudo(m) + '<div class="caixa"><p class="carregando">Carregando…</p></div>';
-  el.querySelector('[data-voltar]').addEventListener('click', function(){ abrirEstudo(m); });
+  el.querySelector('[data-voltar]').addEventListener('click', function(){ if(m.livre) voltarListaAluno(); else abrirEstudo(m); });
   api('estudoInicio', {professorId: m.professorId, disciplinaId: m.disciplinaId}).then(function(r){
     var h = cabEstudo(m) + '<div class="caixa"><h2>📝 Treinar questões · ' + esc(m.nome) + '</h2>';
     if(r.prova) h += '<div class="ajudaEst" style="margin-top:0"><b>🎯 Próxima prova: ' + esc(r.prova.titulo) + ' · ' + esc(String(r.prova.data).split(' ')[0]) + '</b> (' + (r.prova.dias === 0 ? 'hoje' : 'em ' + r.prova.dias + ' dia' + (r.prova.dias > 1 ? 's' : '')) + ')' +
@@ -3237,6 +3258,25 @@ function ligarPainelTurma(el, disc, r){
       }).catch(function(er){ e.disabled = false; box.querySelector('[data-msglemb]').innerHTML = '<span class="erro">' + esc(er.message) + '</span>'; }); });
   }); });
 }
+// resumo geral de um aluno em todas as matérias (quanto estuda, notas, evolução, assuntos fracos, tutor)
+function abrirGeralAluno(alunoId, linha){
+  if(!linha) return;
+  if(!linha.classList.contains('oculto')){ linha.classList.add('oculto'); return; }
+  linha.classList.remove('oculto');
+  var td = linha.querySelector('td'); td.innerHTML = '<p class="carregando">Montando o resumo…</p>';
+  api('estudoGeralAluno', {alunoId: alunoId}).then(function(g){
+    td.innerHTML = '<div class="convite" style="margin:4px 0"><b>' + esc(EST_PROJ ? 'Aluno' : g.nome) + ' · resumo geral</b>' +
+      '<p class="aviso" style="margin:4px 0">' + g.questoes + ' questão(ões) em ' + g.materias.length + ' matéria(s) · média ' + dez(g.media) + ' · ' + g.dias + ' dia(s) de estudo · ' + g.semana + ' nos últimos 7 dias · de ' + esc(g.primeira) + ' a ' + esc(g.ultima) + '</p>' +
+      '<div class="tabelaBox"><table><tr><th>Matéria</th><th>Questões</th><th>Média</th><th>Evolução</th><th>Dias</th><th>Última</th><th>Assuntos mais fracos</th><th>Tutor</th></tr>' +
+      g.materias.map(function(m){
+        var ev = m.inicio !== null && m.fim !== null ? m.fim - m.inicio : null;
+        return '<tr><td>' + esc(m.disciplina) + (m.inscrito ? '' : ' <span class="tag t-azul">sem matrícula</span>') + '</td><td>' + m.questoes + '</td><td>' + dez(m.media) + '</td>' +
+          '<td>' + (ev === null ? '—' : (ev > 0 ? '↑ ' : ev < 0 ? '↓ ' : '') + dez(Math.abs(ev))) + '</td><td>' + m.dias + '</td><td>' + esc(m.ultima) + '</td>' +
+          '<td style="font-size:12.5px">' + (m.fracos.length ? m.fracos.map(function(f){ return esc(f.tema) + ' (' + dez(f.media) + ')'; }).join('; ') : '—') + '</td>' +
+          '<td>' + (m.chat ? m.chat.notas + ' nota(s) · ' + String(m.chat.media).replace('.', ',') : '—') + '</td></tr>';
+      }).join('') + '</table></div><p class="aviso" style="margin:4px 0 0">Notas de 0 a 10. Evolução = média das 3 últimas questões menos a das 3 primeiras (com 6 ou mais).</p></div>';
+  }).catch(function(e){ td.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+}
 function desenharEstudoTurma(disc, r){
   var t = r.turma, c = r.compilado || {temTrilhas: false, temAvaliacoes: false, turma: {}, porAluno: {}, temas: []};
   var pa = c.porAluno || {}, temV = c.temTrilhas, temA = c.temAvaliacoes;
@@ -3338,7 +3378,14 @@ function desenharEstudoTurma(disc, r){
         ((ch.conceitos || []).length ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">' + ch.conceitos.map(function(n){ var c = n.nota >= 8 ? ['#e8f5ec', '#1e6b3a'] : n.nota >= 6 ? ['#fff6dc', '#8a6100'] : ['#fdecea', '#b3261e'];
           return '<span style="font-size:12.5px;border-radius:999px;padding:2px 8px;background:' + c[0] + ';color:' + c[1] + '">' + esc(n.conceito) + ' <b>' + String(n.nota).replace('.', ',') + '</b>' + (n.antes !== null && n.antes !== undefined ? (n.nota > n.antes ? ' ↑' : n.nota < n.antes ? ' ↓' : '') : '') + '</span>'; }).join('') + '</div>' : '') + '</div>';
     }).join('') + '</details>';
+  var semM = r.semMatricula || [];
+  if(semM.length) h += '<details class="caixa" style="margin-top:10px"><summary style="cursor:pointer"><b>📚 Estudando sem matrícula</b> <span class="aviso">' + semM.length + ' aluno(s) · treinam esta matéria pela Biblioteca sem estar inscritos (não entram em notas nem chamada)</span></summary>' +
+    '<div class="tabelaBox" style="margin-top:6px"><table><tr><th>Aluno</th><th>Questões</th><th>Média</th><th>Dias</th><th>Última</th><th></th></tr>' +
+    semM.map(function(a, i){ return '<tr><td>' + esc(EST_PROJ ? 'Aluno sem matrícula ' + (i + 1) : a.nome) + '</td><td>' + a.questoes + '</td><td>' + dez(a.media) + '</td><td>' + a.dias + '</td><td>' + esc(a.ultima) + '</td>' +
+      '<td><button type="button" class="link" data-geral="' + esc(a.id) + '">📊 resumo geral</button></td></tr><tr class="oculto" data-geralbox="' + esc(a.id) + '"><td colspan="6"></td></tr>'; }).join('') +
+    '</table></div></details>';
   $('estTurma').innerHTML = h;
+  $('estTurma').querySelectorAll('[data-geral]').forEach(function(b){ b.addEventListener('click', function(){ abrirGeralAluno(b.dataset.geral, $('estTurma').querySelector('[data-geralbox="' + b.dataset.geral + '"]')); }); });
   ligarPainelTurma($('estTurma'), disc, r);
   ligarTabelao($('estTurma'));
   $('estTurma').querySelectorAll('[data-grp]').forEach(function(tr){ tr.addEventListener('click', function(){
