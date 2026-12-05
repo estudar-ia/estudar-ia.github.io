@@ -590,7 +590,7 @@
         <h4>Tarefas automáticas</h4>
         <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:6px 0 12px;font-size:14.5px"><input type="checkbox" id="cfgRecAuto" style="width:18px;height:18px;margin-top:3px;flex:none">
           <span><b>Recomendações automáticas das aulas</b> · todo dia à 1h da madrugada<br><span class="aviso">A IA revisa cada aula da última semana que já tem ata e ainda não tem recomendações, e deixa só para você: possíveis erros, o que acrescentar, o que pode ter ficado confuso. <b>Consumo:</b> 1 chamada por aula, com pesquisa na internet. Desligado: use "Gerar recomendações agora" na aula, em Histórico.</span></span></label>
-        <p style="margin:0 0 4px;font-size:14.5px"><b>Apostila automática</b> · sábado entre 3h e 6h da madrugada</p>
+        <p style="margin:0 0 4px;font-size:14.5px"><b>Resumo automático das aulas</b> (para montar a apostila numa IA externa) · sábado entre 3h e 6h da madrugada</p>
         <p class="aviso" style="margin:0 0 8px">Escreve um capítulo para cada aula que ainda não tem. <b>Consumo:</b> 1 chamada por capítulo, com pesquisa na internet (é a tarefa automática mais pesada). Desligado: use "Escrever capítulos pendentes agora" em Histórico.</p>
         <div id="cfgApostilas" class="chamada"></div>
         <div class="botoes"><button type="button" id="cfgSalvar">Salvar configurações</button></div><div id="cfgMsg"></div>
@@ -605,7 +605,7 @@
           <tr><td>Corrigir provas</td><td>quando as fotos são enviadas</td><td>1 chamada por aluno, com as fotos</td></tr>
           <tr><td>Fila de pendências</td><td>3 h depois da aula e às 2h da madrugada</td><td>só o que ficou pendente (sem cota, erro do Google)</td></tr>
           <tr><td>Recomendações da aula</td><td>1h da madrugada, <b>se ligado</b> acima</td><td>1 chamada por aula, com pesquisa</td></tr>
-          <tr><td>Apostila</td><td>sábado 3h–6h, <b>se ligado</b> acima</td><td>1 chamada por capítulo, com pesquisa</td></tr>
+          <tr><td>Resumo das aulas (base da apostila)</td><td>sábado 3h–6h, <b>se ligado</b> acima</td><td>1 chamada por capítulo, com pesquisa</td></tr>
           <tr><td>Chat com IA</td><td>a cada mensagem que você envia</td><td>1 chamada por mensagem</td></tr>
           <tr><td>Apagar fotos de provas com mais de 2 anos</td><td>2h da madrugada</td><td>não usa IA</td></tr>
         </table></div>
@@ -3418,7 +3418,7 @@ function desenharEstudoCfg(disc, cfg){
     '<p class="grupoTitulo" style="margin-top:0">Apostila de referência ' + ajuda('A sua apostila em PDF é a base dos <b>conceitos</b> das questões de estudo, para não depender dos exemplos específicos que você deu em aula. Ela é enviada no formulário da disciplina (Disciplinas → Editar).') + '</p>' +
     '<p style="margin:0 0 6px">' + (cfg.temRef ? '📄 ' + esc(cfg.refNome) + ' <span class="aviso">· lida em ' + esc(cfg.refEm) + '</span>' : '<span class="aviso">Nenhuma apostila enviada.</span>') +
       ' <span class="aviso">· envie ou troque em <b>Disciplinas → Editar</b></span></p>' +
-    '<label class="check" style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input type="checkbox" id="estUsarAp"' + (cfg.usarApostila ? ' checked' : '') + ' style="width:18px;height:18px"> Também usar a apostila gerada das aulas</label>' +
+    '<label class="check" style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input type="checkbox" id="estUsarAp"' + (cfg.usarApostila ? ' checked' : '') + ' style="width:18px;height:18px"> Também usar o resumo das aulas (gerado pela plataforma)</label>' +
     '<label class="check" style="display:flex;gap:8px;align-items:flex-start;margin:4px 0"><input type="checkbox" id="estEvitar"' + (cfg.evitarCasos ? ' checked' : '') + ' style="width:18px;height:18px;margin-top:2px"> <span>Não cobrar histórias, casos de fábrica e experiências profissionais contadas em sala (só os conceitos)</span></label>' +
     '<div style="display:flex;gap:10px;align-items:center;margin:10px 0"><label class="rot" for="estLimite" style="margin:0">Correções por aluno por dia</label><input type="number" id="estLimite" min="1" max="100" value="' + cfg.limite + '" style="width:90px">' +
       ajuda('Cada resposta corrigida usa 1 chamada das <b>suas</b> chaves do Gemini. O limite evita que a turma esgote a cota que você usa nas aulas. As questões e as respostas comentadas são reaproveitadas do banco e quase não gastam.') + '</div>' +
@@ -5356,10 +5356,14 @@ function carregarRevisao(gerar){
 
 function carregarPainelApostila(){
   var el = $('histApostila');
-  el.innerHTML = '<div class="caixa"><h2>Apostila</h2><p class="carregando">Carregando…</p></div>';
+  el.innerHTML = '<div class="caixa"><h2>Resumo das aulas (para montar a apostila)</h2><p class="carregando">Carregando…</p></div>';
   api('apostila', {professorId: '', disciplinaId: histDisc}).then(function(r){
-    el.innerHTML = '<div class="caixa"><h2>Apostila</h2><p><b>' + r.capitulos.length + ' capítulo(s)</b>' + (r.pendentes ? ' · ' + r.pendentes + ' aula(s) esperando capítulo' : '') +
-      ((discPorId(histDisc) || {}).apostila_auto ? ' · atualizada sozinha no sábado de madrugada.' : ' · geração automática desligada: os capítulos só são escritos quando você clicar no botão abaixo (dá para ligar em Disciplinas → Editar).') + '</p><div class="botoes" style="margin-top:0"><button type="button" class="mini" id="apGerar"' + (r.pendentes && resumo.temChave ? '' : ' disabled') + '>Escrever capítulos pendentes agora</button>' +
+    el.innerHTML = '<div class="caixa"><h2>Resumo das aulas (para montar a apostila)</h2>' +
+      '<p class="aviso" style="margin:0 0 10px">Este resumo é <b>só para você</b> (os alunos não veem). Ele é a matéria-prima de uma apostila boa: ' +
+      'abra no Google Docs (ou em "Ver capítulos"), copie e cole numa <b>IA externa — de preferência o Claude</b> (claude.ai) — junto com os <b>slides</b> das aulas, e peça para ela montar a apostila. ' +
+      'Depois entregue o PDF aos alunos em <b>Disciplinas → Editar → Apostila do professor (PDF)</b>.</p>' +
+      '<p><b>' + r.capitulos.length + ' capítulo(s)</b>' + (r.pendentes ? ' · ' + r.pendentes + ' aula(s) esperando capítulo' : '') +
+      ((discPorId(histDisc) || {}).apostila_auto ? ' · atualizada sozinha no sábado de madrugada.' : ' · resumo automático desligado: os capítulos só são escritos quando você clicar no botão abaixo (dá para ligar em Disciplinas → Editar).') + '</p><div class="botoes" style="margin-top:0"><button type="button" class="mini" id="apGerar"' + (r.pendentes && resumo.temChave ? '' : ' disabled') + '>Escrever capítulos pendentes agora</button>' +
       (r.capitulos.length ? '<button type="button" class="secundario mini" id="apLer">Ver capítulos</button>' : '') +
       (r.docUrl ? '<a class="link" target="_blank" rel="noopener" href="' + esc(r.docUrl) + '">Abrir no Google Docs</a>' : '') + '</div>' +
       (r.capitulos.length ? '<label class="rot" for="apCorr" style="margin-top:16px">Corrigir com IA</label><input type="text" id="apCorr" placeholder="ex.: Na aula 4, a HTST é 72 °C por 15 s, não 75 °C por 50 s.">' +
@@ -5863,7 +5867,7 @@ function cartaoDisc(d){
     '<span>Presença mínima</span><span>' + d.presenca_min + '%</span>' +
     '<span>Tempo para responder</span><span>' + (d.tempo_resposta ? 'fechada ' + d.tempo_resposta + ' min' : 'fechada sem limite') + ' · ' + (d.tempo_aberta ? 'aberta ' + d.tempo_aberta + ' min' : 'aberta sem limite') + '</span>' +
     '<span>Piores notas</span><span>' + (d.descartar_piores ? 'descartadas acima do mínimo de presença' : 'não descartadas') + '</span>' +
-    '<span>Apostila</span><span>' + (d.apostila_auto ? 'automática aos sábados' : 'só quando você pedir') + '</span>' +
+    '<span>Resumo das aulas</span><span>' + (d.apostila_auto ? 'automática aos sábados' : 'só quando você pedir') + '</span>' +
     '<span>Revisão</span><span>' + (d.rev_fechadas || d.rev_abertas ? (d.rev_fechadas ? d.rev_fechadas + ' fechada(s)' : '') + (d.rev_fechadas && d.rev_abertas ? ' + ' : '') + (d.rev_abertas ? d.rev_abertas + ' aberta(s)' : '') + ' de aulas anteriores' : 'sem questões de revisão') + '</span>' +
     '<span>Correção das abertas</span><span>' + RIGOR_NOMES[d.rigor || 3] + (d.explicar_alts === false ? '' : ' · explica as alternativas') + '</span></div>' +
     '<p class="aviso" style="margin-top:6px">' + (d.orientacoes ? '<span title="' + esc(d.orientacoes) + '">Orientações: definidas</span>' : 'Sem orientações fixas') + ' · ' +
@@ -5964,7 +5968,7 @@ function abrirForm(d){
       '<br><br><b>Quem vem sempre é beneficiado:</b> um dia ruim (ou a internet que caiu) pode ser descartado. <b>Quem falta não ganha nada:</b> a média continua dividida pelo mínimo. ' +
       'As notas descartadas continuam aparecendo para o aluno e para você, marcadas como descartadas.</div></details>' +
       '<label style="display:flex;gap:9px;align-items:flex-start;cursor:pointer;margin:14px 0 4px;font-size:14px"><input type="checkbox" id="fApostilaAuto"' + (v.apostila_auto ? ' checked' : '') + ' style="width:18px;height:18px;margin-top:2px;flex:none">' +
-      '<span><b>Gerar a apostila automaticamente aos sábados</b><br><span class="aviso">Desligado: a apostila só é escrita quando você clicar em "Escrever capítulos pendentes agora" (em Histórico). Cada capítulo usa a IA com pesquisa na internet, o que gasta mais da cota do Gemini.</span></span></label>' +
+      '<span><b>Gerar o resumo das aulas automaticamente aos sábados</b> (base para montar a apostila numa IA externa)<br><span class="aviso">Desligado: o resumo só é escrito quando você clicar em "Escrever capítulos pendentes agora" (em Histórico). Cada capítulo usa a IA com pesquisa na internet, o que gasta mais da cota do Gemini.</span></span></label>' +
       '<p class="aviso" id="fPesoTxt" style="margin-top:-6px"></p>' +
       // revisão de aulas anteriores
             // rigor
