@@ -482,7 +482,7 @@
       <button type="button" class="aba" data-aba="insc" aria-pressed="false">Inscrições<span class="badge oculto" id="badgeInsc"></span></button>
       <button type="button" class="aba oculto" data-aba="cfg" aria-pressed="false">Configurações</button>
       <button type="button" class="aba oculto" data-aba="trilha" id="abaTrilha" aria-pressed="false">🎓 Aula em trilha</button>
-      <button type="button" class="aba abaChat" data-aba="chat" aria-pressed="false">🤖 Chat com IA</button>
+      <button type="button" class="aba abaChat" data-aba="chat" aria-pressed="false" style="display:none">🤖 Chat com IA</button><!-- substituído pelo 💡 Posso ajudar? (ajudar.js), 05/12/2026 -->
     </div>
     <div id="discBarra" class="caixa oculto"></div>
     <div id="avisoChave" class="convite oculto">Cadastre sua chave do Gemini em <b>Configurações</b>. Sem ela, gravação, questões e apostila ficam bloqueadas.</div>
@@ -718,6 +718,7 @@ window.irParaQuestoesAbertas = function(){
   setTimeout(function(){ var q = $('qAbertas'); if(q) q.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 300);
 };
 window.chatPermitido = function(){ return VISAO === 'aluno' && !$('tAluno').classList.contains('oculto'); };
+window.ajudaPermitido = function(){ return VISAO !== 'aluno'; };   // 💡 Posso ajudar? só na visão do professor
 window.contextoChatPagina = function(){
   var aba = ''; try{ aba = localStorage.getItem('aulas_abaal') || 'mat'; }catch(e){ aba = 'mat'; }
   var nomes = {mat: 'Minhas matérias', provas: 'Minhas provas', desemp: 'Meu desempenho', trilha: 'Aulas em trilha', insc: 'Inscrever-se'};
@@ -6765,6 +6766,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="cabecalho.js?v=7"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=7"></script>
+<script src="ajudar.js?v=1"></script>
 <script src="chat.js?v=5"></script>
 </body>
 </html>
