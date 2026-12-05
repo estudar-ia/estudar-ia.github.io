@@ -1674,9 +1674,12 @@ function carregarMaterias(){
         : m.situacao === 'pendente' ? '<span class="tag t-warn">pedido enviado</span>'
         : '<button type="button" class="mini" data-pedir="' + esc(m.id) + '">Pedir inscrição</button>';
       return '<div class="linha"><span><b>' + esc(m.nome) + '</b> · ' + esc(m.semestre) + '</span>' + direita + '</div>';
-    }).join('');
+    }).join('') +
+      '<p class="aviso" style="margin:10px 0 0">ℹ️ A inscrição é só para quem <b>vai cursar a matéria neste semestre</b> (chamada, provas e notas). ' +
+      'Já fez a matéria ou só quer estudar? <b>Não precisa se inscrever:</b> as aulas da <b>Biblioteca</b> e as questões delas ficam abertas para todos.</p>';
     el.querySelectorAll('[data-pedir]').forEach(function(b){
       b.addEventListener('click', function(){
+        if(b.dataset.conf !== '1'){ b.dataset.conf = '1'; b.textContent = 'Confirmar: vou cursar neste semestre'; return; }
         b.disabled = true; b.textContent = 'Enviando…';
         api('pedirInscricao', {professorId: pid, disciplinaId: b.dataset.pedir})
           .then(function(){ carregarMaterias(); carregarMinhas(); })
