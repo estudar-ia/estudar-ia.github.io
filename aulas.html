@@ -5417,6 +5417,7 @@ function carregarPainelApostila(){
       ((discPorId(histDisc) || {}).apostila_auto ? ' · atualizada sozinha no sábado de madrugada.' : ' · resumo automático desligado: os capítulos só são escritos quando você clicar no botão abaixo (dá para ligar em Disciplinas → Editar).') + '</p><div class="botoes" style="margin-top:0"><button type="button" class="mini" id="apGerar"' + (r.pendentes && resumo.temChave ? '' : ' disabled') + '>Escrever capítulos pendentes agora</button>' +
       (r.capitulos.length ? '<button type="button" class="secundario mini" id="apLer">Ver capítulos</button>' : '') +
       (r.docUrl ? '<a class="link" target="_blank" rel="noopener" href="' + esc(r.docUrl) + '">Abrir no Google Docs</a>' : '') + '</div>' +
+      (r.capitulos.length ? '<div class="botoes"><button type="button" class="link" style="color:#8a1c1c;font-size:13px" id="apApagar">🗑 Apagar o resumo das aulas</button></div>' : '') +
       (r.capitulos.length ? '<label class="rot" for="apCorr" style="margin-top:16px">Corrigir com IA</label><input type="text" id="apCorr" placeholder="ex.: Na aula 4, a HTST é 72 °C por 15 s, não 75 °C por 50 s.">' +
         '<div class="botoes"><button type="button" class="mini" id="apAplicar"' + (resumo.temChave ? '' : ' disabled') + '>Aplicar correção</button></div>' : '') + '<div id="apMsg"></div></div>';
     var g = $('apGerar');
@@ -5428,6 +5429,16 @@ function carregarPainelApostila(){
       }).catch(function(e){ g.disabled = false; $('apMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
     });
     var l = $('apLer'); if(l) l.addEventListener('click', function(){ abrirLeitura($('histLeitura'), '', histDisc); });
+    // apagar todos os capítulos: o 1º clique pede confirmação, o 2º apaga (aulas, questões e notas ficam)
+    var apg = $('apApagar');
+    if(apg) apg.addEventListener('click', function(){
+      if(!apg.dataset.conf){ apg.dataset.conf = '1'; apg.textContent = 'Confirmar: apagar os ' + r.capitulos.length + ' capítulo(s) (aulas, questões e notas ficam)'; return; }
+      apg.disabled = true; $('apMsg').innerHTML = '<p class="carregando">Apagando…</p>';
+      api('apagarCapitulos', {disciplinaId: histDisc}).then(function(x){
+        $('apMsg').innerHTML = '<div class="ok">' + x.apagados + ' capítulo(s) apagado(s). As aulas continuam lá e podem ganhar capítulo de novo.</div>';
+        $('histLeitura').innerHTML = ''; setTimeout(carregarPainelApostila, 2500);
+      }).catch(function(e){ apg.disabled = false; $('apMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+    });
     var ap = $('apAplicar');
     if(ap) ap.addEventListener('click', function(){
       ap.disabled = true; $('apMsg').innerHTML = '<p class="carregando">Aplicando a correção…</p>';
