@@ -1367,7 +1367,8 @@ var EMOJIS_MSG = ['🚨','📣','⚠️','❗','🥳','🎉','🔬','🧪','📅
 // a mensagem da revisão da madrugada mostra o que importa e deixa aprovar/recusar ali mesmo (as Configurações ficam como histórico)
 // sugestão avaliada pela revisão: "👍 Pode fazer" (com comentário) → o Claude programa na hora e a proposta volta para aprovar
 // o "👍 Pode fazer" só aparece quando a sugestão é mudança no programa; "✋ Dispensar" (com motivo) aparece em toda sugestão/apontamento
-function ehDoPrograma(it){ return !!it.sugestao && !/(apagar ou ligar|ligar (a|à|em) (uma )?aula|na área Estudar|é só mudar|na tela da disciplina|você (mesmo )?(decide|resolve|muda))/i.test(it.sugestao || '') && !/nada (a mudar|para mudar) no (programa|c[oó]digo|sistema)|n[aã]o [eé] (um )?(erro|problema|defeito) (do|no) (programa|c[oó]digo|sistema)|nada a programar/i.test((it.sugestao || '') + ' ' + (it.feito || '')); }
+// tipo (06/12/2026): a própria revisão diz se o item é 'programa', 'voce' ou 'info'; sem tipo (relatórios antigos), a regra antiga pelo texto
+function ehDoPrograma(it){ if(it.tipo) return it.tipo === 'programa' && !!it.sugestao; return !!it.sugestao && !/(apagar ou ligar|ligar (a|à|em) (uma )?aula|na área Estudar|é só mudar|na tela da disciplina|você (mesmo )?(decide|resolve|muda))/i.test(it.sugestao || '') && !/nada (a mudar|para mudar) no (programa|c[oó]digo|sistema)|n[aã]o [eé] (um )?(erro|problema|defeito) (do|no) (programa|c[oó]digo|sistema)|nada a programar/i.test((it.sugestao || '') + ' ' + (it.feito || '')); }
 function pedidoHTML(rid, it){
   var dc = it.decisao;
   if(dc && dc.decisao === 'dispensada') return '<p class="aviso" style="margin:6px 0 0">✋ Dispensada em ' + esc(dc.em) + (dc.nota ? ': ' + esc(dc.nota) : '') + '</p>';
@@ -1380,7 +1381,7 @@ function pedidoHTML(rid, it){
   }
   var prog = ehDoPrograma(it);
   var oque = prog ? '<div style="margin:8px 0 4px;padding:8px 10px;background:#fff7d6;border:1.5px solid #e0a800;border-radius:8px;font-size:14px"><b>👍 Se clicar em "Pode fazer", o Claude vai programar:</b> ' + esc(it.sugestao) + '<br><span class="aviso">A mudança volta em Mensagens para você aprovar antes de valer. O que está em "já feito" não muda com estes botões.</span></div>'
-    : (it.sugestao ? '<div style="margin:8px 0 4px;padding:8px 10px;background:#eef3fc;border:1.5px solid #2E62C6;border-radius:8px;font-size:14px"><b>👉 Esta sugestão é sobre os seus dados</b> (não é mudança no programa): quem decide e faz é você, na tela indicada. "Dispensar" só avisa as próximas revisões que você não quer.</div>' : '');
+    : (it.sugestao && it.tipo !== 'info' ? '<div style="margin:8px 0 4px;padding:8px 10px;background:#eef3fc;border:1.5px solid #2E62C6;border-radius:8px;font-size:14px"><b>👉 Isto é com você</b> (não é mudança no programa): quem decide e faz é você, como descrito na sugestão. "Dispensar" só avisa as próximas revisões que você não quer.</div>' : '');
   return oque + '<div style="margin-top:6px"><textarea data-pedcom="' + esc(rid + '|' + it._i) + '" rows="2" placeholder="' + (prog ? 'Comentário (opcional): como você quer, o que não pode mudar… ou, se for dispensar, o porquê' : 'Se discordar, diga o porquê (opcional): as próximas revisões levam em conta') + '" style="width:100%;font-size:14px"></textarea>' +
     '<div class="botoes" style="margin-top:4px">' + (prog ? '<button type="button" class="mini" data-pedir="' + esc(rid + '|' + it._i) + '">👍 Pode fazer</button>' : '') + '<button type="button" class="mini secundario" data-discordo="' + esc(rid + '|' + it._i) + '" title="Discordo SÓ desta correção: ela não se repete; outros problemas continuam aparecendo">👎 Discordo</button><button type="button" class="mini secundario" data-dispensar="' + esc(rid + '|' + it._i) + '">✋ Dispensar</button>' + ajuda('<b>👍 Pode fazer</b>: o Claude programa a sugestão (volta para você aprovar).<br><b>👎 Discordo</b>: você acha que <b>esta</b> correção está errada. Só ela não se repete; qualquer outro problema, mesmo no mesmo assunto, continua aparecendo. Escreva o porquê no comentário.<br><b>✋ Dispensar</b>: não quer esta sugestão agora; as próximas revisões evitam apontar a mesma coisa.') + '</div></div>';
 }
@@ -1409,7 +1410,14 @@ function preencherAuditorMsgs(el){
       var r = (res.relatorios || []).filter(function(x){ return x.id === cx.dataset.audrel; })[0];
       if(!r){ cx.innerHTML = '<p class="aviso">Relatório antigo: veja o histórico em Configurações → 🔎 Auditor da madrugada.</p>'; return; }
       var itens = r.itens.map(function(it, i){ it._i = i; it._pr = /github\.com\/[^\s]+\/pull\/\d+/.test(it.sugestao || ''); return it; }).filter(function(it){ return it._pr || it.gravidade !== 'baixa'; });
-      cx.innerHTML = itens.map(function(it){
+      // três partes (06/12/2026): o que precisa do professor, as mudanças no programa (aprovar / Pode fazer) e o que é só para saber
+      var grupoDe = function(it){ if(it._pr || ehDoPrograma(it)) return 'prog'; if(it.tipo) return it.tipo === 'info' ? 'info' : 'voce'; return it.sugestao ? 'voce' : 'info'; };
+      var partes = [['voce', '🙋 Precisa de você'], ['prog', '🛠 Mudanças no programa (você aprova)'], ['info', 'ℹ️ Só para saber']];
+      cx.innerHTML = partes.map(function(p){
+        var doGrupo = itens.filter(function(it){ return grupoDe(it) === p[0]; });
+        return doGrupo.length ? '<p style="margin:10px 0 0;font-weight:bold">' + p[1] + '</p>' + doGrupo.map(itemMsgAuditor).join('') : '';
+      }).join('') + '<p class="aviso" style="margin:4px 0 0">Histórico completo e "voltar à versão anterior": Configurações → 🔎 Auditor da madrugada.</p>';
+      function itemMsgAuditor(it){
         var dec = it.decisao;
         return '<div style="border-left:3px solid ' + (it.gravidade === 'alta' ? 'var(--erro,#c62828)' : '#e0a800') + ';padding:4px 0 4px 10px;margin:8px 0">' +
           '<b>' + esc(it.titulo) + '</b> <span class="aviso">· ' + esc(it.area) + '</span><br><span style="font-size:14px">' + esc(it.explicacao) + '</span>' +
@@ -1419,7 +1427,7 @@ function preencherAuditorMsgs(el){
           (it._pr ? (dec ? '<p class="aviso" style="margin:6px 0 0">' + (dec.decisao === 'aprovada' ? '✅ aprovada' : '❌ recusada') + ' em ' + esc(dec.em) + esc(dec.nota || '') + '</p>'
             : '<div class="botoes" style="margin-top:6px"><button type="button" class="mini" data-msgdec="' + esc(r.id + '|' + it._i + '|aprovada') + '">✅ Aprovar e publicar</button><button type="button" class="mini secundario" data-msgdec="' + esc(r.id + '|' + it._i + '|recusada') + '">❌ Recusar</button></div>') : '') +
           '</div>';
-      }).join('') + '<p class="aviso" style="margin:4px 0 0">Histórico completo e "voltar à versão anterior": Configurações → 🔎 Auditor da madrugada.</p>';
+      }
     });
     ligarPedidos(el, function(){ preencherAuditorMsgs(el); });
     el.querySelectorAll('[data-msgdec]').forEach(function(b){ b.addEventListener('click', function(){
