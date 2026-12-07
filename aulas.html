@@ -3433,13 +3433,28 @@ function desenharEstudoTurma(disc, r){
 function carregarBancoEstudo(disc){
   api('bancoEstudo', {disciplinaId: disc.id}).then(function(b){ EST_PROF.banco = b; desenharBancoEstudo(disc); })
     .catch(function(e){ $('estBanco').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+  // 📚 andamento da biblioteca da noite (07/12/2026): chega depois; se falhar, a linha só não aparece
+  api('bibliotecaResumo', {disciplinaId: disc.id}).then(function(r){ EST_PROF.biblio = {disc: disc.id, r: r}; if(EST_PROF.banco) desenharBancoEstudo(disc); }).catch(function(){});
+}
+// linha discreta no topo do banco: quantos assuntos já têm as 8 questões da biblioteca; alerta só se ela parou
+function htmlBibliotecaResumo(disc){
+  var B = EST_PROF.biblio && EST_PROF.biblio.disc === disc.id ? EST_PROF.biblio.r : null;
+  if(!B || !B.total) return '';
+  var falta = B.assuntos.filter(function(a){ return a.n < B.meta && !a.cheio; }).sort(function(x, y){ return x.n - y.n; });
+  return '<details style="margin:0 0 8px;font-size:13.5px"><summary style="cursor:pointer;color:#5b6b86">📚 Biblioteca da noite: <b>' + B.completos + ' de ' + B.total + '</b> assuntos com as ' + B.meta + ' questões' +
+      (B.ultimas24h ? ' · +' + B.ultimas24h + ' nas últimas 24 h' : '') +
+      (B.parada ? ' <b style="color:#b3261e">· ⚠ parada há ' + B.diasSem + ' dia(s)</b>' : '') + (!B.ativa ? ' · <b>disciplina inativa: a biblioteca não trabalha nela</b>' : '') + '</summary>' +
+    '<p class="aviso" style="margin:6px 0">De madrugada (23h às 2h), o modelo forte escreve até ' + B.meta + ' questões por assunto com a sobra da cota do dia. A revisão das 5h te avisa no celular se algo der errado.' +
+      (B.parada ? ' <b>Parada:</b> faltam assuntos e nenhuma questão nova chegou há ' + B.diasSem + ' dia(s); a revisão das 5h investiga a causa.' : '') + '</p>' +
+    (falta.length ? '<div style="columns:2 260px;column-gap:18px">' + falta.map(function(a){ return '<div style="break-inside:avoid;padding:1px 0">' + esc(a.nome) + ' <span class="aviso">' + a.n + '/' + B.meta + '</span></div>'; }).join('') + '</div>'
+      : '<p class="aviso" style="margin:0">Todos os assuntos já têm as ' + B.meta + ' questões.</p>') + '</details>';
 }
 function desenharBancoEstudo(disc){
   var b = EST_PROF.banco, f = EST_PROF.filtro;
   var n = {todas: b.length, nova: 0, boa: 0, banida: 0, pausada: 0};
   b.forEach(function(q){ n[q.status] = (n[q.status] || 0) + 1; });
   var lista = b.filter(function(q){ return f === 'todas' ? q.status !== 'banida' && q.status !== 'pausada' : q.status === f; });
-  var h = '<h2>Banco de questões do estudo ' + ajuda('Todas as questões já criadas para o estudo desta disciplina. <b>✓ boa</b>: marca como exemplo do que você gosta. <b>🚫 banir</b>: tira do estudo; escreva o motivo, porque é com ele que a IA aprende o seu jeito de cobrar (os motivos viram as "regras" lá embaixo). Quem já respondeu uma questão banida mantém o histórico. O banco vai junto quando a disciplina é copiada para o próximo semestre.') + '</h2>' +
+  var h = '<h2>Banco de questões do estudo ' + ajuda('Todas as questões já criadas para o estudo desta disciplina. <b>✓ boa</b>: marca como exemplo do que você gosta. <b>🚫 banir</b>: tira do estudo; escreva o motivo, porque é com ele que a IA aprende o seu jeito de cobrar (os motivos viram as "regras" lá embaixo). Quem já respondeu uma questão banida mantém o histórico. O banco vai junto quando a disciplina é copiada para o próximo semestre.') + '</h2>' + htmlBibliotecaResumo(disc) +
     '<div class="chips" style="margin-bottom:8px">' + [['todas', 'em uso'], ['nova', 'não revisadas'], ['boa', 'boas'], ['pausada', 'pausadas pela madrugada'], ['banida', 'banidas']].filter(function(x){ return x[0] !== 'pausada' || n.pausada; }).map(function(x){
       return '<button type="button" class="chip" data-bfiltro="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + ' (' + (x[0] === 'todas' ? b.length - (n.banida || 0) - (n.pausada || 0) : n[x[0]] || 0) + ')</button>'; }).join('') + '</div>' +
     '<p class="aviso" style="margin:0 0 8px">Nível de cada questão: <b>1</b> básica · <b>2</b> média · <b>3</b> desafio (clique no nível para trocar). Cada aluno recebe as questões do nível que serve para ele: começa no 2, sobe quando vai bem, desce um degrau quando vai mal duas vezes no assunto, e nunca fica só no 1. Respostas de teste não contam. <b>Você não precisa revisar:</b> toda madrugada a IA confere cada questão nova (assunto certo, se dá para responder com a sua aula, nível, repetidas) e marca <b>✓ boa</b> ou <b>🚫 banida</b> com o motivo — o motivo ensina a IA a gerar melhor. Se discordar, é só mudar aqui: a sua decisão vale e a IA não troca o que você marcou.</p>';
@@ -3449,6 +3464,7 @@ function desenharBancoEstudo(disc){
     h += '<div class="linha" style="align-items:flex-start' + (q.status === 'banida' ? ';background:#fdf2f2' : '') + '"><span style="flex:1;min-width:240px">' +
       '<span class="tag t-azul">' + esc(q.tema) + '</span> ' + '<button type="button" class="tag" style="cursor:pointer;border:0" title="trocar o nível" data-bnivel="' + esc(q.id) + '">nível ' + (q.nivel || '?') + '</button> ' +
       (q.revisada ? '<span class="tag t-ok" title="revisada pela madrugada em ' + esc(q.revisada) + '">🔎 revisada</span> ' : '') +
+      (q.origem === 'biblioteca' ? '<span class="tag" title="escrita de madrugada pelo modelo forte (biblioteca da noite)">📚</span> ' : '') +
       (q.status === 'boa' ? '<span class="tag t-ok">boa' + (/^Revisão da madrugada/.test(q.motivo) ? ' (IA)' : '') + '</span> ' : q.status === 'banida' ? '<span class="tag t-err">banida' + (/^Revisão da madrugada/.test(q.motivo) ? ' (IA)' : '') + '</span> ' : q.status === 'pausada' ? '<span class="tag t-err">⏸ pausada</span> ' : '') +
       (q.status === 'banida' ? '<s>' + esc(q.enunciado) + '</s>' : '<b>' + esc(q.enunciado) + '</b>') +
       ((q.modelo || {}).figura ? '<details><summary class="link" style="font-size:13px">📈 ver a figura da questão</summary>' + figEstudoHtml(q.modelo.figura) + '</details>' : '') +
