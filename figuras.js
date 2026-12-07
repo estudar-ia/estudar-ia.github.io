@@ -330,11 +330,12 @@ function htmlFigEstudo(f){
   if(fp.tipo === 'tabela') return '<div class="figEst">' + leg + '<div class="figEstRolar"><table class="figEstTab">' + (fp.cabecalho.length ? '<tr>' + fp.cabecalho.map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' : '') +
     fp.linhas.map(function(l){ return '<tr>' + l.map(function(c){ return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div></div>';
   var d; try { d = fp.tipo === 'grafico' ? svgGrafico(fp) : svgFluxo(fp); } catch(e){ return ''; }
-  return '<div class="figEst"><div class="figEstSvg">' + d.svg + '</div>' + leg + '</div>';
+  return '<div class="figEst"><div class="figEstSvg">' + d.svg + '</div><div class="figEstDica">↔ arraste o gráfico para o lado</div>' + leg + '</div>';
 }
 if(!document.getElementById('figEstCss')) document.head.insertAdjacentHTML('beforeend', '<style id="figEstCss">' +
   '.figEst{margin:10px 0;background:#fff;border:1px solid #d9e1ee;border-radius:10px;padding:8px}' +
-  '.figEstSvg svg{display:block;width:100%;height:auto;max-width:620px;margin:0 auto}' +
+  '.figEstSvg{overflow-x:auto}.figEstSvg svg{display:block;width:100%;min-width:480px;height:auto;max-width:620px;margin:0 auto}' +
+  '.figEstDica{display:none;font-size:12px;color:#5b6b86;text-align:center}@media (max-width:520px){.figEstDica{display:block}}' +
   '.figEstLeg{font-size:13px;color:#33415c;text-align:center;margin-top:4px}' +
   '.figEstRolar{overflow-x:auto}.figEstTab{border-collapse:collapse;margin:4px auto;font-size:14px}' +
   '.figEstTab th,.figEstTab td{border:1px solid #9aa7bd;padding:3px 9px;text-align:center}.figEstTab th{background:#eef2f9}' + '</style>');
