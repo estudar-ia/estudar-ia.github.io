@@ -147,13 +147,16 @@
   function iniciar() {
     if (!document.body) { setTimeout(iniciar, 300); return; }
     if (!tokenAtual()) { if (++tentativas < 40) setTimeout(iniciar, 1500); return; }
+    // 06/12/2026: na Progressão a página faz muitos pedidos ao abrir; se a 'sessao' falhar, tenta de novo (antes o botão não aparecia)
+    var deNovo = function () { if (!ehProf && ++tentativas < 40) setTimeout(iniciar, 4000); };
     chamar('sessao', {}).then(function (s) {
-      if (!s || s.logado === false || !s.professor) return;
+      if (!s) { deNovo(); return; }
+      if (s.logado === false || !s.professor || ehProf) return;
       ehProf = true; criarBotao();
       setInterval(function () { var ok = permitido(); visivel(ok); if (ok) posicionar(); }, 1200);
       visivel(permitido());
       if (lerS('aj_aberto') === '1' && permitido()) abrir();   // estava aberto na página anterior: continua aberto
-    }).catch(function () {});
+    }).catch(deNovo);
   }
   window.PossoAjudar = { abrir: function () { if (ehProf) abrir(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
