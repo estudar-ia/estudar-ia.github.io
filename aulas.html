@@ -3347,12 +3347,23 @@ function desenharEstudoTurma(disc, r){
       return '<span title="' + nomes[i] + (o.length ? ': ' + o.join(', ') : ': nada') + '" style="width:11px;height:14px;border-radius:3px;background:' + ['#e3e8f2', '#9fc0ef', '#4f86d9', '#17389C'][n] + '"></span>';
     }).join('') + '</span>';
   };
+  // estudo × prova (07/12/2026): destaques (estudo + nota da prova) e quem estudou × quem não estudou
+  var EPV = P && P.estudoProva, notaPv = function(n){ return n === null || n === undefined ? '—' : (Math.round(Number(n) * 10) / 10).toFixed(1).replace('.', ','); };
+  if(EPV){
+    var rsPv = EPV.resumo || {}, eAPv = rsPv.estudaram || {}, eNPv = rsPv.naoEstudaram || {};
+    h += '<div class="convite" style="margin:0 0 12px;border-left-color:#c79a00"><b>🌟 Destaques: estudo + nota da prova</b> ' + ajuda('Para cada aluno vale a <b>última prova com nota</b> e o estudo feito <b>para ela</b> (questões do estudo depois da prova anterior e até o dia da prova). Pontos: 60 da nota da prova + 20 dos dias de estudo (até 8) + 20 das questões (até 30). Só entra quem fez ' + EPV.minimo + ' questões ou mais. Nota lançada à mão, sem prova marcada, fica de fora.') +
+      (EPV.destaques.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' + EPV.destaques.map(function(dq, i){
+        return '<div style="background:#fff;border:1px solid var(--linha);border-radius:10px;padding:8px 12px;flex:1 1 170px;min-width:160px"><div style="font-size:20px">' + (['🥇', '🥈', '🥉'][i] || '🏅') + '</div><b>' + esc(nmA(dq.id, dq.nome)) + '</b>' +
+          '<div class="aviso">' + esc(dq.prova) + ': <b>' + notaPv(dq.nota) + '</b> · ' + dq.questoes + ' questões em ' + dq.dias + ' dia(s)' + (dq.media !== null ? ' · estudo ' + dez(dq.media) : '') + '</div></div>'; }).join('') + '</div>'
+        : '<p class="aviso" style="margin:6px 0 0">Ninguém fez ' + EPV.minimo + ' questões do estudo ou mais antes da última prova.</p>') +
+      '<p class="aviso" style="margin:8px 0 0">Na prova: quem estudou (' + EPV.minimo + '+ questões) tirou <b>' + notaPv(eAPv.media) + '</b> em média (' + (eAPv.n || 0) + ' aluno(s)) · quem não estudou, <b>' + notaPv(eNPv.media) + '</b> (' + (eNPv.n || 0) + ' aluno(s)).' + ((eAPv.n || 0) < 3 || (eNPv.n || 0) < 3 ? ' Poucos alunos num dos grupos: compare com cuidado.' : '') + '</p></div>';
+  }
   h += '<p style="margin:4px 0 6px"><b>🏆 Cada aluno · ranking</b> <span class="aviso">clique no nome de uma coluna para ordenar (maior → menor; de novo, menor → maior) · a barrinha é a última semana, dia a dia</span></p>';
   var FI = (P && P.fichas) || {}, lista = r.alunos.filter(naVisao);
   // tabelão: cada célula guarda o valor para ordenar (data-v); sem dado vai sempre para o fim
   var td = function(v, html, extra){ return '<td data-v="' + (v === null || v === undefined || v === '' ? '' : v) + '"' + (extra || '') + '>' + html + '</td>'; };
   var tdNivel = function(v, txt, sub){ var c = corNivel(v); return '<td data-v="' + (v === null || v === undefined ? '' : v) + '" style="background:' + c[0] + ';color:' + c[1] + ';text-align:center;font-weight:bold;white-space:nowrap">' + (v === null || v === undefined ? '—' : txt) + (sub ? '<div style="font-weight:normal;font-size:11px">' + sub + '</div>' : '') + '</td>'; };
-  var cols = [['Aluno', 'txt'], ['Média', 'num'], ['Preparo', 'num'], ['Sala', 'num'], ['Dedicação', 'num'], ['Dias (4 sem.)', 'num']]
+  var cols = [['Aluno', 'txt'], ['Média', 'num']].concat(EPV ? [['Estudo × prova', 'num']] : []).concat([['Preparo', 'num'], ['Sala', 'num'], ['Dedicação', 'num'], ['Dias (4 sem.)', 'num']])
     .concat(temV ? [['Vídeo (h)', 'num'], ['Vídeo %', 'num']] : []).concat([['Questões', 'num'], ['Refeitas', 'num']]).concat(temA ? [['Estudar c/ IA', 'num']] : [])
     .concat([['Tutor (0–10)', 'num'], ['Evolução', 'num'], ['Semana', 'nao'], ['Ponto fraco', 'txt'], ['Última atividade', 'num'], ['', 'nao']]);
   h += lista.length ? '<div class="tabelaBox"><table data-tabelao><thead><tr>' + cols.map(function(c, i){ return '<th' + (c[1] !== 'nao' ? ' data-col="' + i + '" data-tipo="' + c[1] + '" style="cursor:pointer;white-space:nowrap" title="clique para ordenar"' : '') + '>' + c[0] + (c[1] !== 'nao' ? ' <span data-seta class="aviso"></span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' + lista.map(function(a){
@@ -3361,6 +3372,13 @@ function desenharEstudoTurma(disc, r){
     var ultMs = x.diasSem === null || x.diasSem === undefined ? '' : -x.diasSem;
     return '<tr>' + td(nmA(a.id, a.nome).toLowerCase(), '<b>' + esc(nmA(a.id, a.nome)) + '</b>' + (P && P.usam.indexOf(a.id) !== -1 ? ' <span title="usa a plataforma">🔥</span>' : '')) +
       td(fi && fi.media !== null && fi.media !== undefined ? fi.media : '', fi && fi.media !== null && fi.media !== undefined ? String(fi.media).replace('.', ',') : '—') +
+      (EPV ? (function(){ var e = EPV.porAluno[a.id];
+        if(!e) return td('', '<span class="aviso">sem prova</span>');
+        // compara a média do estudo (0–10) com a nota da prova: diferença de 2 pontos ou mais vira alerta
+        var dif = e.media === null || e.questoes < EPV.minimo ? null : e.nota - e.media / 10;
+        var sinal = dif === null ? '' : dif <= -2 ? ' <span title="foi bem no estudo e pior na prova">⚠ pior na prova</span>' : dif >= 2 ? ' <span title="foi melhor na prova do que no estudo">▲ melhor na prova</span>' : ' <span title="estudo e prova parecidos">✓ parecido</span>';
+        return td(e.nota, '<b>' + esc(e.prova) + ' ' + notaPv(e.nota) + '</b>' + (e.provisoria ? ' <span class="aviso">(provisória)</span>' : '') +
+          '<div style="font-size:11px;white-space:nowrap">' + (e.questoes ? e.questoes + ' q · ' + e.dias + ' dia(s) · estudo ' + dez(e.media) + sinal : '<span class="aviso">não estudou antes</span>') + '</div>'); })() : '') +
       (fi && fi.preparo !== null ? tdNivel(fi.preparo, fi.preparo + '%', 'em ' + fi.cobertura.com + '/' + fi.cobertura.total) : td('', '<span class="aviso">sem dado</span>')) +
       (fi && fi.sala !== null ? tdNivel(fi.sala, dez(fi.sala)) : td('', '<span class="aviso">—</span>')) +
       td(d ? d.indice : '', d ? '<b>' + d.indice + '</b>' : '—') + td(d ? d.dias28 : '', d ? d.dias28 : '—') +
@@ -3374,7 +3392,7 @@ function desenharEstudoTurma(disc, r){
       '<td>' + semana(x.dias) + '</td>' + td(String(a.temaFraco || '').toLowerCase(), esc(a.temaFraco || '—')) +
       td(ultMs, x.ultima ? esc(x.ultima) + (x.diasSem >= 7 ? ' <span class="tag t-warn">parado</span>' : '') : '<span class="tag t-warn">não estudou</span>') +
       '<td><button type="button" class="link" data-relaluno="' + esc(a.id) + '">👤 ver aluno</button></td></tr>';
-  }).join('') + '</tbody></table></div><p class="aviso" style="margin:4px 0 0"><b>Evolução</b> = média das 3 últimas questões do estudo menos a das 3 primeiras (precisa de 4 ou mais). <b>Dedicação</b> = esforço (dias, vídeo, questões, refeitas, Estudar com IA), não nota.</p>' : '<p class="aviso">Nenhum aluno nesta visão.</p>';
+  }).join('') + '</tbody></table></div><p class="aviso" style="margin:4px 0 0"><b>Evolução</b> = média das 3 últimas questões do estudo menos a das 3 primeiras (precisa de 4 ou mais). <b>Dedicação</b> = esforço (dias, vídeo, questões, refeitas, Estudar com IA), não nota.' + (EPV ? ' <b>Estudo × prova</b> = nota da última prova e o estudo feito para ela (questões, dias e média do estudo); ⚠ quando a prova ficou 2 pontos ou mais abaixo do estudo.' : '') + '</p>' : '<p class="aviso">Nenhum aluno nesta visão.</p>';
   var comChat = lista.filter(function(a){ return a.chat && (a.chat.mensagens || (a.chat.conceitos || []).length); });
   if(comChat.length) h += '<details class="caixa" style="margin-top:10px"><summary style="cursor:pointer"><b>🎓 Tutor (chat dos alunos)</b> <span class="aviso">' + comChat.length + ' aluno(s) · notas por conceito de 0 a 10 · resumo feito pela IA (de madrugada, pelo Claude)</span></summary>' +
     comChat.map(function(a){ var ch = a.chat;
