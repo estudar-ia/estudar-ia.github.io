@@ -1938,7 +1938,7 @@ function desenharCaderno(m, r){
         a.questoes.map(function(q, qi){
           var mel = q.melhor, evo = q.tentativas.map(function(t, k){ return '<span style="display:inline-block;padding:1px 7px;border-radius:999px;background:' + corDom(t.nota) + '22;border:1px solid ' + corDom(t.nota) + ';font-size:12.5px;margin:2px 3px 2px 0" title="' + esc(t.data) + '">' + (k + 1) + 'ª ' + dezEst(t.nota) + '</span>'; }).join('');
           return '<div style="border-top:1px dashed var(--linha);padding:10px 0 4px">' +
-            '<p style="margin:0 0 4px;font-weight:bold">' + esc(q.enunciado) + '</p>' +
+            '<p style="margin:0 0 4px;font-weight:bold">' + esc(q.enunciado) + '</p>' + figEstudoHtml((q.modelo || {}).figura) +
             (q.aula ? '<p class="aviso" style="margin:0 0 4px">da aula em trilha: ' + esc(q.aula) + '</p>' : '') +
             '<div style="margin:2px 0 6px">' + evo + '</div>' +
             '<details><summary class="link">Sua melhor resposta (' + dezEst(mel.nota) + (mel.ajuda ? ', com ajuda' : '') + ')</summary><p style="white-space:pre-wrap;margin:6px 0;background:#f6f8fc;border-radius:8px;padding:8px 10px;font-size:14px">' + esc(mel.resposta) + '</p>' +
@@ -1967,7 +1967,7 @@ function desenharCaderno(m, r){
   el.querySelectorAll('[data-refazer]').forEach(function(b){ b.addEventListener('click', function(){
     var k = b.dataset.refazer.split(':'), a = r.assuntos[Number(k[0])], q = a.questoes[Number(k[1])];
     var melhor = Math.max.apply(null, q.tentativas.map(function(t){ return t.nota; }));
-    EST.m = m; EST.q = {id: q.id, enunciado: q.enunciado, ajuda: q.ajuda || [], tema: a.grupo ? a.grupo + ' › ' + a.tema : a.tema, naProva: false};
+    EST.m = m; EST.q = {id: q.id, enunciado: q.enunciado, ajuda: q.ajuda || [], figura: (q.modelo || {}).figura || null, tema: a.grupo ? a.grupo + ' › ' + a.tema : a.tema, naProva: false};
     EST.ultima = {tentativa: q.tentativas.length, nota: melhor, melhorAntes: melhor};
     desenharQuestaoEstudo('');
     window.scrollTo(0, 0);
@@ -2153,7 +2153,7 @@ function abrirSimulado(m, temaIds){
   api('simuladoMontar', {professorId: m.professorId, disciplinaId: m.disciplinaId, temaIds: temaIds || []}).then(function(sim){
     var fim = Date.now() + sim.minutos * 60000;
     var el = pinta('<p class="aviso" style="margin-top:0">' + sim.questoes.length + ' questões · tempo: <b><span id="simRelogio"></span></b> (o tempo é só um guia: você pode entregar depois). Responda como na prova, com suas palavras.</p>' +
-      sim.questoes.map(function(q, i){ return '<div style="border-top:1px dashed var(--linha);padding:10px 0"><p style="margin:0 0 4px"><span class="tag">' + esc(q.tema) + '</span></p><p style="margin:0 0 6px"><b>' + (i + 1) + '. ' + esc(q.enunciado) + '</b></p><textarea data-simresp="' + esc(q.id) + '" style="min-height:120px" placeholder="Sua resposta"></textarea></div>'; }).join('') +
+      sim.questoes.map(function(q, i){ return '<div style="border-top:1px dashed var(--linha);padding:10px 0"><p style="margin:0 0 4px"><span class="tag">' + esc(q.tema) + '</span></p><p style="margin:0 0 6px"><b>' + (i + 1) + '. ' + esc(q.enunciado) + '</b></p>' + figEstudoHtml(q.figura) + '<textarea data-simresp="' + esc(q.id) + '" style="min-height:120px" placeholder="Sua resposta"></textarea></div>'; }).join('') +
       '<div class="botoes"><button type="button" id="btSimEntregar">Entregar o simulado</button></div><div id="msgSim"></div>');
     el.querySelectorAll('[data-simresp]').forEach(function(ta){ var b = function(e){ e.preventDefault(); }; ta.addEventListener('paste', b); ta.addEventListener('drop', b); });
     var rel = setInterval(function(){ var x = $('simRelogio'); if(!x){ clearInterval(rel); return; } var r = Math.max(0, fim - Date.now()); x.textContent = Math.floor(r / 60000) + ':' + ('0' + Math.floor(r % 60000 / 1000)).slice(-2) + (r ? '' : ' (acabou o tempo)'); }, 1000);
@@ -2621,10 +2621,12 @@ function pedirQuestaoEstudo(temaId){
   api('estudoProxima', {professorId: m.professorId, disciplinaId: m.disciplinaId, temaId: temaId}).then(function(q){ EST.q = q; EST.ultima = null; desenharQuestaoEstudo(''); })
     .catch(function(e){ el.innerHTML = cabEstudo(m) + '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; el.querySelector('[data-voltar]').addEventListener('click', function(){ voltarEstudo(m); }); });
 }
+// figura (gráfico calculado, tabela ou diagrama) de uma questão do estudo: desenhada pelo figuras.js; vazio sem figura
+function figEstudoHtml(f){ return f && window.FigEstudo ? window.FigEstudo.html(f) : ''; }
 function desenharQuestaoEstudo(rascunhoTxt){
   var m = EST.m, q = EST.q, el = $('alunoDetalhe'), u = EST.ultima;
   var h = cabEstudo(m) + '<div class="caixa"><p style="margin:0 0 6px"><span class="tag t-azul">' + esc(q.tema) + '</span>' + (q.naProva && q.prova ? ' <span class="aviso">· cai na ' + esc(q.prova) + '</span>' : '') + '</p>' +
-    '<p style="font-weight:bold;font-size:16px">' + esc(q.enunciado) + '</p>' +
+    '<p style="font-weight:bold;font-size:16px">' + esc(q.enunciado) + '</p>' + figEstudoHtml(q.figura) +
     (u ? '<p class="aviso" style="margin:0 0 6px">Tentativa ' + (u.tentativa + 1) + ' · sua melhor nota até agora: <b>' + dezEst(Math.max(u.nota, u.melhorAntes || 0)) + '</b>. Explique de novo, com suas palavras, para tentar aumentar.</p>' : '') +
     '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:14px"><span>Você acha que sabe? ' + ajuda(BAL.enganos) + '</span><button type="button" class="mini secundario" data-conf="sei">Sei bem</button><button type="button" class="mini secundario" data-conf="meio">Mais ou menos</button><button type="button" class="mini secundario" data-conf="nao">Não sei</button></div>' +
     '<label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:14.5px;margin:6px 0"><input type="checkbox" id="estAjuda" style="width:18px;height:18px"> 💡 Quero ajuda para montar a resposta</label>' +
@@ -2665,7 +2667,7 @@ function desenharCorrecaoEstudo(txt){
   var m = EST.m, q = EST.q, r = EST.ultima, el = $('alunoDetalhe');
   var cor = r.nota >= 70 ? '#1a7a3c' : r.nota >= 50 ? '#b07d00' : '#c62828';
   var subiu = r.melhorAntes !== null && r.nota > r.melhorAntes;
-  var h = cabEstudo(m) + '<div class="caixa"><p style="margin:0 0 6px"><span class="tag t-azul">' + esc(q.tema) + '</span></p><p style="font-weight:bold">' + esc(q.enunciado) + '</p>' +
+  var h = cabEstudo(m) + '<div class="caixa"><p style="margin:0 0 6px"><span class="tag t-azul">' + esc(q.tema) + '</span></p><p style="font-weight:bold">' + esc(q.enunciado) + '</p>' + figEstudoHtml(q.figura) +
     '<details style="margin:0 0 8px"><summary class="link" style="font-size:13px">ver a sua resposta</summary><p class="aviso" style="white-space:pre-line;margin:6px 0 0">' + esc(txt) + '</p></details>' +
     '<div style="display:flex;gap:18px;align-items:baseline;flex-wrap:wrap"><div><span class="aviso">sua nota</span><div class="numEst" style="color:' + cor + '">' + dezEst(r.nota) + '</div></div>' +
       '<span class="aviso">tentativa ' + r.tentativa + (subiu ? ' · <b style="color:#1a7a3c">subiu de ' + dezEst(r.melhorAntes) + ' para ' + dezEst(r.nota) + '! 🎉</b>' : '') + ' · o estudo não vale nota</span></div>' +
@@ -3012,7 +3014,7 @@ function carregarTrilha(el, modo, abrirId, questoes){
   var abrir = function(){ Trilha.abrir(el, {api: api, token: function(){ return token; }, backend: BACKEND_AULAS}, {modo: modo, abrirId: abrirId || '', abrirQuestoes: !!questoes}); };
   if(window.Trilha){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a aula em trilha…</p>';
-  var sc = document.createElement('script'); sc.src = 'trilha.js?v=70';
+  var sc = document.createElement('script'); sc.src = 'trilha.js?v=71';
   sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a aula em trilha. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
@@ -3449,6 +3451,7 @@ function desenharBancoEstudo(disc){
       (q.revisada ? '<span class="tag t-ok" title="revisada pela madrugada em ' + esc(q.revisada) + '">🔎 revisada</span> ' : '') +
       (q.status === 'boa' ? '<span class="tag t-ok">boa' + (/^Revisão da madrugada/.test(q.motivo) ? ' (IA)' : '') + '</span> ' : q.status === 'banida' ? '<span class="tag t-err">banida' + (/^Revisão da madrugada/.test(q.motivo) ? ' (IA)' : '') + '</span> ' : q.status === 'pausada' ? '<span class="tag t-err">⏸ pausada</span> ' : '') +
       (q.status === 'banida' ? '<s>' + esc(q.enunciado) + '</s>' : '<b>' + esc(q.enunciado) + '</b>') +
+      ((q.modelo || {}).figura ? '<details><summary class="link" style="font-size:13px">📈 ver a figura da questão</summary>' + figEstudoHtml(q.modelo.figura) + '</details>' : '') +
       '<br><span class="aviso">' + (q.alunos ? q.alunos + ' aluno(s) · média ' + dez(q.media) : 'ainda não respondida') + (q.motivo && q.motivo !== 'Revisão da madrugada' ? ' · <b>motivo:</b> ' + esc(q.motivo) : '') + '</span>' +
       (aberto ? '<div class="ajudaEst" style="margin-top:6px"><b>Ajuda (tópicos):</b> ' + q.ajuda.map(esc).join(' · ') + '</div>' + htmlModelo(q.modelo) : '') + '</span>' +
       '<span class="botoes" style="margin:0"><button type="button" class="link" style="font-size:12.5px" data-bver="' + esc(q.id) + '">' + (aberto ? 'esconder' : 'ver resposta comentada') + '</button>' +
@@ -6800,6 +6803,7 @@ document.addEventListener('toggle', function(ev){
 document.addEventListener('wheel', function(ev){ var a = document.activeElement; if(a && a.type === 'number' && a === ev.target) a.blur(); }, {passive: true});
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
+<script src="figuras.js?v=1"></script>
 <script src="cabecalho.js?v=7"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=7"></script>

@@ -1056,7 +1056,7 @@ function pedirQuestaoTrilha(temaId){
 function desenharQuestaoTrilha(rascunho){
   var box = $('questBox'), q = QT.q, u = QT.r;
   box.innerHTML = '<p style="margin:0 0 6px"><span class="t-tag">' + esc(q.tema) + '</span>' + (q.naProva && q.prova ? ' <span class="aviso">· cai na ' + esc(q.prova) + '</span>' : '') + '</p>' +
-    '<p style="font-weight:bold;font-size:16px;margin:4px 0">' + esc(q.enunciado) + '</p>' +
+    '<p style="font-weight:bold;font-size:16px;margin:4px 0">' + esc(q.enunciado) + '</p>' + (q.figura && window.FigEstudo ? window.FigEstudo.html(q.figura) : '') +
     (u ? '<p class="aviso" style="margin:0 0 6px">Tentativa ' + (u.tentativa + 1) + ' · sua melhor nota até agora: <b>' + notaDez(Math.max(u.nota, u.melhorAntes || 0)) + '</b>.</p>' : '') +
     '<label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:14.5px;margin:6px 0"><input type="checkbox" id="tr_qtAjuda" style="width:18px;height:18px"> 💡 Quero ajuda para montar a resposta</label>' +
     '<div class="oculto" id="tr_qtAjudaBox" style="background:#fff;border-left:4px solid #B8890A;padding:8px 10px;margin:6px 0;font-size:14px"><b>Sua resposta deve passar por:</b>' + (q.ajuda || []).map(function(t){ return '<br>• ' + esc(t); }).join('') + '</div>' +
