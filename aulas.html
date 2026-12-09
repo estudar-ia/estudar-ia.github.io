@@ -104,6 +104,8 @@
   .campos4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:10px}
   @media (max-width:700px){ .campos4{grid-template-columns:repeat(2,1fr)} }
   .campos4 input[readonly]{background:var(--bloco);border-color:var(--linha);color:var(--cinza)}
+  /* frase curta de ajuda embaixo de um campo do formulário da disciplina */
+  .campoDica{display:block;font-size:12px;color:var(--cinza);margin-top:4px;line-height:1.35}
   details.diario>summary{cursor:pointer;list-style:none}
   details.diario>summary::-webkit-details-marker{display:none}
   details.diario>summary::before{content:'▸ ';color:var(--menu)}
@@ -6019,7 +6021,7 @@ function lerSemestre(s){
 var etapasEdit = [], GRUPOS_FORM = null;
 function abrirForm(d){
   var p = resumo.padrao, v = d || {nome:'', semestre:'', tempos:p.tempos, prazo_padrao:p.prazo_padrao,
-    presenca_min:p.presenca_min, tempo_resposta:p.tempo_resposta, tempo_aberta:p.tempo_aberta, descartar_piores:false, apostila_auto:false,
+    presenca_min:p.presenca_min, tempo_resposta:p.tempo_resposta, tempo_aberta:p.tempo_aberta, descartar_piores:p.descartar_piores !== false, apostila_auto:false,
     rigor:3, rev_fechadas:0, rev_abertas:0, rev_janela:0, explicar_alts:true, qtd_fechadas:p.qtd_fechadas, qtd_abertas:p.qtd_abertas, peso_fechadas:p.peso_fechadas, orientacoes:'', glossario:[],
     composicao:{etapas:[{id:'', nome:'P1', peso:1, fim:'', itens:itensNovos(1)}, {id:'', nome:'P2', peso:1, fim:'', itens:itensNovos(2)}]}};
   etapasEdit = JSON.parse(JSON.stringify((v.composicao && v.composicao.etapas) || []));
@@ -6039,34 +6041,37 @@ function abrirForm(d){
       (d ? '<div id="fApostilaRef" style="margin:4px 0 14px"></div>' : '<p class="aviso" style="margin:4px 0 14px">📄 A apostila do professor (PDF) pode ser enviada depois de criar a disciplina, em "Editar".</p>') +
       (v.semestre && !/^\s*[12]\s*-\s*\d{4}\s*$/.test(v.semestre) ? '<p class="aviso">O semestre estava gravado como "' + esc(v.semestre) + '". Ao salvar, fica no formato "' + sem.n + ' - ' + sem.ano + '".</p>' : '') + '</div>' +
     // 2. questões em aula
-    '<div class="bloco"><p class="grupoTitulo" style="margin-top:0">2. Questões em aula</p><div class="campos">' +
-      '<div><label class="rot" for="fTempos">Tempos por aula</label><select id="fTempos"><option value="1"' + (v.tempos == 1 ? ' selected' : '') + '>1 tempo · 50 min</option><option value="2"' + (v.tempos == 2 ? ' selected' : '') + '>2 tempos · 100 min</option></select></div>' +
-      campo('fPres', 'Presença mínima (%)', 'number', v.presenca_min) +
+    '<div class="bloco"><p class="grupoTitulo" style="margin-top:0">2. Questões em aula</p>' +
+      (d ? '' : '<p class="convite" style="margin:0 0 12px;font-size:13.5px">👍 <b>Os valores já preenchidos funcionam bem para começar.</b> Não precisa mexer em nada agora: dá para mudar depois em "Editar" e também antes de cada liberação.</p>') +
+      '<div class="campos">' +
+      '<div><label class="rot" for="fTempos">Tempos por aula</label><select id="fTempos"><option value="1"' + (v.tempos == 1 ? ' selected' : '') + '>1 tempo · 50 min</option><option value="2"' + (v.tempos == 2 ? ' selected' : '') + '>2 tempos · 100 min</option></select><span class="campoDica">Duração de cada aula da disciplina.</span></div>' +
+      campo('fPres', 'Presença mínima (%)', 'number', v.presenca_min, '', '', 'Em quantas aulas (%) o aluno precisa responder. A nota das questões é dividida por esse mínimo.') +
       // prazo padrão com − / + e atalhos (igual à tela de liberar)
       '<div style="grid-column:1/-1"><label class="rot">Prazo padrão para abrir as questões</label>' +
         '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="stepper"><button type="button" data-fprazo="-1" aria-label="Menos">−</button><span id="fPrazoTxt" style="min-width:70px;text-align:center"></span><button type="button" data-fprazo="1" aria-label="Mais">+</button></span>' +
         '<span class="chips">' + [[30, '30 min'], [60, '1 h'], [120, '2 h'], [360, '6 h'], [720, '12 h'], [1440, '24 h']].map(function(o){ return '<button type="button" class="chip" data-fprazoja="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>' +
+        '<span class="campoDica">Quanto tempo depois de você liberar o aluno ainda pode abrir as questões.</span>' +
         '<input type="hidden" id="fPrazo" value="' + (Number(v.prazo_padrao) || 60) + '"></div>' +
       '</div>' +
       // configuração das questões: aula do dia + revisão = total, com peso e tempo por tipo
       '<p class="grupoTitulo" style="margin-top:4px">Configuração das questões ' + ajuda('Parte das questões de cada liberação pode ser sobre <b>temas de aulas anteriores</b>, como revisão. As quantidades de revisão contam <b>dentro</b> do total: com 2 fechadas e 1 de revisão, cai 1 fechada da aula do dia e 1 de revisão. Se todas forem de revisão, nenhuma é sobre a aula do dia.<br><br>' +
         '<b>Como o tema é escolhido:</b> somando a <b>importância</b> que você marcou (⭐ pesa mais), a <b>dificuldade da turma</b> no tema (quanto menor o acerto, mais ele volta) e o <b>tempo sem aparecer</b> (revisão espaçada). Tema mal na aberta tende a voltar como fechada; tema bem na fechada tende a voltar como aberta, para aprofundar.<br><br>' +
         'A questão de revisão é sempre <b>nova</b> (nunca repete uma já feita) e é igual para a turma toda. Na hora de liberar você vê o tema sugerido e pode trocar. Os temas ficam no botão "Configurar prioridade dos temas" de cada disciplina.') + '</p>' +
-      '<div class="campos4">' + campo('fFechAula', 'Fechadas da aula', 'number', Math.max(0, (v.qtd_fechadas || 0) - (v.rev_fechadas || 0))) +
-        campo('fRevF', 'Fechadas de revisão', 'number', v.rev_fechadas || 0) +
+      '<div class="campos4">' + campo('fFechAula', 'Fechadas da aula', 'number', Math.max(0, (v.qtd_fechadas || 0) - (v.rev_fechadas || 0)), '', '', 'Múltipla escolha sobre a aula do dia.') +
+        campo('fRevF', 'Fechadas de revisão', 'number', v.rev_fechadas || 0, '', '', 'Sobre aulas anteriores. 0 = sem revisão.') +
         '<div><label class="rot" for="fTotF">Total de fechadas</label><input type="number" id="fTotF" readonly tabindex="-1"></div>' +
-        campo('fPeso', 'Peso das fechadas (%)', 'number', v.peso_fechadas) + '</div>' +
-      '<div class="campos4">' + campo('fTempoResp', 'Tempo para responder cada fechada (min)', 'number', v.tempo_resposta === undefined ? 5 : v.tempo_resposta) + '</div>' +
-      '<div class="campos4" style="margin-top:6px">' + campo('fAbAula', 'Abertas da aula', 'number', Math.max(0, (v.qtd_abertas || 0) - (v.rev_abertas || 0))) +
-        campo('fRevA', 'Abertas de revisão', 'number', v.rev_abertas || 0) +
+        campo('fPeso', 'Peso das fechadas (%)', 'number', v.peso_fechadas, '', '', 'O resto do peso vai para as abertas.') + '</div>' +
+      '<div class="campos4">' + campo('fTempoResp', 'Tempo para responder cada fechada (min)', 'number', v.tempo_resposta === undefined ? 5 : v.tempo_resposta, '', '', 'Conta a partir de quando o aluno abre a questão. 0 = sem limite.') + '</div>' +
+      '<div class="campos4" style="margin-top:6px">' + campo('fAbAula', 'Abertas da aula', 'number', Math.max(0, (v.qtd_abertas || 0) - (v.rev_abertas || 0)), '', '', 'Resposta escrita, corrigida pela IA.') +
+        campo('fRevA', 'Abertas de revisão', 'number', v.rev_abertas || 0, '', '', 'Sobre aulas anteriores. 0 = sem revisão.') +
         '<div><label class="rot" for="fTotA">Total de abertas</label><input type="number" id="fTotA" readonly tabindex="-1"></div>' +
         '<div><label class="rot" for="fPesoA">Peso das abertas (%)</label><input type="number" id="fPesoA" readonly tabindex="-1"></div></div>' +
-      '<div class="campos4">' + campo('fTempoAb', 'Tempo para responder cada aberta (min)', 'number', v.tempo_aberta === undefined ? 10 : v.tempo_aberta) + '</div>' +
+      '<div class="campos4">' + campo('fTempoAb', 'Tempo para responder cada aberta (min)', 'number', v.tempo_aberta === undefined ? 10 : v.tempo_aberta, '', '', 'Conta a partir de quando o aluno abre a questão. 0 = sem limite.') + '</div>' +
       '<div class="campos4" style="margin-top:6px"><div style="grid-column:span 2"><label class="rot" for="fRevJ">Revisão: de quais aulas</label><select id="fRevJ">' + [[0, 'todas as aulas anteriores'], [3, 'só das últimas 3 aulas'], [5, 'só das últimas 5 aulas'], [10, 'só das últimas 10 aulas']].map(function(o){
-        return '<option value="' + o[0] + '"' + (Number(v.rev_janela || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>' +
+        return '<option value="' + o[0] + '"' + (Number(v.rev_janela || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><span class="campoDica">Só vale se houver questões de revisão.</span></div></div>' +
       '<p class="aviso" style="margin-top:-6px">O prazo padrão é o tempo que o aluno tem para <b>abrir</b> as questões, contado da liberação. O tempo para responder começa quando ele abre cada questão. Use 0 para não ter tempo por questão. Todos podem ser mudados antes de cada liberação.</p>' +
       '<label style="display:flex;gap:9px;align-items:flex-start;cursor:pointer;margin:10px 0 4px;font-size:14px"><input type="checkbox" id="fDescartar"' + (v.descartar_piores ? ' checked' : '') + ' style="width:18px;height:18px;margin-top:2px;flex:none">' +
-      '<span><b>Descartar as piores notas de quem passar do mínimo de presença</b></span></label>' +
+      '<span><b>Descartar as piores notas de quem passar do mínimo de presença</b><br><span class="aviso">Quem vem a mais aulas que o mínimo fica só com as melhores notas; quem falta não ganha nada.</span></span></label>' +
       '<details class="balao"><summary class="link" style="font-size:13px">ⓘ Como funciona</summary><div class="convite" style="margin:8px 0 0;font-size:13.5px;line-height:1.55">' +
       'A nota das questões em sala é sempre dividida pelo <b>número mínimo de aulas</b> (a presença mínima da disciplina). Exemplo com 10 aulas com questões e mínimo de 70% (7 aulas):' +
       '<br>• respondeu em <b>7 aulas</b>: soma das 7 notas ÷ 7;' +
@@ -6306,9 +6311,10 @@ function lerEtapas(){
     });
   });
 }
-function campo(id, rotulo, tipo, valor, classe_, ph){
+// dica_ (opcional): frase curta de ajuda que aparece embaixo do campo
+function campo(id, rotulo, tipo, valor, classe_, ph, dica_){
   return '<div class="' + (classe_ || '') + '"><label class="rot" for="' + id + '">' + rotulo + '</label><input type="' + tipo + '" id="' + id + '" value="' + esc(valor) + '"' +
-    (ph ? ' placeholder="' + esc(ph) + '"' : '') + (tipo === 'number' ? ' min="0"' : '') + '></div>';
+    (ph ? ' placeholder="' + esc(ph) + '"' : '') + (tipo === 'number' ? ' min="0"' : '') + '>' + (dica_ ? '<span class="campoDica">' + dica_ + '</span>' : '') + '</div>';
 }
 function semestreAtual(){ var d = new Date(); return d.getFullYear() + '.' + (d.getMonth() < 6 ? 1 : 2); }
 
