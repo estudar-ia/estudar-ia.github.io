@@ -3829,8 +3829,8 @@ function desenharPF(){
     '<div class="botoes" style="margin:0">' + (r.pastaUrl ? '<a class="botaoLink" href="' + esc(r.pastaUrl) + '" target="_blank" rel="noopener">📁 Documentos de ' + esc(r.semestre) + '</a>' : '') +
     '<button type="button" class="mini secundario" id="pfSync">↻ Atualizar planilha de controle' + (e2 ? ' e formulário' : '') + '</button>' +
     (e2 && r.podeEnviar ? '<button type="button" class="mini" id="pfConvite">✉ Convite das defesas</button>' : '') + '</div><div id="pfMsg" class="aviso"></div><div id="pfConviteBox"></div></div>' + (e2 ? htmlPrazosPF(r) : '');
-  h += '<div class="caixa"><h2>📎 Enviar documento assinado</h2><p class="aviso" style="margin-top:0">PDF ou foto. A IA descobre qual apêndice é (A proposta, C, F, J banca, B ata, PN planilha de notas) e lê alunos, orientador, coorientador, título' + (e2 ? ' e banca' : ' e nota') + '. Você confere antes de salvar; o arquivo vai para Defesas documentos / ' + esc(r.semestre) + ' / pasta do grupo.</p>' +
-    '<input type="file" id="pfArq" accept="application/pdf,image/*"><div id="pfLido"></div></div>';
+  h += '<div class="caixa"><h2>📎 Enviar documento assinado</h2><p class="aviso" style="margin-top:0">PDF, foto, Word ou Excel. A ata entra sozinha como B e a planilha de notas como PN (pelo nome e tipo do arquivo); nos outros, a IA descobre qual apêndice é (A proposta, C, F, J banca) e lê alunos, orientador, coorientador, título' + (e2 ? ' e banca' : ' e nota') + '. Você confere antes de salvar; o arquivo vai para Defesas documentos / ' + esc(r.semestre) + ' / pasta do grupo.</p>' +
+    '<input type="file" id="pfArq" accept="application/pdf,image/*,.docx,.doc,.xlsx,.xls,.ods"><div id="pfLido"></div></div>';
   h += '<div class="caixa"><h2>Grupos</h2><p class="aviso" style="margin:0 0 4px">Documentos: A proposta · C termo de responsabilidade · F termo de ciência · J banca · B ata assinada · PN planilha de notas assinada (fica só na pasta do grupo; não vai no e-mail da banca). Toque numa letra verde para abrir o PDF.</p>';
   if(!r.grupos.length) h += '<p class="aviso">Nenhum grupo ainda. Envie a proposta (Apêndice A) de cada grupo.</p>';
   h += r.grupos.map(function(g){
@@ -3985,7 +3985,7 @@ function previaEmailPF(box, grupoId, m){
 function desenharLidoPF(){
   var l = PFV.lido, r = PFV.r, box = $('pfLido'); if(!box) return;
   var grupos = r.grupos.map(function(g){ return {id: g.id, rotulo: g.rotulo}; }).concat(r.outros || []);
-  box.innerHTML = '<div class="convite" style="margin-top:10px"><b>A IA leu "' + esc(l.nomeArquivo) + '"</b> <span class="aviso">confira e corrija se precisar</span>' +
+  box.innerHTML = '<div class="convite" style="margin-top:10px"><b>A IA leu "' + esc(l.nomeArquivo) + '"</b> <span class="aviso">confira e corrija se precisar' + (l.tipoPor === 'regra' ? ' · tipo reconhecido pelo nome/tipo do arquivo' : '') + '</span>' +
     (l.campos.observacao ? '<div class="alerta" style="margin:6px 0">' + esc(l.campos.observacao) + '</div>' : '') +
     '<div class="pfCampos"><div><label>Documento</label><select data-pft>' + Object.keys(DOCS_PF).map(function(k){ return '<option value="' + k + '"' + (k === l.tipo ? ' selected' : '') + '>' + esc(DOCS_PF[k]) + '</option>'; }).join('') + '</select></div>' +
     '<div><label>Grupo</label><select data-pfg><option value="novo"' + (l.grupoId ? '' : ' selected') + '>novo grupo</option>' + grupos.map(function(g){ return '<option value="' + esc(g.id) + '"' + (g.id === l.grupoId ? ' selected' : '') + '>' + esc(g.rotulo) + '</option>'; }).join('') + '</select></div></div>' +
@@ -4000,7 +4000,7 @@ function desenharLidoPF(){
     if($('pfAvisarBanca')) c.avisarBanca = box.querySelector('[data-pft]').value === 'J' && $('pfAvisarBanca').checked;
     if(!c.alunos.length){ $('pfMsgLido').innerHTML = '<span class="t-err">Informe pelo menos um aluno.</span>'; return; }
     b.disabled = true; $('pfMsgLido').textContent = 'Salvando e arquivando no Drive…';
-    api('pfSalvar', {disciplinaId: PFV.d.id, arquivoId: l.arquivoId, tipo: box.querySelector('[data-pft]').value, campos: c, grupoId: box.querySelector('[data-pfg]').value})
+    api('pfSalvar', {disciplinaId: PFV.d.id, arquivoId: l.arquivoId, tipo: box.querySelector('[data-pft]').value, tipoAuto: l.tipo, campos: c, grupoId: box.querySelector('[data-pfg]').value})
       .then(function(x){ PFV.lido = null; PFV.r = x; desenharPF(); var a = x.avisoBanca;
         $('pfMsg').innerHTML = 'Documento salvo na pasta do grupo e planilhas atualizadas.' + (a ? (a.erro ? '<br><span class="t-err">E-mail à banca não enviado: ' + esc(a.erro) + '</span>' : (a.enviado.length ? '<br>✉ E-mail formal enviado a: <b>' + a.enviado.map(esc).join(', ') + '</b>.' : '') + (a.ja ? '<br>✉ Esta banca já tinha recebido o e-mail em ' + esc(a.ja) + ' (não enviei de novo).' : '') + (a.semEmail.length ? '<br><span class="t-err">Sem e-mail cadastrado (não recebeu): ' + a.semEmail.map(esc).join(', ') + '. Cadastre na lista de docentes da Progressão ou na aba "Dados da banca".</span>' : '')) : ''); })
       .catch(function(e){ b.disabled = false; $('pfMsgLido').innerHTML = '<span class="t-err">' + esc(e.message) + '</span>'; });
