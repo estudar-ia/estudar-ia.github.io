@@ -538,6 +538,7 @@
         #pCfg .caixa.aberta > h2.cabRec { margin-bottom: 8px; }
         #pCfg .caixa.recolhida > *:not(h2.cabRec) { display: none !important; }
         #pCfg .caixa.recolhida { padding-top: 12px; padding-bottom: 12px; }
+        #cfgCadastros td.cadAcoes button { display: block; width: 100%; margin: 2px 0; white-space: nowrap; }
         #pCfg .caixa.novidade > h2.cabRec { color: #c62828; }
         #pCfg .caixa.novidade > h2.cabRec::after { content: '  ● novo'; font-size: 12px; font-weight: bold; color: #c62828; }
         .aba.temNovidade::after { content: ' ●'; color: #c62828; }
@@ -6205,6 +6206,9 @@ function carregarCadastrosAdmin(){
   api('cadastrosAdmin', {}).then(function(r){
     var primeira = !CAD.r; CAD.r = r; CAD.sel = {}; el.classList.remove('oculto');
     if(primeira) montarCadastros(); else desenharCadastros();
+    // veio pela mensagem (?cadastros=1) ou tem gente esperando a conferência: a caixa já abre
+    var esperam = r.lista.some(function(p){ return p.estado === 'congelado' && p.identEm; });
+    if(primeira && (esperam || /[?&]cadastros=1/.test(location.search))){ el.classList.remove('recolhida'); el.classList.add('aberta'); }
     if(primeira && /[?&]cadastros=1/.test(location.search)) setTimeout(function(){ el.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 400);
   }).catch(function(){ if(!CAD.r) el.classList.add('oculto'); });
 }
@@ -6297,8 +6301,8 @@ function desenharCadastros(){
       return '<tr' + (p.criado > visto ? ' style="background:#fff8e1"' : '') + '><td>' + (prof ? '' : '<input type="checkbox" data-cadsel="' + esc(p.id) + '"' + (CAD.sel[p.id] ? ' checked' : '') + '>') + '</td>' +
         '<td><b>' + esc(p.nome) + '</b>' + (p.criado > visto ? ' <span class="tag t-err">nova</span>' : '') + '<br><span class="aviso">' + esc(p.email) + (p.metodo === 'google' ? ' · Google' : '') + (p.instituicao ? ' · ' + esc(p.instituicao) : '') + '</span></td>' +
         '<td>' + dataCad(p.criado) + '</td><td>' + dataCad(p.ultimo) + '</td>' +
-        '<td style="font-size:13px">' + (p.materias.length ? p.materias.map(esc).join('<br>') : '<span class="aviso">nenhuma</span>') + '</td>' +
-        '<td style="font-size:13.5px">' + sit + '</td><td style="white-space:nowrap">' + ac + '</td></tr>';
+        '<td style="font-size:13px">' + (p.materias.length ? p.materias.filter(function(m, i, l){ return l.indexOf(m) === i; }).map(esc).join('<br>') : '<span class="aviso">nenhuma</span>') + '</td>' +
+        '<td style="font-size:13.5px">' + sit + '</td><td class="cadAcoes">' + ac + '</td></tr>';
     }).join('') + '</table></div>' +
     (lista.length > CAD.lim ? '<div class="botoes"><button type="button" class="secundario mini" id="cadMais">Mostrar mais (' + (lista.length - CAD.lim) + ')</button></div>' : '');
   $('cadTabela').innerHTML = h; desenharLoteCadastros();
