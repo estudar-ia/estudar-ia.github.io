@@ -3749,7 +3749,7 @@ function abrirDarAula(){
 // assinados (a IA lê e você confere), a nota da PF I e, na PF II, a banca e a defesa (que vai pré-preenchida para o formulário da ata).
 function etapaPF(nome){ var m = String(nome || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').match(/(?:projeto final|tcc)\s*(ii|2|i|1)\b/); return !m ? 0 : (m[1] === 'ii' || m[1] === '2') ? 2 : 1; }
 var PFV = {d: null, r: null, lido: null};
-var DOCS_PF = {A: 'A · proposta', C: 'C · termo de responsabilidade', F: 'F · termo de ciência', J: 'J · formação de banca', B: 'B · ata de defesa', outro: 'outro documento'};
+var DOCS_PF = {A: 'A · proposta', C: 'C · termo de responsabilidade', F: 'F · termo de ciência', J: 'J · formação de banca', B: 'B · ata de defesa', PN: 'PN · planilha de notas assinada', outro: 'outro documento'};
 function abrirProjetoFinal(d){
   PFV.d = d; $('aulaLista').innerHTML = '';
   $('aulaTopo').innerHTML = '<div class="caixa"><p class="carregando">Carregando os projetos…</p></div>';
@@ -3829,12 +3829,12 @@ function desenharPF(){
     '<div class="botoes" style="margin:0">' + (r.pastaUrl ? '<a class="botaoLink" href="' + esc(r.pastaUrl) + '" target="_blank" rel="noopener">📁 Documentos de ' + esc(r.semestre) + '</a>' : '') +
     '<button type="button" class="mini secundario" id="pfSync">↻ Atualizar planilha de controle' + (e2 ? ' e formulário' : '') + '</button>' +
     (e2 && r.podeEnviar ? '<button type="button" class="mini" id="pfConvite">✉ Convite das defesas</button>' : '') + '</div><div id="pfMsg" class="aviso"></div><div id="pfConviteBox"></div></div>' + (e2 ? htmlPrazosPF(r) : '');
-  h += '<div class="caixa"><h2>📎 Enviar documento assinado</h2><p class="aviso" style="margin-top:0">PDF ou foto. A IA descobre qual apêndice é (A proposta, C, F, J banca, B ata) e lê alunos, orientador, coorientador, título' + (e2 ? ' e banca' : ' e nota') + '. Você confere antes de salvar; o arquivo vai para Defesas documentos / ' + esc(r.semestre) + ' / pasta do grupo.</p>' +
+  h += '<div class="caixa"><h2>📎 Enviar documento assinado</h2><p class="aviso" style="margin-top:0">PDF ou foto. A IA descobre qual apêndice é (A proposta, C, F, J banca, B ata, PN planilha de notas) e lê alunos, orientador, coorientador, título' + (e2 ? ' e banca' : ' e nota') + '. Você confere antes de salvar; o arquivo vai para Defesas documentos / ' + esc(r.semestre) + ' / pasta do grupo.</p>' +
     '<input type="file" id="pfArq" accept="application/pdf,image/*"><div id="pfLido"></div></div>';
-  h += '<div class="caixa"><h2>Grupos</h2><p class="aviso" style="margin:0 0 4px">Documentos: A proposta · C termo de responsabilidade · F termo de ciência · J banca · B ata assinada. Toque numa letra verde para abrir o PDF.</p>';
+  h += '<div class="caixa"><h2>Grupos</h2><p class="aviso" style="margin:0 0 4px">Documentos: A proposta · C termo de responsabilidade · F termo de ciência · J banca · B ata assinada · PN planilha de notas assinada (fica só na pasta do grupo; não vai no e-mail da banca). Toque numa letra verde para abrir o PDF.</p>';
   if(!r.grupos.length) h += '<p class="aviso">Nenhum grupo ainda. Envie a proposta (Apêndice A) de cada grupo.</p>';
   h += r.grupos.map(function(g){
-    var docs = ['A', 'C', 'F', 'J', 'B'].map(function(k){ var x = g.docs[k]; return x ? '<a class="tag t-ok" style="text-decoration:none;margin:0 3px 3px 0" href="' + esc(x.url) + '" target="_blank" rel="noopener" title="' + esc(x.nome + ' · ' + x.em) + '">' + k + ' ✓</a>' : '<span class="tag t-cinza" style="margin:0 3px 3px 0">' + k + '</span>'; }).join('');
+    var docs = (e2 ? ['A', 'C', 'F', 'J', 'B', 'PN'] : ['A', 'C', 'F', 'J', 'B']).map(function(k){ var x = g.docs[k]; return x ? '<a class="tag t-ok" style="text-decoration:none;margin:0 3px 3px 0" href="' + esc(x.url) + '" target="_blank" rel="noopener" title="' + esc(x.nome + ' · ' + x.em) + '">' + k + ' ✓</a>' : '<span class="tag t-cinza" style="margin:0 3px 3px 0">' + k + '</span>'; }).join('');
     return '<div class="pfLinha"><div><b>' + g.alunos.map(function(a){ return esc(a.nome) + (a.matricula ? ' <span class="aviso">' + esc(a.matricula) + '</span>' : '') + (a.inscrito ? '' : ' <span class="tag t-cinza">não inscrito</span>'); }).join('<br>') + '</b>' +
       '<div class="aviso">Orient.: ' + esc(g.orientador || '—') + (g.coorientadores.length ? ' · coorient.: ' + esc(g.coorientadores.join(', ')) : '') + '</div>' +
       (g.titulo ? '<div class="aviso" style="font-style:italic">' + esc(g.titulo) + '</div>' : '<div class="aviso t-warn">sem título</div>') +
