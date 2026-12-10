@@ -562,6 +562,7 @@
           </div>
         </div>
       </div>
+      <div class="caixa oculto" id="cfgCadastros"></div>
       <div class="caixa oculto" id="cfgChavesAlunos"></div>
       <div class="caixa oculto" id="cfgMatProf"></div>
       <div class="caixa oculto" id="cfgAvisos"></div>
@@ -1472,7 +1473,7 @@ function desenharMsgsProf(discPre){
         return '<div class="msgItem' + (a.lido ? '' : ' nova') + '"><span class="aviso">' + esc(a.em) + '</span><br>' + esc(a.texto) +
           (/^auditor:/.test(a.link) ? '<div data-audrel="' + esc(a.link.slice(8)) + '" style="margin-top:6px"><p class="aviso">Carregando a revisão…</p></div>' : '') +
           (/^aviso:/.test(a.link) ? '<div data-avisoid="' + esc(a.link.slice(6)) + '" style="margin-top:6px"><p class="aviso">Carregando o aviso…</p></div>' : '') +
-          '<div class="botoes" style="margin-top:6px">' + (a.link && !/^(auditor|aviso):/.test(a.link) ? '<a class="botaoLink" href="' + esc(a.link) + '">' + (a.tipo === 'sistema' ? 'Abrir' : 'Abrir a correção') + '</a>' : '') +
+          '<div class="botoes" style="margin-top:6px">' + (a.link && !/^(auditor|aviso):/.test(a.link) ? '<a class="botaoLink" href="' + esc(a.link) + '">' + (a.tipo === 'sistema' ? 'Abrir' : a.tipo === 'cadastros' ? 'Abrir o controle de cadastros' : 'Abrir a correção') + '</a>' : '') +
           '<button type="button" class="link" style="font-size:12.5px" data-avapagar="' + esc(a.id) + '">apagar</button></div></div>';
       }).join('') + (av.length ? '' : '<p class="aviso">' + (MSGS.avArq ? 'Nenhum aviso arquivado.' : 'Nenhum aviso recente.') + '</p>') + '<p class="aviso" style="margin-top:8px">' + (av.length > 10 ? 'Mostrando os 10 mais recentes. ' : '') + (MSGS.avArq ? 'Arquivados: avisos com mais de 7 dias (ficam aqui por 90 dias). ' : 'Depois de 7 dias cada aviso vai para os arquivados. ') +
         '<button type="button" class="link" style="font-size:12.5px" data-avarq="1">' + (MSGS.avArq ? 'voltar aos avisos recentes' : 'ver arquivados (' + arqAv.length + ')') + '</button>' +
@@ -3002,7 +3003,7 @@ function abrirAba(a){
   if(a === 'notas') abrirNotas();
   if(a === 'hist') abrirHistorico();
   if(a === 'insc') carregarInscricoes();
-  if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); }
+  if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); }
   if(a === 'chat') abrirChat($('pChat'));
   if(a === 'trilha') abrirTrilhaAba();
   if(a === 'msgs') carregarMsgsProf();
@@ -6197,6 +6198,124 @@ function carregarMatProfAdmin(dados){
     el.querySelectorAll('[data-matprof]').forEach(function(s){ s.addEventListener('change', function(){ s.disabled = true; $('msgMatProf').textContent = 'Salvando…'; carregarMatProfAdmin({disciplinaId: s.dataset.matprof, profId: s.value}); }); });
   }).catch(function(){ el.classList.add('oculto'); });
 }
+// Configurações: controle de cadastros (só o administrador vê; para os outros professores a caixa nem aparece)
+var CAD = { r: null, txt: '', per: 'todos', de: '', ate: '', sit: 'todas', sel: {}, lim: 100 };
+function carregarCadastrosAdmin(){
+  var el = $('cfgCadastros'); if(!el) return;
+  api('cadastrosAdmin', {}).then(function(r){
+    var primeira = !CAD.r; CAD.r = r; CAD.sel = {}; el.classList.remove('oculto');
+    if(primeira) montarCadastros(); else desenharCadastros();
+    if(primeira && /[?&]cadastros=1/.test(location.search)) setTimeout(function(){ el.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 400);
+  }).catch(function(){ if(!CAD.r) el.classList.add('oculto'); });
+}
+function montarCadastros(){
+  var el = $('cfgCadastros');
+  el.innerHTML = '<h2>👥 Controle de cadastros</h2>' +
+    '<p class="aviso" style="margin-top:0">Todas as contas da plataforma. <b>❄️ Congelar</b>: na próxima vez que a pessoa abrir o site, aparece um pedido para ela se identificar (nome, vínculo, matrícula, curso); até você liberar, nada abre. <b>⛔ Bloquear</b>: para quem não é da instituição. Professores nunca são congelados. Os cadastros novos chegam em ✉️ Mensagens uma vez por dia; quem se identifica, na hora.</p>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0">' +
+      '<label class="rot" style="margin:0;flex:1 1 200px">Nome ou e-mail<input type="text" id="cadTxt" placeholder="buscar…" autocomplete="off" style="width:100%"></label>' +
+      '<label class="rot" style="margin:0">Cadastro<select id="cadPer"><option value="todos">qualquer data</option><option value="7">últimos 7 dias</option><option value="mes">último mês</option><option value="sem">este semestre</option><option value="ano">último ano</option><option value="per">período…</option></select></label>' +
+      '<span id="cadPerBox" class="oculto"><label class="rot" style="margin:0">de<input type="date" id="cadDe"></label> <label class="rot" style="margin:0">até<input type="date" id="cadAte"></label></span>' +
+      '<label class="rot" style="margin:0">Situação<select id="cadSit"><option value="todas">todas</option><option value="novas">🆕 novas (desde que você viu)</option><option value="conferir">🪪 se identificaram (conferir)</option><option value="aguardando">❄️ congeladas, sem identificação</option><option value="bloqueadas">⛔ bloqueadas</option><option value="liberadas">✓ alunos liberados</option><option value="semmateria">sem matéria nenhuma</option><option value="professores">professores</option></select></label>' +
+    '</div><div id="cadTabela"></div><div id="cadMsg"></div>';
+  $('cadTxt').addEventListener('input', function(){ CAD.txt = this.value; CAD.lim = 100; desenharCadastros(); });
+  $('cadPer').addEventListener('change', function(){ CAD.per = this.value; CAD.lim = 100; $('cadPerBox').classList.toggle('oculto', this.value !== 'per'); desenharCadastros(); });
+  $('cadDe').addEventListener('change', function(){ CAD.de = this.value; desenharCadastros(); });
+  $('cadAte').addEventListener('change', function(){ CAD.ate = this.value; desenharCadastros(); });
+  $('cadSit').addEventListener('change', function(){ CAD.sit = this.value; CAD.lim = 100; desenharCadastros(); });
+  el.addEventListener('click', function(e){
+    var b = e.target.closest('[data-cadac]'); if(b){ var p = b.dataset.cadac.split('|'); mudarAcessoCadastros([p[1]], p[0]); return; }
+    var m = e.target.closest('[data-cadlote]'); if(m){ mudarAcessoCadastros(Object.keys(CAD.sel), m.dataset.cadlote); return; }
+    if(e.target.id === 'cadMais'){ CAD.lim += 200; desenharCadastros(); return; }
+    if(e.target.id === 'cadVisto'){ e.target.disabled = true; api('cadastrosVisto', {}).then(function(v){ CAD.r.vistoAte = v.vistoAte; desenharCadastros(); }).catch(function(er){ $('cadMsg').innerHTML = '<div class="erro">' + esc(er.message) + '</div>'; }); }
+  });
+  el.addEventListener('change', function(e){
+    var t = e.target;
+    if(t.dataset && t.dataset.cadsel){ if(t.checked) CAD.sel[t.dataset.cadsel] = 1; else delete CAD.sel[t.dataset.cadsel]; desenharLoteCadastros(); }
+    if(t.id === 'cadTodos'){ cadastrosFiltrados().forEach(function(p){ if(!p.professor && !p.admin){ if(t.checked) CAD.sel[p.id] = 1; else delete CAD.sel[p.id]; } }); desenharCadastros(); }
+  });
+  desenharCadastros();
+}
+function cadInicioPeriodo(){
+  var agora = new Date(), hoje0 = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime();
+  if(CAD.per === '7') return hoje0 - 6 * 864e5;
+  if(CAD.per === 'mes') return agora.getTime() - 30 * 864e5;
+  if(CAD.per === 'sem') return new Date(agora.getFullYear(), agora.getMonth() < 6 ? 0 : 6, 1).getTime();   // jan–jun ou jul–dez
+  if(CAD.per === 'ano') return agora.getTime() - 365 * 864e5;
+  if(CAD.per === 'per' && CAD.de) return new Date(CAD.de + 'T00:00:00').getTime();
+  return 0;
+}
+function cadastrosFiltrados(){
+  var ini = cadInicioPeriodo(), fim = CAD.per === 'per' && CAD.ate ? new Date(CAD.ate + 'T23:59:59').getTime() : Infinity;
+  var q = String(CAD.txt || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), visto = CAD.r.vistoAte || 0;
+  return CAD.r.lista.filter(function(p){
+    if(p.criado < ini || p.criado > fim) return false;
+    if(q && (p.nome + ' ' + p.email).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').indexOf(q) === -1) return false;
+    var prof = p.professor || p.admin;
+    switch(CAD.sit){
+      case 'novas': return p.criado > visto;
+      case 'conferir': return p.estado === 'congelado' && !!p.identEm;
+      case 'aguardando': return p.estado === 'congelado' && !p.identEm;
+      case 'bloqueadas': return p.estado === 'bloqueado';
+      case 'liberadas': return !prof && p.estado === 'liberado';
+      case 'semmateria': return !prof && !p.materias.length;
+      case 'professores': return prof;
+    }
+    return true;
+  });
+}
+function dataCad(ms){ return ms ? new Date(ms).toLocaleDateString('pt-BR') : '—'; }
+function desenharLoteCadastros(){
+  var n = Object.keys(CAD.sel).length, box = $('cadLote'); if(!box) return;
+  box.innerHTML = n ? '<b>' + n + ' marcada(s):</b> <button type="button" class="mini" data-cadlote="congelado">❄️ Congelar</button> <button type="button" class="mini secundario" data-cadlote="liberado">✓ Liberar</button> <button type="button" class="mini secundario" data-cadlote="bloqueado">⛔ Bloquear</button>' : '<span class="aviso">Marque as pessoas na tabela para mudar várias de uma vez.</span>';
+}
+function desenharCadastros(){
+  var r = CAD.r, lista = cadastrosFiltrados(), visto = r.vistoAte || 0;
+  var conta = function(f){ return r.lista.filter(f).length; };
+  var nNovas = conta(function(p){ return p.criado > visto; }), nConf = conta(function(p){ return p.estado === 'congelado' && p.identEm; });
+  var nCong = conta(function(p){ return p.estado === 'congelado'; }), nBloq = conta(function(p){ return p.estado === 'bloqueado'; });
+  var marcaveis = lista.filter(function(p){ return !p.professor && !p.admin; });
+  var todosMarcados = marcaveis.length && marcaveis.every(function(p){ return CAD.sel[p.id]; });
+  var h = '<p style="margin:4px 0 8px;font-size:14px"><b>' + r.lista.length + '</b> conta(s) · ' +
+      (nNovas ? '<span class="tag t-err">🆕 ' + nNovas + ' nova(s)</span> <button type="button" class="link" id="cadVisto" style="font-size:12.5px">marcar como vistas</button> · ' : '') +
+      (nConf ? '<b style="color:#b3261e">🪪 ' + nConf + ' se identificaram e esperam você</b> · ' : '') +
+      nCong + ' congelada(s) · ' + nBloq + ' bloqueada(s) · <b>' + lista.length + '</b> no filtro</p>' +
+    '<div id="cadLote" style="margin:0 0 6px"></div>';
+  if(!lista.length){ $('cadTabela').innerHTML = h + '<p class="aviso">Ninguém com esse filtro.</p>'; desenharLoteCadastros(); return; }
+  h += '<div class="tabelaBox"><table><tr><th><input type="checkbox" id="cadTodos" title="marcar todos do filtro"' + (todosMarcados ? ' checked' : '') + '></th><th>Pessoa</th><th>Cadastro</th><th>Último acesso</th><th>Matérias</th><th>Situação</th><th>Ações</th></tr>' +
+    lista.slice(0, CAD.lim).map(function(p){
+      var prof = p.professor || p.admin, idt = p.ident;
+      var sit = prof ? '👩‍🏫 professor' :
+        p.estado === 'bloqueado' ? '<b style="color:#b3261e">⛔ bloqueado</b>' + (p.em ? '<br><span class="aviso">em ' + dataCad(p.em) + '</span>' : '') :
+        p.estado === 'congelado' ? '<b style="color:#1a5fb4">❄️ congelado</b>' + (p.identEm
+          ? '<br><b>🪪 se identificou em ' + dataCad(p.identEm) + '</b>' + (idt ? '<br><span style="font-size:13px">' + esc(idt.nome) + ' · ' + esc(idt.vinculo) + (idt.matricula ? ' · matrícula ' + esc(idt.matricula) : '') + (idt.curso ? ' · ' + esc(idt.curso) : '') + (idt.texto ? '<br>“' + esc(idt.texto) + '”' : '') + '</span>' : '')
+          : '<br><span class="aviso">aguardando a identificação</span>') :
+        '✓ liberado' + (p.em ? '<br><span class="aviso">por você em ' + dataCad(p.em) + '</span>' : '');
+      var ac = prof ? '' : (p.estado !== 'liberado' ? '<button type="button" class="mini secundario" data-cadac="liberado|' + esc(p.id) + '">✓ Liberar</button> ' : '') +
+        (p.estado !== 'congelado' ? '<button type="button" class="mini secundario" data-cadac="congelado|' + esc(p.id) + '">❄️ Congelar</button> ' : '') +
+        (p.estado !== 'bloqueado' ? '<button type="button" class="mini secundario" data-cadac="bloqueado|' + esc(p.id) + '">⛔ Bloquear</button>' : '');
+      return '<tr' + (p.criado > visto ? ' style="background:#fff8e1"' : '') + '><td>' + (prof ? '' : '<input type="checkbox" data-cadsel="' + esc(p.id) + '"' + (CAD.sel[p.id] ? ' checked' : '') + '>') + '</td>' +
+        '<td><b>' + esc(p.nome) + '</b>' + (p.criado > visto ? ' <span class="tag t-err">nova</span>' : '') + '<br><span class="aviso">' + esc(p.email) + (p.metodo === 'google' ? ' · Google' : '') + (p.instituicao ? ' · ' + esc(p.instituicao) : '') + '</span></td>' +
+        '<td>' + dataCad(p.criado) + '</td><td>' + dataCad(p.ultimo) + '</td>' +
+        '<td style="font-size:13px">' + (p.materias.length ? p.materias.map(esc).join('<br>') : '<span class="aviso">nenhuma</span>') + '</td>' +
+        '<td style="font-size:13.5px">' + sit + '</td><td style="white-space:nowrap">' + ac + '</td></tr>';
+    }).join('') + '</table></div>' +
+    (lista.length > CAD.lim ? '<div class="botoes"><button type="button" class="secundario mini" id="cadMais">Mostrar mais (' + (lista.length - CAD.lim) + ')</button></div>' : '');
+  $('cadTabela').innerHTML = h; desenharLoteCadastros();
+}
+function mudarAcessoCadastros(ids, estado){
+  if(!ids.length) return;
+  var nomes = CAD.r.lista.filter(function(p){ return ids.indexOf(p.id) !== -1; }).map(function(p){ return p.nome; });
+  var quem = nomes.length === 1 ? nomes[0] : nomes.length + ' pessoas';
+  var pergunta = estado === 'congelado' ? 'Congelar o acesso de ' + quem + '?\n\nNa próxima vez que abrir o site, vai precisar se identificar; até você liberar, nada abre.' :
+    estado === 'bloqueado' ? 'Bloquear ' + quem + '?\n\nA pessoa não consegue mais usar a plataforma (você pode liberar depois).' : 'Liberar o acesso de ' + quem + '?';
+  if(!confirm(pergunta)) return;
+  $('cadMsg').innerHTML = '<p class="carregando">Salvando…</p>';
+  api('cadastrosAcesso', {ids: ids, estado: estado}).then(function(x){
+    $('cadMsg').innerHTML = '<div class="ok">' + x.alterados + ' conta(s) ' + (estado === 'congelado' ? 'congelada(s)' : estado === 'bloqueado' ? 'bloqueada(s)' : 'liberada(s)') + '.' + (x.pulados.length ? ' Professores não foram mexidos: ' + esc(x.pulados.join(', ')) + '.' : '') + '</div>';
+    carregarCadastrosAdmin();
+  }).catch(function(e){ $('cadMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+}
 // Configurações: chaves do Gemini dos alunos (só o administrador vê; para os outros professores a caixa nem aparece)
 function carregarChavesAlunosAdmin(congelar){
   var el = $('cfgChavesAlunos'); if(!el) return;
@@ -6828,7 +6947,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="figuras.js?v=2"></script>
 <script src="cabecalho.js?v=7"></script>
 <script src="ajuda.js?v=8"></script>
-<script src="avisos.js?v=7"></script>
+<script src="avisos.js?v=8"></script>
 <script src="ajudar.js?v=2"></script>
 <script src="chat.js?v=5"></script>
 </body>

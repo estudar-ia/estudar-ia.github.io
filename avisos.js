@@ -174,7 +174,50 @@
   function iniciar() {
     if (!document.body) { setTimeout(iniciar, 300); return; }
     if (!tokenAtual()) { if (++tentativas < 40) setTimeout(iniciar, 1500); return; }   // espera o login da página
-    chamar('sessao', {}).then(function (s) { if (s && s.logado !== false) { ADMIN = !!s.admin; criarBotao(); } }).catch(function () {});
+    chamar('sessao', {}).then(function (s) { if (s && s.logado !== false) { if (s.acesso) { mostrarAcesso(s); return; } ADMIN = !!s.admin; criarBotao(); } }).catch(function () {});
+  }
+  // ---------- cadastro congelado ou bloqueado pela gestão (controle de cadastros, 10/12/2026) ----------
+  // Cobre a página inteira: congelado pede a identificação; bloqueado só avisa. O servidor também recusa as ações.
+  function sairDaConta() {
+    try { localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); localStorage.removeItem('aulas_visao'); sessionStorage.removeItem('ip_como_aluno'); } catch (e) { /* segue */ }
+    location.href = 'index.html';
+  }
+  function mostrarAcesso(s) {
+    if (document.getElementById('aczFundo')) return;
+    var a = s.acesso, f = document.createElement('div');
+    f.id = 'aczFundo'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true');
+    f.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(14,42,92,.92);overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;font-family:Arial,Helvetica,sans-serif';
+    var campo = 'display:block;width:100%;box-sizing:border-box;margin:3px 0 10px;padding:9px;font-size:15px;border:1px solid #c9d3e6;border-radius:6px';
+    var corpo;
+    if (a.estado === 'bloqueado') {
+      corpo = '<h2 style="margin:0 0 10px;color:#b3261e">⛔ Acesso bloqueado</h2><p style="font-size:15px;line-height:1.5">A gestão da plataforma não reconheceu este cadastro (' + esc(s.email) + ') como de alguém da instituição, e o acesso foi bloqueado.</p><p style="font-size:15px;line-height:1.5">Se for engano, fale com a coordenação do seu curso.</p>';
+    } else if (a.identificou) {
+      corpo = '<h2 style="margin:0 0 10px;color:#1a5fb4">🪪 Identificação recebida</h2><p style="font-size:15px;line-height:1.5">Obrigado! A gestão vai conferir o seu cadastro e liberar o acesso. Enquanto isso, o acesso às aulas continua congelado. Volte mais tarde.</p>';
+    } else {
+      corpo = '<h2 style="margin:0 0 10px;color:#1a5fb4">🔒 Identifique-se para continuar</h2>' +
+        '<p style="font-size:15px;line-height:1.5;margin:0 0 12px">A gestão da plataforma está conferindo os cadastros, para que só pessoas da instituição usem as aulas. Diga quem você é: a gestão vai conferir e liberar o seu acesso. <b>Até lá, o acesso às aulas fica congelado.</b></p>' +
+        '<label style="font-size:14px;font-weight:bold">Nome completo<input id="aczNome" type="text" maxlength="120" style="' + campo + '" value="' + esc(s.nome) + '"></label>' +
+        '<label style="font-size:14px;font-weight:bold">Vínculo com a instituição<select id="aczVinculo" style="' + campo + '"><option value="">escolha…</option><option>Aluno(a) de graduação</option><option>Aluno(a) de pós-graduação</option><option>Aluno(a) do ensino técnico</option><option>Professor(a) ou servidor(a)</option><option>Ex-aluno(a)</option><option>Outro</option></select></label>' +
+        '<label style="font-size:14px;font-weight:bold">Matrícula <span style="font-weight:normal;color:#4b5563">(se tiver)</span><input id="aczMatricula" type="text" maxlength="40" style="' + campo + '"></label>' +
+        '<label style="font-size:14px;font-weight:bold">Curso<input id="aczCurso" type="text" maxlength="120" style="' + campo + '" placeholder="ex.: Engenharia de Alimentos"></label>' +
+        '<label style="font-size:14px;font-weight:bold">Recado para a gestão <span style="font-weight:normal;color:#4b5563">(opcional)</span><textarea id="aczTexto" maxlength="600" rows="3" style="' + campo + '" placeholder="ex.: sou aluno da disciplina de Química de Alimentos com o professor…"></textarea></label>' +
+        '<button type="button" id="aczEnviar" style="width:100%;padding:12px;font-size:16px;font-weight:bold;background:#17389C;color:#fff;border:0;border-radius:8px;cursor:pointer">Enviar identificação</button><div id="aczMsg" style="margin-top:8px;font-size:14px"></div>';
+    }
+    f.innerHTML = '<div style="background:#fff;color:#0E2A5C;border-radius:12px;max-width:460px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35)">' + corpo +
+      '<button type="button" id="aczSair" style="margin-top:14px;background:#fff;color:#17389C;border:1.5px solid #17389C;border-radius:6px;padding:8px 14px;font-size:14px;font-weight:bold;cursor:pointer">Sair desta conta</button></div>';
+    document.body.appendChild(f);
+    try { document.documentElement.style.overflow = 'hidden'; } catch (e) { /* segue */ }
+    document.getElementById('aczSair').addEventListener('click', sairDaConta);
+    var b = document.getElementById('aczEnviar');
+    if (b) b.addEventListener('click', function () {
+      var v = function (id) { return document.getElementById(id).value.trim(); }, msg = document.getElementById('aczMsg');
+      if (v('aczNome').length < 5) { msg.innerHTML = '<span style="color:#b3261e">Escreva o seu nome completo.</span>'; return; }
+      if (!v('aczVinculo')) { msg.innerHTML = '<span style="color:#b3261e">Escolha o seu vínculo com a instituição.</span>'; return; }
+      b.disabled = true; msg.textContent = 'Enviando…';
+      chamar('acessoIdentificar', { nome: v('aczNome'), vinculo: v('aczVinculo'), matricula: v('aczMatricula'), curso: v('aczCurso'), texto: v('aczTexto') })
+        .then(function (r) { f.remove(); s.acesso = { estado: r.estado, identificou: true }; if (r.estado === 'liberado') location.reload(); else mostrarAcesso(s); })
+        .catch(function (e) { b.disabled = false; msg.innerHTML = '<span style="color:#b3261e">' + esc(e.message) + '</span>'; });
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
