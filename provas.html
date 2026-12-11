@@ -235,6 +235,9 @@
     padding:10px 12px;font-size:13px;line-height:1.5;font-weight:normal;text-transform:none;letter-spacing:0;text-align:left;white-space:normal}
 .painelCorr{border:1px solid var(--borda,#d6dbe6);border-radius:10px;padding:10px 12px;margin:10px 0 4px;background:#f7f9fd}
 .painelCorr .pcTit{font-weight:700;margin-bottom:6px}
+.painelCorr select.pcLibera{border:2px solid #1f7a3a;background:#eefaf1}
+.painelCorr select.pcPerigo{border:2px solid #b3261e;background:#fdecea;color:#7a1712;font-weight:700}
+.painelCorr button.pcPerigo{background:#b3261e;border-color:#7a1712;color:#fff}
 .painelCorr .pcLinha{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0;font-size:14px}
 .painelCorr .pcLinha label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
 .painelCorr .pcNum{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#1d3d8f;color:#fff;font-size:12px;font-weight:700;flex-shrink:0}
@@ -678,6 +681,7 @@ function resumoVistos(r){
 }
 function tagEnvio(e, liberada){
   if(!e || e.status !== 'corrigida') return '<span class="tag t-cinza">nada enviado</span>';
+  liberada = liberada || e.liberada;   // liberada só para este aluno (lote do painel "Corrigir de novo")
   if(!liberada) return e.confirmada ? '<span class="tag t-cinza" title="O aluno vê quando você liberar a correção para a turma">definitiva salva, não enviada</span>' : '<span class="tag t-cinza">nada enviado</span>';
   return e.confirmada ? '<span class="tag t-ok"' + (e.confirmadaEm ? ' title="em ' + esc(e.confirmadaEm) + '"' : '') + '>✅ definitiva enviada</span>' : '<span class="tag t-warn">📝 provisória enviada</span>';
 }
@@ -2070,12 +2074,15 @@ function abrirEntregas(provaId){
         '<div class="pcLinha"><span class="pcNum">1</span><b>Quais provas:</b> <label><input type="radio" name="pcQuais" value="todas" checked> Todas as corrigidas</label> <label><input type="radio" name="pcQuais" value="marcadas"> Só as marcadas (<span id="pcN">0</span>)</label>' +
           '<span class="pcAtalhos"><button type="button" class="secundario mini" id="pcMarcarTodas">Marcar todas</button><button type="button" class="secundario mini" id="pcDesmarcar">Desmarcar</button>' +
           (r.alunos.some(function(a){ return a.entrega && a.entrega.segunda && a.entrega.segunda.divergencias; }) ? '<button type="button" class="secundario mini" id="pcMarcarDiv">Marcar as com divergência</button>' : '') + '</span></div>' +
-        '<div class="pcLinha"><span class="pcNum">2</span><b>O que fazer:</b> <select id="pcAcao"><option value="recorr">Corrigir de novo com a 1ª IA (usa a leitura já feita)</option><option value="segunda">🔍 Segunda opinião com a outra IA</option><option value="reler">Reler as fotos e corrigir de novo</option></select></div>' +
+        '<div class="pcLinha"><span class="pcNum">2</span><b>O que fazer:</b> <select id="pcAcao"><optgroup label="Corrigir"><option value="recorr">Corrigir de novo com a 1ª IA (usa a leitura já feita)</option><option value="segunda">🔍 Segunda opinião com a outra IA</option><option value="reler">Reler as fotos e corrigir de novo</option></optgroup>' +
+          '<optgroup label="Liberar para os alunos"><option value="provisoria">📝 Liberar nota provisória (o aluno vê a correção)</option><option value="definitiva">🔒 Liberar nota definitiva (fecha a nota)</option></optgroup></select></div>' +
         '<div class="pcLinha"><span class="pcNum">3</span><button type="button" class="mini" id="pcExec">▶ Executar</button> <span class="aviso" id="pcResumo"></span></div></div>' : '') +
       '<div class="botoes"><button type="button" class="secundario mini" id="btAtualEnt">Atualizar a lista</button>' +
       (r.alunos.some(function(a){ return a.entrega; }) ? '<details class="ajuda"><summary aria-label="O que é isto?">?</summary><div><b>Corrigir de novo com a 1ª IA</b> refaz só a avaliação, com o gabarito, o rigor e as ocorrências atuais, usando a leitura da folha que a IA já fez (e que você pode ter arrumado). É o jeito mais estável: a mesma resposta dá a mesma nota. ' +
           '<b>Reler as fotos</b> lê as folhas de novo do zero; use se a leitura estava ruim. Nos dois casos, os ajustes feitos à mão e as notas definitivas voltam para a correção nova.<br>' +
-          '<b>Segunda opinião</b>: a OUTRA IA (Claude, se a 1ª foi o Gemini, e vice-versa) corrige de novo todas as questões, sem ver a 1ª correção. A nota que vale continua a da 1ª até você escolher, em cada questão que divergiu (amarelo, dentro da prova). Roda no servidor: pode fechar a página.</div></details>' : '') +
+          '<b>Segunda opinião</b>: a OUTRA IA (Claude, se a 1ª foi o Gemini, e vice-versa) corrige de novo todas as questões, sem ver a 1ª correção. A nota que vale continua a da 1ª até você escolher, em cada questão que divergiu (amarelo, dentro da prova). Roda no servidor: pode fechar a página.<br>' +
+          '<b>Liberar nota provisória</b> (verde): só os alunos escolhidos passam a ver a correção e a nota provisória (com aviso no celular) e podem pedir vista; os outros continuam vendo "em correção". ' +
+          '<b>Liberar nota definitiva</b> (vermelho): fecha a nota dos escolhidos com os pontos de agora, avisa no celular e encerra a vista. Pede duas confirmações e mostra a lista de nomes. Dá para desfazer em cada aluno com "Voltar para nota provisória".</div></details>' : '') +
       '</div><div id="msgRecorr"></div><div id="painelGrupo"></div></div><div id="areaEntrega"></div>';
     el.innerHTML = h;
     if(r.recorrFila) setTimeout(function(){
@@ -2086,13 +2093,19 @@ function abrirEntregas(provaId){
     var caixas = function(){ return Array.prototype.slice.call(el.querySelectorAll('[data-marcarecorr]')); };
     var marcadas = function(){ return caixas().filter(function(c){ return c.checked; }).map(function(c){ return c.dataset.marcarecorr; }); };
     var bEx = $('pcExec'), selAc = $('pcAcao');
-    var NOMES_AC = {recorr: 'corrigir de novo com a 1ª IA', segunda: 'pedir a segunda opinião (outra IA)', reler: 'reler as fotos e corrigir de novo'};
-    var AVISO_AC = {recorr: 'os ajustes à mão e as notas definitivas voltam para a correção nova', segunda: 'a nota que vale continua a da 1ª até você escolher nas divergências', reler: 'os ajustes feitos à mão e as confirmações serão perdidos'};
+    var NOMES_AC = {recorr: 'corrigir de novo com a 1ª IA', segunda: 'pedir a segunda opinião (outra IA)', reler: 'reler as fotos e corrigir de novo',
+      provisoria: 'liberar a nota provisória', definitiva: 'liberar a nota DEFINITIVA'};
+    var AVISO_AC = {recorr: 'os ajustes à mão e as notas definitivas voltam para a correção nova', segunda: 'a nota que vale continua a da 1ª até você escolher nas divergências', reler: 'os ajustes feitos à mão e as confirmações serão perdidos',
+      provisoria: 'cada aluno escolhido passa a ver a correção como nota provisória, recebe aviso no celular e pode pedir vista; os outros continuam vendo "em correção"',
+      definitiva: 'a nota de cada aluno escolhido FECHA com os pontos de agora: ele recebe aviso no celular e a vista de prova se encerra (dá para voltar à provisória em cada aluno)'};
     var quais = function(){ var x = el.querySelector('input[name="pcQuais"]:checked'); return x ? x.value : 'todas'; };
     var resumoPainel = function(){
       if(!bEx) return;
       var n = marcadas().length; $('pcN').textContent = n;
       bEx.dataset.conf = ''; bEx.disabled = false; bEx.textContent = '▶ Executar';
+      // liberar a nota definitiva fica com outra cor (vermelho escuro) para não ser clicada sem querer
+      var perigo = selAc.value === 'definitiva', libera = perigo || selAc.value === 'provisoria';
+      bEx.classList.toggle('pcPerigo', perigo); selAc.classList.toggle('pcPerigo', perigo); selAc.classList.toggle('pcLibera', libera && !perigo);
       var qtd = quais() === 'marcadas' ? n + ' prova(s) marcada(s)' : 'todas as corrigidas (' + caixas().length + ')';
       $('pcResumo').textContent = quais() === 'marcadas' && !n ? 'marque as provas na lista acima' : 'vai ' + NOMES_AC[selAc.value] + ': ' + qtd;
     };
@@ -2113,6 +2126,19 @@ function abrirEntregas(provaId){
         setTimeout(function(){ var m = $('msgRecorr'); if(m) m.innerHTML = '<div class="ok">🔍 Segunda opinião pedida para ' + x.marcadas + ' prova(s). Ela roda no servidor (uns 2 a 5 minutos por prova com o Claude); a lista se atualiza sozinha. Pode fechar a página.</div>'; }, 1200);
       }).catch(function(e){ b.disabled = false; b.textContent = txt; erroGeral(e.message); });
     };
+    // liberar a nota provisória ou definitiva só para os marcados (ou todas as corrigidas); a definitiva pede mais uma confirmação com os nomes
+    var liberarLote = function(tipo, ids){
+      var alvo = (ids || caixas().map(function(c){ return c.dataset.marcarecorr; }));
+      var nomes = r.alunos.filter(function(a){ return a.entrega && alvo.indexOf(a.entrega.id) !== -1; }).map(function(a){ return a.nome; });
+      if(tipo === 'definitiva' && !window.confirm('⚠ LIBERAR NOTA DEFINITIVA para ' + nomes.length + ' aluno(s):\n\n' + nomes.slice(0, 25).join('\n') + (nomes.length > 25 ? '\n… e mais ' + (nomes.length - 25) : '') +
+        '\n\nA nota de cada um fecha com os pontos de agora, ele recebe aviso no celular e a vista de prova se encerra.\nTem certeza?')){ resumoPainel(); return; }
+      bEx.disabled = true; bEx.textContent = 'Liberando…';
+      api('liberarNotasLote', {provaId: provaId, ids: alvo, tipo: tipo}).then(function(x){
+        abrirEntregas(provaId); atualizarTopoProvas();
+        setTimeout(function(){ var m = $('msgRecorr'); if(m) m.innerHTML = '<div class="ok">' + (tipo === 'definitiva' ? '🔒 Nota definitiva liberada' : '📝 Nota provisória liberada') + ' para ' + x.liberadas + ' aluno(s)' +
+          (x.jaDefinitivas ? ' (' + x.jaDefinitivas + ' já eram definitivas)' : '') + '. ' + x.avisados + ' aviso(s) enviado(s) ao celular.</div>'; }, 1200);
+      }).catch(function(e){ resumoPainel(); erroGeral(e.message); });
+    };
     if(bEx) bEx.addEventListener('click', function(){
       var ac = selAc.value, ids = quais() === 'marcadas' ? marcadas() : null;
       if(ids && !ids.length){ $('pcResumo').textContent = 'Marque ao menos uma prova na lista (a caixinha ao lado do nome).'; return; }
@@ -2122,6 +2148,7 @@ function abrirEntregas(provaId){
         $('pcResumo').textContent = '⚠ ' + AVISO_AC[ac] + '. Clique de novo para confirmar.';
         return;
       }
+      if(ac === 'provisoria' || ac === 'definitiva') return liberarLote(ac, ids);
       if(ac === 'segunda') return pedirSegunda(bEx, ids);
       if(ac === 'reler') return recorrigirTodas(provaId, false, ids);
       if(!ids) return agendarRecorrecao(provaId);
