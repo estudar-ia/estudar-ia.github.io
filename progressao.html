@@ -1864,7 +1864,7 @@ function varredura(){
     box.innerHTML = '<p style="margin:10px 0 4px"><b>' + r.docs.length + ' documento(s) em que você aparece</b></p>' + r.docs.map(function(d){
       return '<div class="item"><div><b>' + esc(d.documento) + '</b><div class="aviso">' + esc(d.tipo) + ' · você aparece como "' + esc(d.comoAparece) + '"' + (d.papel ? ' (' + esc(d.papel) + ')' : '') +
         (d.por ? ' · enviado por ' + esc(d.por) : '') + ' em ' + esc(d.em) + ' · guardado até ' + esc(d.expira) + '</div></div>' +
-        '<div class="botoes" style="margin:0"><button type="button" data-receber="' + esc(d.id) + '">Adicionar à minha progressão</button><button type="button" class="sec" data-dispensar="' + esc(d.id) + '">Ocultar</button></div></div>'; }).join('') +
+        '<div class="botoes" style="margin:0"><button type="button" data-receber="' + esc(d.id) + '">Adicionar à minha progressão</button><button type="button" class="sec" data-jatenho="' + esc(d.id) + '" title="Você já tem este documento na sua progressão: ele sai daqui e nada é copiado (evita duplicar)">Já tenho</button><button type="button" class="sec" data-dispensar="' + esc(d.id) + '">Ocultar</button></div></div>'; }).join('') +
       (r.docs.length > 1 ? '<div class="botoes"><button type="button" id="btReceberTodos">Adicionar todos</button></div>' : '') + htmlOcultos;
     ligarOcultos();
     var receber = function(ids){
@@ -1876,6 +1876,9 @@ function varredura(){
     };
     box.querySelectorAll('[data-receber]').forEach(function(b){ b.addEventListener('click', function(){ receber([b.dataset.receber]); }); });
     if($('btReceberTodos')) $('btReceberTodos').addEventListener('click', function(){ receber(r.docs.map(function(d){ return d.id; })); });
+    box.querySelectorAll('[data-jatenho]').forEach(function(b){ b.addEventListener('click', function(){
+      if(!confirm('Você já tem este documento na sua progressão?\n\nEle sai daqui (fica em "documentos que você ocultou") e nada é copiado, para não ficar duplicado.')) return;
+      b.disabled = true; api('progCompartilhadoReceber', {id: b.dataset.jatenho, dispensar: true}).then(varredura).catch(function(e){ b.disabled = false; alert(e.message); }); }); });
     box.querySelectorAll('[data-dispensar]').forEach(function(b){ b.addEventListener('click', function(){
       b.disabled = true; api('progCompartilhadoReceber', {id: b.dataset.dispensar, dispensar: true}).then(varredura).catch(function(e){ alert(e.message); }); }); });
   }).catch(function(e){ box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });

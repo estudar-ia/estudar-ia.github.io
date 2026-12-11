@@ -403,7 +403,7 @@ function desenhar(){
   if(R.transicao.length) h += '<div class="caixa" style="border-color:var(--ocre)"><h2>📨 Certificados em que você aparece</h2><p class="aviso" style="margin-top:0">Um colega enviou um certificado que tem o seu nome. Traga para a sua lista e o seu Drive, ou dispense se não for você. Aqui aparecem <b>só os que você ainda não tem</b>: se o mesmo arquivo ou o mesmo documento já está na sua lista, ele nem aparece.</p>' +
     (driveLigado() ? '' : '<p class="aviso" style="margin:0 0 8px;color:#8a5a00"><b>O botão "Trazer para mim" fica cinza enquanto o seu Google Drive não estiver conectado neste aparelho</b> (a conexão vale por aparelho e navegador: no celular, conecte de novo). Conecte o Drive acima e ele libera.</p>') +
     R.transicao.map(function(t){ return '<div class="linha"><div><b>' + esc(t.titulos.join(' · ') || t.arquivoNome) + '</b><div class="aviso">' + esc(t.pessoas.join(', ')) + '</div></div><div class="botoes" style="margin:0">' +
-      '<button type="button" class="mini" data-trazer="' + esc(t.id) + '"' + (driveLigado() ? '' : ' disabled title="Conecte o seu Drive"') + '>Trazer para mim</button><button type="button" class="link" data-dispensar="' + esc(t.id) + '">não sou eu</button></div></div>'; }).join('') + '</div>';
+      '<button type="button" class="mini" data-trazer="' + esc(t.id) + '"' + (driveLigado() ? '' : ' disabled title="Conecte o seu Drive"') + '>Trazer para mim</button><button type="button" class="link" data-jatenho="' + esc(t.id) + '" title="Você já tem este certificado na sua lista: ele sai daqui e nada é copiado (evita duplicar)">já tenho</button><button type="button" class="link" data-dispensar="' + esc(t.id) + '">não sou eu</button></div></div>'; }).join('') + '</div>';
   // 5. meus certificados
   h += '<div class="caixa" id="cxListaMC"><h2>' + (MODO_DOCS ? '🗂️ Seus certificados' : 'Meus certificados') + ' (' + R.itens.length + ')</h2>' + (R.itens.length ? listaMeus() : '<p class="aviso">Nenhum ainda.</p>') + '</div>';
   }
@@ -850,6 +850,9 @@ function ligar(){
     if(!confirm('Descartar este certificado daqui? (No Sistema de Extensão ele continua.)')) return;
     api('curPendente', {id: b.dataset.pendFora, acao: 'descartar'}).then(function(r){ R = r; desenhar(); }).catch(function(e){ erroGeral(e.message); });
   }); });
+  document.querySelectorAll('[data-jatenho]').forEach(function(b){ b.addEventListener('click', function(){
+    if(!confirm('Você já tem este certificado na sua lista?\n\nEle sai daqui e nada é copiado, para não ficar duplicado.')) return;
+    b.disabled = true; api('curDispensar', {id: b.dataset.jatenho, jaTem: true}).then(function(r){ R = r; desenhar(); }).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }); });
   document.querySelectorAll('[data-dispensar]').forEach(function(b){ b.addEventListener('click', function(){ b.disabled = true; api('curDispensar', {id: b.dataset.dispensar}).then(function(r){ R = r; desenhar(); }).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }); });
   document.querySelectorAll('[data-trazer]').forEach(function(b){ b.addEventListener('click', function(){
     b.disabled = true; b.textContent = 'Trazendo…'; var T;
