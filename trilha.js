@@ -891,7 +891,7 @@ function telaAcesa(on){
   navigator.wakeLock.request('screen').then(function(l){ if(!TELA.quer){ try{ l.release(); }catch(e){} return; } TELA.lock = l; l.addEventListener('release', function(){ if(TELA.lock === l) TELA.lock = null; }); }).catch(function(){});
 }
 // o celular solta a trava quando a aba sai da tela; ao voltar, pede de novo
-document.addEventListener('visibilitychange', function(){ if(!document.hidden && TELA.quer && P.tocando && !ehVideo()) telaAcesa(true); });
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && TELA.quer && ((P.tocando && !ehVideo()) || wsD)) telaAcesa(true); });
 function pararTudo(){ telaAcesa(false); limparTimers(); pararSom(); P.tocando = false; pararVideo(); pararCena(); if(typeof encerrarDuvida === 'function' && wsD) encerrarDuvida(); }
 // narra o passo atual e, no fim (e depois das animações), segue para o próximo
 function narrar(){
@@ -2699,6 +2699,7 @@ function abrirDuvida(){
   if(wsD) return;
   if(T.previa){ $('duvidaBox').classList.remove('oculto'); $('duvidaBox').innerHTML = '<p class="aviso" style="margin:0">Salve a trilha para testar a dúvida por voz (a IA usa a versão guardada).</p>'; return; }
   estavaTocando = P.tocando; pausar();
+  telaAcesa(true);   // a aula pausa, mas a conversa da dúvida continua: a tela não pode apagar no meio dela
   var b = blocoAtual();
   var box = $('duvidaBox'); box.classList.remove('oculto');
   box.innerHTML = '<b>✋ Dúvida sobre: ' + esc(b.passos[P.passo].titulo || b.titulo) + '</b>' +
@@ -2833,6 +2834,7 @@ function encerrarDuvida(semFechar, manterCaixa){
   try{ ctxMic && ctxMic.close(); ctxSom && ctxSom.close(); }catch(e){}
   ctxMic = ctxSom = null; streamMic = null; clearInterval(relogioD); tD0 = 0;
   Q.restaurar();
+  if(!P.tocando) telaAcesa(false);   // acabou a dúvida: se a aula voltar a tocar, tocar() acende de novo
   if(seg > 3) U.duvida(seg);
   var box = $('duvidaBox');
   if(box && !manterCaixa){

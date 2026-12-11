@@ -1582,9 +1582,15 @@ function pararGravacao(){
    e cada trecho vai para a IA na hora. O texto aparece no campo na ordem, poucos segundos atrás da fala.
    Cortar na pausa evita partir palavra no meio. Cada trecho leva o texto anterior como contexto. */
 var vozCtx = null, vozAnal = null, vozMon = null, segIni = 0, quietoDesde = 0, segFila = Promise.resolve(), segPend = 0, tomada = null;
+// tela acesa enquanto o microfone grava a explicação: o celular não apaga no meio da fala
+var telaMicTrava = null;
+function telaMic(on){
+  if(!on){ if(telaMicTrava){ try{ telaMicTrava.release(); }catch(e){} telaMicTrava = null; } return; }
+  try{ if(navigator.wakeLock && !telaMicTrava && !document.hidden) navigator.wakeLock.request('screen').then(function(l){ if(!fluxo){ try{ l.release(); }catch(e){} return; } telaMicTrava = l; }).catch(function(){}); }catch(e){}
+}
 function gravarAudio(){
   navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}).then(function(st){
-    fluxo = st;
+    fluxo = st; telaMic(true);
     try{ var AC = window.AudioContext || window.webkitAudioContext; vozCtx = new AC(); vozAnal = vozCtx.createAnalyser(); vozAnal.fftSize = 1024; vozCtx.createMediaStreamSource(st).connect(vozAnal); }
     catch(e){ vozCtx = null; vozAnal = null; }
     tomada = {n: 0, comFala: 0, diag: '', novoParagrafo: !!campo().value.trim()};
@@ -1645,7 +1651,7 @@ function cortarTrecho(){
   try{ velho.stop(); }catch(e){}
 }
 function encerrarMicrofone(){
-  clearInterval(vozMon);
+  clearInterval(vozMon); telaMic(false);
   if(fluxo) fluxo.getTracks().forEach(function(t){ t.stop(); });
   if(vozCtx){ try{ vozCtx.close(); }catch(e){} vozCtx = null; vozAnal = null; }
 }
@@ -2099,7 +2105,7 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="avisos.js?v=8"></script>
-<script src="chat.js?v=5"></script>
+<script src="chat.js?v=6"></script>
 <script src="ajuda.js?v=8"></script>
 </body>
 </html>

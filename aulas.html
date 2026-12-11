@@ -3018,7 +3018,7 @@ function carregarTrilha(el, modo, abrirId, questoes){
   var abrir = function(){ Trilha.abrir(el, {api: api, token: function(){ return token; }, backend: BACKEND_AULAS}, {modo: modo, abrirId: abrirId || '', abrirQuestoes: !!questoes}); };
   if(window.Trilha){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a aula em trilha…</p>';
-  var sc = document.createElement('script'); sc.src = 'trilha.js?v=71';
+  var sc = document.createElement('script'); sc.src = 'trilha.js?v=72';
   sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a aula em trilha. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
@@ -6953,6 +6953,6 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=8"></script>
 <script src="ajudar.js?v=2"></script>
-<script src="chat.js?v=5"></script>
+<script src="chat.js?v=6"></script>
 </body>
 </html>

@@ -131,10 +131,32 @@
     tx.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } });
     if (!celular()) tx.placeholder = 'Escreva sua pergunta ou o que quer estudar… (Ctrl+Enter envia)';
     $('ttAjuda').addEventListener('click', function () { apresentacao(); });
+    p.addEventListener('pointerdown', mexeuTutor); p.addEventListener('keydown', mexeuTutor); p.addEventListener('scroll', mexeuTutor, true);
     return p;
   }
+  // Tela acesa com o tutor aberto (como num vídeo): o celular não apaga no meio da conversa, por texto ou por voz.
+  // Sem nenhum toque, tecla ou conversa por voz por 15 min, solta a trava e o celular volta ao normal.
+  var TELA_TT = { lock: null, ultimo: 0, vigia: null };
+  function mexeuTutor() { TELA_TT.ultimo = Date.now(); if (S.aberto && !TELA_TT.lock) telaTutor(true); }
+  function telaTutor(on) {
+    if (!on) { clearInterval(TELA_TT.vigia); TELA_TT.vigia = null; if (TELA_TT.lock) { try { TELA_TT.lock.release(); } catch (e) {} TELA_TT.lock = null; } return; }
+    TELA_TT.ultimo = TELA_TT.ultimo || Date.now();
+    if (!TELA_TT.vigia) TELA_TT.vigia = setInterval(function () {
+      if (!S.voz && Date.now() - TELA_TT.ultimo > 15 * 60000 && TELA_TT.lock) { try { TELA_TT.lock.release(); } catch (e) {} TELA_TT.lock = null; }
+    }, 60000);
+    if (TELA_TT.lock || !navigator.wakeLock || document.hidden) return;
+    try {
+      navigator.wakeLock.request('screen').then(function (l) {
+        if (!S.aberto) { try { l.release(); } catch (e) {} return; }
+        TELA_TT.lock = l; l.addEventListener('release', function () { if (TELA_TT.lock === l) TELA_TT.lock = null; });
+      }).catch(function () {});
+    } catch (e) { /* navegador sem suporte: segue normal */ }
+  }
+  // o celular solta a trava quando a aba sai da tela; ao voltar, pede de novo
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.aberto) { TELA_TT.ultimo = Date.now(); telaTutor(true); } });
   function abrir() {
     S.aberto = true; gravarJ('chat_aberto', 1, true);
+    TELA_TT.ultimo = Date.now(); telaTutor(true);
     painel(); visivel(true);
     var pg = pagina();
     // a matéria da tela tem preferência (se o aluno está estudando uma matéria, a conversa é dela)
@@ -175,6 +197,7 @@
   function fechar() {
     if (S.voz) { if (!window.confirm('Encerrar a conversa por voz?')) return; encerrarVoz(); }
     S.aberto = false; gravarJ('chat_aberto', 0, true); visivel(true); posicionar();
+    telaTutor(false);
   }
   function escolherMateria() {
     var l = $('ttLista'); if (!l) return;
@@ -315,6 +338,7 @@
   function erroNaLista(msg) { var l = $('ttLista'); if (l) { l.insertAdjacentHTML('beforeend', '<div class="tt-erro">' + esc(msg) + '</div>'); l.scrollTop = l.scrollHeight; } }
   function enviar(txt) {
     if (S.enviando || !S.mat) return;
+    mexeuTutor();
     var tx = $('ttTexto'), t = String(txt || (tx ? tx.value : '')).trim();
     if (!t) return;
     if (!txt && tx) { tx.value = ''; tx.style.height = 'auto'; }
