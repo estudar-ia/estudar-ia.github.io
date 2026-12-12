@@ -808,7 +808,7 @@ var AVISO_LIBERACAO = '';
 function listarProvas(){
   var el = $('profCorpo');
   el.innerHTML = '<div class="caixa"><p class="carregando">Carregando provas…</p></div>';
-  api('provasDisciplina', {disciplinaId: discSel}).then(function(r){
+  return api('provasDisciplina', {disciplinaId: discSel}).then(function(r){
     dadosDisc = r;
     var avisoAgora = AVISO_LIBERACAO; AVISO_LIBERACAO = '';
     var d = r.disciplina, etapas = (d.composicao && d.composicao.etapas) || [];
@@ -2034,7 +2034,7 @@ function atualizarTopoProvas(){
 function abrirEntregas(provaId){
   var el = $('areaProva');
   el.innerHTML = '<div class="caixa"><p class="carregando">Carregando entregas…</p></div>';
-  api('entregasProva', {provaId: provaId}).then(function(r){
+  return api('entregasProva', {provaId: provaId}).then(function(r){
     provaAtual = r.prova;
     var h = '<div class="caixa"><h2>Entregas · ' + esc(r.prova.titulo) + '</h2><p class="aviso">' + dataHora(r.prova.inicio) + ' · envio até ' + dataHora(r.prova.fimEnvio) +
       (r.prova.pastaUrl ? ' · <a class="link" style="font-size:12.5px" target="_blank" rel="noopener" href="' + esc(r.prova.pastaUrl) + '">pasta das fotos no Drive</a>' : '') + '</p>' +
@@ -2444,7 +2444,7 @@ function htmlSimulacoes(sims){
 function abrirEntrega(entregaId){
   var el = $('areaEntrega');
   el.innerHTML = '<div class="caixa"><p class="carregando">Carregando a prova e as fotos…</p></div>';
-  api('verEntrega', {entregaId: entregaId}).then(function(e){
+  return api('verEntrega', {entregaId: entregaId}).then(function(e){
     var h = '<div class="caixa"><h2>' + esc(e.alunoNome) + ' · ' + esc(e.prova.titulo) + '</h2>' +
       '<p class="aviso">Enviada em ' + esc(e.enviadaEm) + '' + ' · ' + tagEntrega(e, 'fechada') + ' · <span id="eEnvio">' + tagEnvio(e, e.prova.resultadosLiberados) + '</span>' + (e.visto && e.visto.vezes ? ' · 👁 o aluno abriu ' + e.visto.vezes + '× (' + tempoTxt(e.visto.seg) + '; 1ª vez ' + esc(e.visto.primeiro) + ', última ' + esc(e.visto.ultimo) + ')' : e.status === 'corrigida' && e.prova.resultadosLiberados ? ' · o aluno ainda não abriu a correção' : '') + (e.erro && e.erro !== 'cota' ? ' · erro: ' + esc(e.erro) : '') + (e.modeloIA ? ' · corrigida por <b>' + esc(e.modeloIA) + '</b>' + (/lite/i.test(e.modeloIA) ? ' <span class="tag t-warn" title="modelo mais simples">modelo simples</span>' : '') : '') + '</p>';
     if(e.revisaoPedida) h += '<div class="convite"><b>O aluno pediu revisão:</b> ' + esc(e.revisaoPedida) + '</div>';
@@ -2644,6 +2644,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="cabecalho.js?v=8"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=12"></script>
-<script src="ajudar.js?v=7"></script>
+<script src="fazer-turmas.js?v=1"></script>
+<script src="ajudar.js?v=8"></script>
 </body>
 </html>
