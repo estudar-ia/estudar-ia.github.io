@@ -1193,7 +1193,7 @@ function ligarDrive(){
 var PAC = null;
 function foraDrv(f){ var pl = f.appProperties && f.appProperties.plat; return !!(pl && f.md5Checksum && pl !== f.md5Checksum); }
 function carregarPacote(){
-  api('progPacote').then(function(p){ PAC = p; if(!p.proprio) return; return pastaCicloDrv().then(function(c){ PAC.pasta = c.webViewLink;
+  return api('progPacote').then(function(p){ PAC = p; if(!p.proprio) return; return pastaCicloDrv().then(function(c){ PAC.pasta = c.webViewLink;
       return drvPasta(PASTA_APROV, c.id).then(function(pa){ return drvListar(pa.id); }).then(function(l){ PAC.aprovadosArqs = l.filter(function(f){ return /^\d+ - /.test(f.name); }).map(function(f){ return {id: f.id, tam: Number(f.size) || 0, md5: f.md5Checksum || '', fora: foraDrv(f), nome: f.name, url: f.webViewLink, em: new Date(f.modifiedTime).toLocaleDateString('pt-BR')}; }).sort(function(a, b){ return a.nome.localeCompare(b.nome, 'pt', {numeric: true}); }); }, function(){})
         .then(function(){ return drvListar(c.id); }); }).then(function(fs){ PAC.arquivos = fs.filter(function(f){ return /^[1-6] - /.test(f.name); }).map(function(f){ return {id: f.id, tam: Number(f.size) || 0, mime: f.mimeType, md5: f.md5Checksum || '', fora: foraDrv(f), nome: f.name, url: f.webViewLink, em: new Date(f.modifiedTime).toLocaleDateString('pt-BR'), desc: f.description || ''}; }).sort(function(a, b){ return a.nome.localeCompare(b.nome); }); }).catch(function(e){ PAC.erroDrive = e.message; }); }).then(function(){ desenharPacote(); }).catch(function(e){ var b = $('pacoteBox'); if(b) b.innerHTML = '<h2>📦 Pacote para a CCO</h2><p class="aviso">' + esc(e.message) + '</p>'; });
 }
@@ -1921,16 +1921,17 @@ function conferir(){
   var box = $('confBox'), bt = $('btConferir'); bt.disabled = true, ARQC = null;
   var t0 = '1/3 · Lendo o PDF ASSINADO da RAD (todas as abas, cada linha e o total)…';
   box.innerHTML = '<p class="carregando">' + t0 + '</p>';
-  arquivosConferencia().then(function(a){ ARQC = a; return apiConferir({etapa: 'rad', arquivos: a}, box, t0); }).then(function(){
+  return arquivosConferencia().then(function(a){ ARQC = a; return apiConferir({etapa: 'rad', arquivos: a}, box, t0); }).then(function(){
     var t1 = '2/3 · A IA está conferindo cada linha da RAD com o PDF dos comprovantes… (1 a 4 min)';
     box.innerHTML = '<p class="carregando">' + t1 + '</p>';
     return apiConferir({etapa: 1, arquivos: ARQC}, box, t1); }).then(function(r1){
-    if(r1.semIA){ box.innerHTML = htmlConferencia(r1); bt.disabled = false; return; }
+    if(r1.semIA){ box.innerHTML = htmlConferencia(r1); bt.disabled = false; return r1; }
     var n = (r1.r1.linhas || []).filter(function(l){ return l.situacao !== 'ok'; }).length;
     var t2 = '3/3 · Segunda verificação (pela outra IA): conferindo de novo ' + (n ? 'os ' + n + ' ponto(s) levantados' : 'o resultado') + '…';
     box.innerHTML = '<p class="carregando">' + t2 + '</p>';
     return apiConferir({etapa: 2, arquivos: ARQC}, box, t2).then(function(rel){ box.innerHTML = htmlConferencia(rel); bt.disabled = false;
-      if(rel.docx && proprio()) pastaCicloDrv().then(function(c){ return drvSalvar(c.id, 'Conferência do processo (Aula por IA).docx', rel.docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }).catch(function(){}); });
+      if(rel.docx && proprio()) pastaCicloDrv().then(function(c){ return drvSalvar(c.id, 'Conferência do processo (Aula por IA).docx', rel.docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }).catch(function(){});
+      return rel; });
   }).catch(function(e){ box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; bt.disabled = false; });
 }
 function conferirAnual(){
@@ -2134,6 +2135,7 @@ abrir();
 <script src="cabecalho.js?v=8"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=12"></script>
-<script src="ajudar.js?v=5"></script>
+<script src="fazer-progressao.js?v=1"></script>
+<script src="ajudar.js?v=6"></script>
 </body>
 </html>
