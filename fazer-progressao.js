@@ -353,7 +353,7 @@
       if (i >= l.length || parar) return Promise.resolve(); var n = l[i++], x = { nome: PECAS[n] }, t = 'Peça ' + i + ' de ' + l.length + ': ' + PECAS[n]; montando = { i: i - 1, n: l.length, txt: t }; desenhar();
       return Promise.resolve().then(function () { return fz[n](function (m) { montando.txt = t + '<br><span class="aj-cinza">' + m + '</span>'; desenhar(); }); }).then(function (av) { if (typeof av === 'string') x.aviso = av; }, function (e) { x.erro = e.message; }).then(function () { res.push(x); return um(); });
     };
-    (proprio() ? tokenDrive() : Promise.resolve()).then(um).then(recarregarPac).then(function () { cpf = ''; montando = null; parar = false; montado = res; desenhar(); }).catch(function (e) { montando = null; falha(e); });
+    (proprio() ? tokenDrive() : Promise.resolve()).then(um).then(recarregarPac).then(function () { cpf = ''; montando = null; parar = false; montado = res; desenhar(); var pr = res.filter(function (x) { return !x.erro; }).map(function (x) { return x.nome; }); if (pr.length && window.PossoAjudar && !R.simulando) window.PossoAjudar.feito('prog', 'Montei o pacote da progressão: ' + pr.join(', '), null, 'progressao.html'); }).catch(function (e) { montando = null; falha(e); });
   }
   function mostrar(sel) { var x = typeof sel === 'string' ? document.querySelector(sel) : sel; if (!x) return; if (document.documentElement.clientWidth < 900 && window.PossoAjudar) window.PossoAjudar.fechar(); x.scrollIntoView({ behavior: 'smooth', block: 'start' }); x.style.outline = '3px solid #F5C518'; setTimeout(function () { x.style.outline = ''; }, 5000); }
 

@@ -22,6 +22,7 @@
     Object.keys(d.ok || {}).forEach(function (k) { if (d.ok[k]) E.ok[k] = 1; else delete E.ok[k]; }); Object.keys(d.nao || {}).forEach(function (k) { E.nao[k] = 1; });
     return api('progAnualGuia', { ano: AN.ano, estado: d }).catch(function () {});
   }
+  function anota(t) { if (window.PossoAjudar && !(R && R.simulando)) window.PossoAjudar.feito('anual', t, null, 'progressao.html'); }   // lista ✓ Feito
   function ir(p, msg) { recado = msg || ''; erroG = ''; editar = ''; lista = false; if (p !== 'pecas') { montado = null; confere = null; } guardar({ passo: p }); desenhar(); }
   function pagina(x) { AN = x; if (ABA === 'ppa') desenharAnual(); return x; }   // a página ao lado mostra a mudança
   // faz uma ação da página (sem repetir sozinho: acrescentar duas vezes duplicaria)
@@ -193,7 +194,7 @@
     };
     montando = { i: 0, n: l.length, txt: 'Preparando…' }; desenhar();
     // os textos são gravados antes, como a página faz: a conferência compara a folha com o que está guardado
-    apiAn('progAnualSalvar', { ano: AN.ano, dados: t }).then(function (x) { AN = x; if (!E.tx) guardar({ tx: assinar(AN) }); return um(); }).then(function () { return apiAn('progAnualAbrir', { ano: AN.ano }); }).then(function (x) { montando = null; parar = false; montado = res; pagina(x); desenhar(); }).catch(function (e) { montando = null; parar = false; if (res.length) montado = res; falha(e); });
+    apiAn('progAnualSalvar', { ano: AN.ano, dados: t }).then(function (x) { AN = x; if (!E.tx) guardar({ tx: assinar(AN) }); return um(); }).then(function () { return apiAn('progAnualAbrir', { ano: AN.ano }); }).then(function (x) { montando = null; parar = false; montado = res; pagina(x); desenhar(); var pr = res.filter(function (x) { return !x.erro; }).map(function (x) { return x.nome; }); if (pr.length) anota('Montei os documentos do relatório ' + AN.ano + ' e do plano ' + AN.anoPlano + ': ' + pr.join(', ')); }).catch(function (e) { montando = null; parar = false; if (res.length) montado = res; falha(e); });
   }
   function conferirTudo() {
     var pr = ABA === 'ppa' ? Promise.resolve(AN) : trocarAba('ppa'); confere = 'indo'; erroG = ''; desenhar();
@@ -204,7 +205,7 @@
     if (!emailOk(d.para)) { el('gaErro').textContent = 'Confira o e-mail da chefia.'; return; } if (!d.assunto || !d.corpo.trim()) { el('gaErro').textContent = 'Preencha o assunto e o texto.'; return; }
     if (!window.confirm((re ? 'Já foi enviado. Enviar DE NOVO' : 'Enviar agora') + ' para ' + d.para + ' com ' + n1(anexosEmail().length, 'anexo', 'anexos') + '?')) return;
     AN.email.para = d.para; AN.email.assunto = d.assunto; AN.email.corpo = d.corpo;   // se falhar, o que foi escrito continua na tela
-    faz('Enviando…', 'progAnualEmail', { dados: d, reenviar: re }, function () { editar = ''; recado = '✓ E-mail enviado.'; });
+    faz('Enviando…', 'progAnualEmail', { dados: d, reenviar: re }, function () { editar = ''; recado = '✓ E-mail enviado.'; anota('Enviei o e-mail à chefia (' + d.para + ')'); });
   }
   function comprovantes() {   // os comprovantes entram pelo mesmo caminho da progressão; na volta, o relatório é relido
     var box = caixa; soltar();
@@ -241,13 +242,13 @@
       return faz('Acrescentando…', 'progAnualPlanoItem', { item: { aba: 'doc', chave: 'doc', dados: { disciplina: dn, semestre: AN.anoPlano + '.' + k, ch: ch, alunos: al, duracao: '50 min', nivel: 'G', docentes: 1 } } }, function () { editar = ''; }); }
     if (a === 'salvaoutra') { var tp = el('gaTipo').value, ds = val('gaDesc'), q = numero(val('gaQtd')); if (!ds || !(q > 0)) { el('gaErro').textContent = 'Escreva a descrição e a quantidade.'; return; }
       return faz('Acrescentando…', 'progAnualPlanoItem', { item: /^ori_/.test(tp) ? { aba: 'ori', chave: 'ori', dados: { tipo: Number(tp.slice(4)), nome: ds, orientadores: 1, inicio: '01/02/' + AN.anoPlano, fim: '31/12/' + AN.anoPlano } } : { chave: tp, dados: { descricao: ds, quantidade: q } } }, function () { editar = ''; recado = '✓ Acrescentei.'; }); }
-    if (a === 'confirmar') return faz('Confirmando…', 'progAnualSalvar', { dados: { planoConfirmado: true } }, function () { ir('textos', '✓ Plano confirmado.'); });
+    if (a === 'confirmar') return faz('Confirmando…', 'progAnualSalvar', { dados: { planoConfirmado: true } }, function () { anota('Plano de trabalho ' + AN.anoPlano + ' confirmado'); ir('textos', '✓ Plano confirmado.'); });
     if (a === 'rever') { guardar({ ok: { s1: 0, s2: 0, outras: 0 } }); return faz('Abrindo…', 'progAnualSalvar', { dados: { planoConfirmado: false } }); }
     // textos
     if (a === 'okant') { recado = ''; guardar({ ok: { ant: 1 } }); return desenhar(); }
     if (a === 'autom') { recado = ''; guardar({ ok: { auto: 1 } }); return desenhar(); }
     if (a === 'manter') { recado = ''; guardar({ tx: assinar(AN) }); return desenhar(); }
-    if (a === 'escrever') { if (pergunta('textos', AN, E) === 'conferir' && AN.textos.ra && !window.confirm('Escrever de novo? As suas correções nos textos serão trocadas.')) return; return faz('A IA está comparando o previsto com o realizado e escrevendo. Cerca de 1 minuto…', 'progAnualTextos', { planoAnterior: AN.textos.planoAnterior || [] }, function () { guardar({ tx: assinar(AN) }); }); }
+    if (a === 'escrever') { if (pergunta('textos', AN, E) === 'conferir' && AN.textos.ra && !window.confirm('Escrever de novo? As suas correções nos textos serão trocadas.')) return; return faz('A IA está comparando o previsto com o realizado e escrevendo. Cerca de 1 minuto…', 'progAnualTextos', { planoAnterior: AN.textos.planoAnterior || [] }, function () { guardar({ tx: assinar(AN) }); anota('Escrevi os textos do relatório ' + AN.ano + ' e do plano ' + AN.anoPlano); }); }
     if (a === 'salvatx') return salvarTextos();
     // documentos e envio
     if (a === 'para') { var em = val('gaPara'); if (!emailOk(em)) { el('gaErro').textContent = 'Confira o e-mail da chefia.'; return; } return faz('Salvando…', 'progAnualSalvar', { dados: { para: em } }); }

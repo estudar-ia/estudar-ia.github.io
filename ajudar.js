@@ -21,6 +21,11 @@
     if (/sessão expirou|Sem internet|Failed to fetch|NetworkError|Load failed|desligada por enquanto/i.test(texto || '')) return;
     chamar('assistenteAnotar', { funcao: funcao, evento: evento, passo: passo || '', texto: String(texto || '').slice(0, 300) }).catch(function () {});
   }
+  // guarda na lista ✓ Feito o que o professor autorizou; devolve o id (ou '' se não deu: nada do que ele fez se perde)
+  function feito(funcao, titulo, volta, link, t) {
+    return chamar('assistenteFeito', { funcao: funcao, titulo: titulo, volta: volta || null, link: link || '' }).then(function (r) { S.feitos = null; return r && r.id || ''; })
+      .catch(function (e) { return !t && /OCUPADO/.test(e.message) ? new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return feito(funcao, titulo, volta, link, 1); }) : ''; });
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function md(s) {
     return esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').split('\n').map(function (l) { return /^\s*[-•*]\s+/.test(l) ? '• ' + l.replace(/^\s*[-•*]\s+/, '') : l; }).join('<br>');
@@ -108,6 +113,7 @@
       p.addEventListener('click', cliquePrep);
       p.addEventListener('click', cliqueProj);
       p.addEventListener('click', cliqueAvs);
+      p.addEventListener('click', cliqueFeito);
       $('ajEnviar').addEventListener('click', function () { enviar(); });
       // Enter muda de linha; Ctrl+Enter (ou o botão) envia — igual ao tutor dos alunos
       $('ajTexto').addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } });
@@ -126,7 +132,7 @@
   }
   function carregar() {
     var l = $('ajLista'); if (l && !S.conv) l.innerHTML = '<p class="aj-pensando">Carregando a conversa…</p>';
-    chamar('ajudaAbrir', {}).then(function (r) { S.conv = r.conversa || []; S.implantadas = r.implantadas || []; S.admin = !!r.admin; if (!S.admin && S.modo !== 'avisos') S.modo = 'perguntar'; desenhar(); if (S.admin && S.retomar) { var rt = S.retomar; S.retomar = ''; abrirProj(rt); } })
+    chamar('ajudaAbrir', {}).then(function (r) { S.conv = r.conversa || []; S.implantadas = r.implantadas || []; S.admin = !!r.admin; if (!S.admin && S.modo !== 'avisos' && S.modo !== 'feito') S.modo = 'perguntar'; desenhar(); if (S.admin && S.retomar) { var rt = S.retomar; S.retomar = ''; abrirProj(rt); } })
       .catch(function (e) { S.conv = []; desenhar(); erro(e.message); });
   }
   function desenhar() {
@@ -161,7 +167,7 @@
   }
   function erro(t) { var l = $('ajLista'); if (l) { var p = document.createElement('p'); p.className = 'aj-pensando'; p.style.color = '#b3261e'; p.textContent = t; l.appendChild(p); l.scrollTop = l.scrollHeight; } }
   function enviar() {
-    if (S.modo === 'avisos') return;
+    if (S.modo === 'avisos' || S.modo === 'feito') return;
     var t = $('ajTexto'), txt = String(t && t.value || '').trim();
     if (S.admin && S.modo === 'claude') { if (txt && !S.pensando) { t.value = ''; t.style.height = 'auto'; falar(txt); } return; }
     if (!txt || S.enviando) return;
@@ -491,26 +497,58 @@
     return '<div class="aj-cartao">' + (p.ok ? '✓ Lembrete criado para <b>' + esc(p.data) + '</b>. Está na aba 🔔 Avisos.' : '<b>Criar este lembrete?</b><br>' + esc(p.data) + ' · ' + esc(p.texto) + '<div class="aj-bts">' + ba('chat', m.id, '✓ Criar lembrete', 'aj-b1') + '</div>') + '</div>';
   }
 
+  // ==================== "✓ Feito" (12/12/2026): o que o assistente já fez, com Desfazer ====================
+  // S.feitos = { itens } | null (ler de novo). O servidor confere se nada mudou depois antes de desfazer.
+  var ICONE = { preparar: '🧰', turmas: '📚', prog: '📊', anual: '📋' };
+  function lerFeitos() { S.feitoErro = ''; return chamar('assistenteFeitos', {}).then(function (r) { S.feitos = r; }).catch(function (e) { S.feitoErro = erroFeito(e); }).then(function () { if (S.modo === 'feito') desenhar(); }); }
+  function erroFeito(e) { return /OCUPADO/.test(e.message) ? 'O sistema está ocupado. Tente de novo em um minuto.' : /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Sem internet agora. Abra a lista de novo antes de tentar.' : e.message; }
+  function htmlFeito(x) {
+    return '<div class="aj-linha"><span>' + (x.rad ? '' : (ICONE[x.funcao] || '') + ' ') + esc(x.titulo) + ' <span class="aj-cinza">' + esc(x.hora) + '</span>' + (x.desfeito ? '<br><span class="aj-cinza">↩ Desfeito</span>' : '') + '</span>' +
+      (x.pode ? '<button type="button" class="aj-lk" data-ajfeito="' + esc(x.id) + '"' + (S.desfazendo ? ' disabled' : '') + '>' + (S.desfazendo === x.id ? 'Desfazendo…' : 'Desfazer') + '</button>' : x.link && !x.desfeito && location.pathname.split('/').pop() !== x.link ? '<a class="aj-lk" href="' + esc(x.link) + '">Abrir</a>' : '') + '</div>';
+  }
+  function htmlFeitos() {
+    var l = S.feitos && S.feitos.itens, h = S.feitoMsg ? '<div class="aj-erro aj-neutro" role="status">' + esc(S.feitoMsg) + '</div>' : '', dias = []; if (S.feitoErro) h += '<div class="aj-erro" role="alert">' + esc(S.feitoErro) + '</div>';
+    if (!l) return h + (S.feitoErro ? '<div class="aj-bts"><button type="button" class="aj-b2" data-ajfeito="reler">Tentar de novo</button></div>' : '<p class="aj-pensando">Abrindo a lista…</p>');
+    if (!l.length) return h + '<div class="aj-intro"><b>Ainda não fiz nada por aqui.</b><br>Tudo o que eu fizer com a sua autorização aparece nesta lista, com a data e, quando for possível, o botão Desfazer.</div>';
+    h += '<div class="aj-cinza">O que eu fiz com a sua autorização.</div>';
+    l.forEach(function (x) { var d = dias[dias.length - 1]; if (!d || d.dia !== x.dia) dias.push(d = { dia: x.dia, l: [], rad: [] }); (x.rad ? d.rad : d.l).push(x); });
+    return h + dias.map(function (d) {   // os documentos lançados na RAD no mesmo dia ficam juntos
+      return '<div><b>' + esc(d.dia) + '</b>' + d.l.map(htmlFeito).join('') + (d.rad.length ? '<details class="aj-sec" style="border:0"' + ((S.feitoAb || {})[d.dia] || d.rad.length < 4 ? ' open' : '') + ' data-ajdia="' + esc(d.dia) + '"><summary>📊 Documentos da progressão (' + d.rad.length + ')</summary>' + d.rad.map(htmlFeito).join('') + '</details>' : '') + '</div>';
+    }).join('');
+  }
+  function cliqueFeito(ev) {
+    var t = ev.target.closest ? ev.target.closest('[data-ajfeito]') : null; if (!t || t.disabled || S.desfazendo) return; var id = t.dataset.ajfeito;
+    S.feitoErro = ''; S.feitoMsg = ''; if (id === 'reler') { S.feitos = null; desenhar(); lerFeitos(); return; }
+    var x = S.feitos.itens.filter(function (i) { return i.id === id; })[0]; if (!x || !window.confirm('Desfazer "' + x.titulo + '"?\n\n' + x.aviso)) return;
+    S.feitoAb = {}; document.querySelectorAll('[data-ajdia]').forEach(function (d) { S.feitoAb[d.dataset.ajdia] = d.open; });
+    S.desfazendo = id; desenhar();
+    chamar('assistenteDesfazer', { id: id }).then(function (r) { S.feitos = r; S.feitoMsg = '✓ Desfeito. Se a página ainda mostrar como estava, recarregue.'; carregarEst().catch(function () {}); })
+      .catch(function (e) { S.feitoErro = erroFeito(e); })
+      .then(function () { S.desfazendo = ''; desenhar(); if (S.modo === 'feito') $('ajLista').scrollTop = 0; });
+  }
+
   // ==================== "🛠 Criar com o Claude" (12/12/2026, só o administrador) ====================
   // Um chat só: 💡 Perguntar (Gemini) · 🛠 Criar com o Claude · 📋 Ideias. A conversa fica no servidor: começa num aparelho e continua em outro.
   var ETAPAS = { ideia: '💾 Ideia guardada', conversa: '💬 Em conversa', fila: '⏳ Na fila', programando: '🛠 Programando', aprovar: '🙋 Espera o seu OK', publicando: '🚀 Publicando', no_ar: '✅ No ar', falhou: '⚠ Não deu para programar', falhou_publicar: '⚠ Publicação falhou', desfeito: '↩ Desfeita' };
   var CAMINHO = ['fila', 'programando', 'publicando', 'no_ar'], relogio = null;
-  function mudarModo(m) { S.modo = m; S.avisoProj = ''; guardarProj(); desenhar(); if (m === 'ideias') listarProj(); if (m === 'avisos') { S.avsErro = ''; carregarAvs(true).catch(falhouAvs); } }
+  function mudarModo(m) { S.modo = m; S.avisoProj = ''; guardarProj(); desenhar(); if (m === 'ideias') listarProj(); if (m === 'avisos') { S.avsErro = ''; carregarAvs(true).catch(falhouAvs); } if (m === 'feito') lerFeitos(); }
   function guardarProj() { gravarS('aj_proj', S.modo === 'claude' ? JSON.stringify({ id: S.proj ? S.proj.id : '' }) : null); }
   function htmlAbas() {
     var n = nAvisos(), l = [['perguntar', '💡 Perguntar'], ['avisos', '🔔 Avisos' + (n ? '<span class="aj-ab">' + n + '</span>' : '')]];
     if (S.admin) l.splice(1, 0, ['claude', '🛠 Criar'], ['ideias', '📋 Ideias']);
+    if (EST_PREP && EST_PREP.liberado) l.push(['feito', '✓ Feito']);
     return l.map(function (a) { return '<button type="button" data-ajm="' + a[0] + '" aria-pressed="' + (S.modo === a[0]) + '">' + a[1] + '</button>'; }).join('');
   }
   function desenharModo() {   // true = a área da conversa já foi desenhada aqui
     var ab = $('ajAbas'), adm = !!S.admin; ab.style.display = 'flex'; ab.innerHTML = htmlAbas();
-    var claude = adm && S.modo === 'claude', ideias = adm && S.modo === 'ideias', avs = S.modo === 'avisos';
-    $('ajIdeias').style.display = claude || ideias || avs ? 'none' : '';
-    $('ajPe').style.display = ideias || avs || (claude && S.proj && ['ideia', 'conversa', 'falhou'].indexOf(S.proj.etapa) === -1) ? 'none' : '';
+    var claude = adm && S.modo === 'claude', ideias = adm && S.modo === 'ideias', avs = S.modo === 'avisos', fei = S.modo === 'feito';
+    $('ajIdeias').style.display = claude || ideias || avs || fei ? 'none' : '';
+    $('ajPe').style.display = ideias || avs || fei || (claude && S.proj && ['ideia', 'conversa', 'falhou'].indexOf(S.proj.etapa) === -1) ? 'none' : '';
     $('ajTexto').placeholder = claude ? (S.proj ? 'Responda ao Claude…' : 'Conte o que você quer criar ou mudar na plataforma…') : 'Pergunte sobre a plataforma, alunos, notas, documentos, progressão…';
     $('ajEnviar').disabled = claude ? !!S.pensando : !!S.enviando;
     if (claude) { $('ajLista').innerHTML = htmlProj(); rolar(); return true; }
     if (avs) { desenharAvisos(); return true; }
+    if (fei) { var lf = $('ajLista'), yf = lf.scrollTop; lf.innerHTML = htmlFeitos(); lf.scrollTop = yf; return true; }
     if (ideias) { $('ajLista').innerHTML = htmlIdeias(); return true; }
     return false;
   }
@@ -640,7 +678,7 @@
       if (lerS('aj_aberto') === '1' && permitido()) abrir();   // estava aberto na página anterior: continua aberto
     }).catch(deNovo);
   }
-  window.PossoAjudar = { anotar: anotar, abrir: function () { if (ehProf) abrir(); }, fechar: fechar,
+  window.PossoAjudar = { anotar: anotar, feito: feito, abrir: function () { if (ehProf) abrir(); }, fechar: fechar,
     // o "🛠 Implementar agora" do 💬 Avisar abre aqui (um chat só); false = esta página não tem o chat do professor agora
     claude: function () { if (!permitido()) return false; P = null; guardarP(); if (GUIA) fecharGuia(); S.modo = 'claude'; abrir(); desenhar(); return true; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
