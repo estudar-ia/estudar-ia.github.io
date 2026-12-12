@@ -148,7 +148,10 @@
       });
       $('avNova').addEventListener('click', function () { if (lerConversa().length && !window.confirm('Apagar esta conversa e começar outra?')) return; gravarConversa([]); desenharChat(); msgChat(''); });
     }
-    fundo.querySelectorAll('[data-avtipo]').forEach(function (b) { b.addEventListener('click', function () { tipo = b.dataset.avtipo; modo(); fundo.querySelectorAll('[data-avtipo]').forEach(function (x) { x.style.outline = x === b ? '2px solid #17389C' : 'none'; }); pode(); $('avTexto').focus(); }); });
+    fundo.querySelectorAll('[data-avtipo]').forEach(function (b) { b.addEventListener('click', function () {
+      // um chat só (12/12/2026): onde existe o 💡 Posso ajudar?, a conversa com o Claude é lá; aqui fica para as outras páginas e para uma conversa antiga começada aqui
+      if (b.dataset.avtipo === 'implementar' && !lerConversa().length && !temTexto() && window.PossoAjudar && window.PossoAjudar.claude && window.PossoAjudar.claude()) { fundo.remove(); return; }
+      tipo = b.dataset.avtipo; modo(); fundo.querySelectorAll('[data-avtipo]').forEach(function (x) { x.style.outline = x === b ? '2px solid #17389C' : 'none'; }); pode(); $('avTexto').focus(); }); });
     $('avTexto').addEventListener('input', pode);
     $('avEnviar').addEventListener('click', function () {
       var b = this; b.disabled = true; b.textContent = 'Enviando…';
