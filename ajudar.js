@@ -66,7 +66,11 @@
       '#ajAbas{display:none;gap:4px;padding:8px 10px 0;border-bottom:1px solid #c9d6f5;background:#f8fafc}#ajAbas button{flex:1 1 auto;border:0;border-bottom:3px solid transparent;background:none;color:#4b5563;font-size:13px;padding:6px 4px 7px;cursor:pointer}#ajAbas button[aria-pressed="true"]{color:#17389C;border-bottom-color:#17389C;font-weight:bold}' +
       '.aj-ptopo{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:14px;border-bottom:1px solid #e5e7eb;padding-bottom:6px}.aj-ptopo b{flex:1 1 100%}.aj-ptopo .aj-lk{margin-left:auto;font-size:13px}' +
       '.aj-cartao{border:1.5px solid #17389C;border-radius:12px;padding:10px 12px;font-size:14px;background:#fff}.aj-cartao .aj-passos{margin-bottom:8px}' +
-      '#ajPainel .aj-item{display:block;width:100%;text-align:left;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#1f2a44;padding:10px 12px;font-size:14px;cursor:pointer}.aj-item b,.aj-item span{display:block}';
+      '#ajPainel .aj-item{display:block;width:100%;text-align:left;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#1f2a44;padding:10px 12px;font-size:14px;cursor:pointer}.aj-item b,.aj-item span{display:block}' +
+      '.aj-av{border:1px solid #cbd5e1;border-left:5px solid #94a3b8;border-radius:10px;padding:9px 11px;font-size:14px;background:#fff}.aj-av1{border-left-color:#17389C}.aj-av2{border-left-color:#c77700}.aj-av3{border-left-color:#d92d20}.aj-avq{font-weight:bold;color:#17389C}.aj-av2 .aj-avq{color:#8a5200}.aj-av3 .aj-avq{color:#b3261e}' +
+      '#ajPainel .aj-av .aj-b1,#ajPainel .aj-av .aj-b2{padding:7px 11px;font-size:13.5px}#ajPainel .aj-av .aj-bts{align-items:center}' +
+      '.aj-sec{border-top:1px solid #e5e7eb;padding-top:8px;font-size:14px}.aj-sec>summary{cursor:pointer;font-weight:bold;padding:3px 0}.aj-sec>.aj-av{margin-top:8px}.aj-linha{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;padding:7px 0;border-bottom:1px solid #eef1f5}.aj-linha summary{cursor:pointer}' +
+      '.aj-lida{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid #e5e7eb;margin-top:6px}.aj-ab{display:inline-block;min-width:17px;padding:0 4px;margin-left:4px;border-radius:999px;background:#d92d20;color:#fff;font-size:11.5px;line-height:17px;font-weight:normal;box-sizing:border-box}';
     document.head.appendChild(st);
   }
   function criarBotao() {
@@ -98,6 +102,7 @@
       $('ajFechar').addEventListener('click', fechar);
       p.addEventListener('click', cliquePrep);
       p.addEventListener('click', cliqueProj);
+      p.addEventListener('click', cliqueAvs);
       $('ajEnviar').addEventListener('click', function () { enviar(); });
       // Enter muda de linha; Ctrl+Enter (ou o botão) envia — igual ao tutor dos alunos
       $('ajTexto').addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } });
@@ -116,13 +121,13 @@
   }
   function carregar() {
     var l = $('ajLista'); if (l && !S.conv) l.innerHTML = '<p class="aj-pensando">Carregando a conversa…</p>';
-    chamar('ajudaAbrir', {}).then(function (r) { S.conv = r.conversa || []; S.implantadas = r.implantadas || []; S.admin = !!r.admin; if (!S.admin) S.modo = 'perguntar'; desenhar(); if (S.admin && S.retomar) { var rt = S.retomar; S.retomar = ''; abrirProj(rt); } })
+    chamar('ajudaAbrir', {}).then(function (r) { S.conv = r.conversa || []; S.implantadas = r.implantadas || []; S.admin = !!r.admin; if (!S.admin && S.modo !== 'avisos') S.modo = 'perguntar'; desenhar(); if (S.admin && S.retomar) { var rt = S.retomar; S.retomar = ''; abrirProj(rt); } })
       .catch(function (e) { S.conv = []; desenhar(); erro(e.message); });
   }
   function desenhar() {
     if (desenharPrep()) return;
     var box = $('ajIdeias');
-    if (box) box.innerHTML = htmlConvite() + S.implantadas.map(function (i) { return '<div class="aj-ideia"><span>💡 <b>Sua ideia foi implantada:</b> ' + esc(i.texto) + '</span><button type="button" data-ajvista="' + esc(i.id) + '" title="ok, entendi">✕</button></div>'; }).join('');
+    if (box) box.innerHTML = htmlConvite() + htmlFaixaAvs() + S.implantadas.map(function (i) { return '<div class="aj-ideia"><span>💡 <b>Sua ideia foi implantada:</b> ' + esc(i.texto) + '</span><button type="button" data-ajvista="' + esc(i.id) + '" title="ok, entendi">✕</button></div>'; }).join('');
     if (box) box.querySelectorAll('[data-ajvista]').forEach(function (x) { x.addEventListener('click', function () {
       var id = x.dataset.ajvista; S.implantadas = S.implantadas.filter(function (i) { return i.id !== id; }); desenhar(); chamar('ajudaIdeiaVista', { id: id }).catch(function () {});
     }); });
@@ -135,7 +140,7 @@
         '<div class="aj-msg aj-ia">' + md(m.resposta) + '<div class="aj-em">' + esc(m.em || '') +
         (m.id ? ' <button type="button" class="aj-voto' + (m.voto === 'up' ? ' aj-on' : '') + '" data-ajvoto="up" data-id="' + esc(m.id) + '" title="ajudou">👍</button><button type="button" class="aj-voto' + (m.voto === 'down' ? ' aj-on' : '') + '" data-ajvoto="down" data-id="' + esc(m.id) + '" title="errada ou não ajudou">👎</button>' : '') +
         (S.admin && m.id && !m.projeto ? ' <button type="button" class="aj-lk" data-ajlevar="' + esc(m.id) + '">🛠 levar ao Claude</button>' : '') + '</div></div>' +
-        (S.admin && m.projeto ? '<div class="aj-bts" style="margin-top:0"><button type="button" class="aj-b1" data-ajlevar="' + esc(m.id) + '">🛠 Criar com o Claude</button><button type="button" class="aj-b2" data-ajguardar="' + esc(m.id) + '">💾 Guardar a ideia</button></div>' : '');
+        (S.admin && m.projeto ? '<div class="aj-bts" style="margin-top:0"><button type="button" class="aj-b1" data-ajlevar="' + esc(m.id) + '">🛠 Criar com o Claude</button><button type="button" class="aj-b2" data-ajguardar="' + esc(m.id) + '">💾 Guardar a ideia</button></div>' : '') + htmlLembChat(m);
     });
     if (S.enviando) h += '<div class="aj-msg aj-eu">' + md(S.enviando) + '</div><p class="aj-pensando">Procurando a resposta… (pode levar uns 20 segundos)</p>';
     l.innerHTML = h;
@@ -151,12 +156,13 @@
   }
   function erro(t) { var l = $('ajLista'); if (l) { var p = document.createElement('p'); p.className = 'aj-pensando'; p.style.color = '#b3261e'; p.textContent = t; l.appendChild(p); l.scrollTop = l.scrollHeight; } }
   function enviar() {
+    if (S.modo === 'avisos') return;
     var t = $('ajTexto'), txt = String(t && t.value || '').trim();
     if (S.admin && S.modo === 'claude') { if (txt && !S.pensando) { t.value = ''; t.style.height = 'auto'; falar(txt); } return; }
     if (!txt || S.enviando) return;
     S.enviando = txt; t.value = ''; t.style.height = 'auto'; $('ajEnviar').disabled = true; desenhar();
     chamar('ajudaEnviar', { texto: txt, pagina: pagina() }).then(function (r) {
-      (S.conv = S.conv || []).push({ id: r.id, em: r.em, pergunta: txt, resposta: r.resposta, projeto: !!r.projeto, voto: '' });
+      (S.conv = S.conv || []).push({ id: r.id, em: r.em, pergunta: txt, resposta: r.resposta, projeto: !!r.projeto, lembrete: r.lembrete || null, voto: '' });
       S.enviando = false; $('ajEnviar').disabled = false; desenhar();
     }).catch(function (e) { S.enviando = false; $('ajEnviar').disabled = false; t.value = txt; desenhar(); erro(e.message); });
   }
@@ -188,10 +194,10 @@
   function adiado() { try { return Date.now() - Number(localStorage.getItem('aj_prep_depois') || 0) < 3 * 86400000; } catch (e) { return false; } }
   function nFaltam() { return EST_PREP && EST_PREP.liberado ? EST_PREP.faltam.length : 0; }
   function selo() {   // número vermelho no botão, como o de Mensagens
-    var b = $('ajBotao'); if (!b) return; var n = adiado() ? 0 : nFaltam(), s = $('ajSelo');
+    var b = $('ajBotao'); if (!b) return; var f = adiado() ? 0 : nFaltam(), v = nAvisos(), n = f + v, s = $('ajSelo');
     if (!n) { if (s) s.remove(); return; }
     if (!s) { s = document.createElement('span'); s.id = 'ajSelo'; b.appendChild(s); }
-    s.textContent = n; s.title = 'Faltam ' + n + ' coisa(s) para preparar a sua conta';
+    s.textContent = n; s.title = [v ? v + ' aviso(s) ou prazo(s)' : '', f ? 'faltam ' + f + ' coisa(s) para preparar a sua conta' : ''].filter(Boolean).join(' · ');
   }
   function htmlConvite() {
     var e = EST_PREP; if (!e || !e.liberado) return '';
@@ -290,7 +296,7 @@
     var b = $('ajPrep'), on = !!(P && EST_PREP);
     if (!b) return false;
     b.style.display = on ? 'flex' : 'none';
-    ['ajLista', 'ajPe', 'ajIdeias', 'ajAbas'].forEach(function (i) { $(i).style.display = on || (i === 'ajAbas' && !S.admin) ? 'none' : i === 'ajAbas' ? 'flex' : ''; });
+    ['ajLista', 'ajPe', 'ajIdeias', 'ajAbas'].forEach(function (i) { $(i).style.display = on ? 'none' : i === 'ajAbas' ? 'flex' : ''; });
     if (!on) return false;
     b.innerHTML = '<button type="button" class="aj-lk aj-volta" data-ajp="sair">← voltar à conversa</button>' + (P.passo === 'quem' ? htmlQuem() : htmlPrep());
     b.scrollTop = 0;
@@ -362,24 +368,116 @@
   }
   function retomarPrep() { try { var x = JSON.parse(lerS('aj_prep') || 'null'); if (x && x.passo && x.passo !== 'quem') P = x; } catch (e) { P = null; } }
 
+  // ==================== "🔔 Avisos e prazos" (12/12/2026, todos os professores) ====================
+  // Etapa 2 do assistente. O número vermelho soma os avisos acesos e o que falta na conta; só baixa ao resolver ou adiar.
+  var LEMB = null;   // cartão aberto: { modo: 'novo' | 'lido' | 'busca', ... }
+  function nAvisos() { return S.avs ? S.avs.agora.length : 0; }
+  function receberAvs(r) { S.avs = r; gravarS('aj_prz', JSON.stringify({ t: Date.now(), r: r })); selo(); if (S.aberto) desenhar(); }
+  function carregarAvs(fresco) {
+    if (!S.avs) { try { var g = JSON.parse(lerS('aj_prz') || 'null'); if (g && g.r && g.r.agora) { S.avs = g.r; selo(); if (!fresco && Date.now() - g.t < 900000) return Promise.resolve(); } } catch (e) { /* segue */ } }
+    return chamar('prazosAbrir', { fresco: !!fresco }).then(receberAvs);
+  }
+  function htmlFaixaAvs() {
+    var n = nAvisos(); if (!n) return '';
+    var a = S.avs.agora[0]; return '<div class="aj-conv">🔔 <b>' + (n === 1 ? '1 aviso' : n + ' avisos') + ':</b> ' + esc(a.titulo) + (a.quando ? ' (' + esc(a.quando) + ')' : '') + (n > 1 ? ' e mais ' + (n - 1) : '') + '. <button type="button" class="aj-lk" data-ajm="avisos">Ver</button></div>';
+  }
+  function ba(a, k, t, c) { return '<button type="button" class="' + (c || 'aj-lk') + '" data-aja="' + a + '" data-ajk="' + esc(k) + '">' + t + '</button>'; }
+  function htmlAv(i, tipo) {
+    var cor = tipo !== 'agora' ? '' : i.dias !== null && i.dias <= 1 ? ' aj-av3' : i.dias === null || i.dias <= 7 ? ' aj-av2' : ' aj-av1', bt = '';
+    if (tipo === 'agora' && S.adiar === i.chave) bt = '<span class="aj-cinza">Lembrar de novo:</span> ' + ba('ad1', i.chave, 'amanhã', 'aj-b2') + ba('ad3', i.chave, 'em 3 dias', 'aj-b2') + ba('ad7', i.chave, 'em 1 semana', 'aj-b2');
+    else {
+      if (i.link) bt += '<a class="aj-b1" href="' + esc(i.link) + '">Abrir</a>';
+      if (tipo === 'agora') bt += ba('adiar', i.chave, 'Lembrar depois', 'aj-b2');
+      if (tipo === 'adiados') bt += ba('voltar', i.chave, 'Mostrar agora', 'aj-b2');
+      if (tipo !== 'futuros' || !i.apagar) bt += ba('resolver', i.chave, '✓ Já resolvi', 'aj-b2');
+      if (i.apagar) bt += ba('apagar', i.chave, 'Apagar' + (i.tipo === 'geral' ? ' para todos' : ''));
+    }
+    return '<div class="aj-av' + cor + '"><b>' + esc(i.titulo) + '</b>' + (i.data ? '<div><span class="aj-avq">' + esc(i.data) + ' · ' + esc(i.quando) + '</span></div>' : '') + (i.texto ? '<div>' + esc(i.texto) + '</div>' : '') +
+      '<div class="aj-cinza">' + esc(i.fonte) + (i.ate ? ' · adiado até ' + esc(i.ate) : '') + '</div><div class="aj-bts">' + bt + '</div></div>';
+  }
+  function htmlLemb() {
+    var L = LEMB; if (!L) return '<div class="aj-bts" style="margin-top:0">' + ba('novo', '', '+ Novo lembrete', 'aj-b1') + '<label class="aj-b2" style="cursor:pointer">📄 Ler datas de um documento<input type="file" id="ajLarq" accept="application/pdf,image/jpeg,image/png,image/webp" style="display:none"></label></div>';
+    if (L.espera) return '<p class="aj-pensando">' + esc(L.espera) + '</p>';
+    if (L.modo === 'novo') return '<div class="aj-cartao"><b>Novo lembrete</b><div class="aj-campo" style="margin-top:8px"><label for="ajLtxt">Do que você quer ser lembrado?</label><input id="ajLtxt" maxlength="200" value="' + esc(L.texto || '') + '" placeholder="Enviar o relatório para a chefia"></div>' +
+      '<div class="aj-campo" style="margin-top:8px"><label for="ajLdt">Data do prazo</label><input id="ajLdt" type="date" value="' + esc(L.data || '') + '"></div>' +
+      (S.avs && S.avs.admin ? '<label style="display:block;margin-top:8px"><input type="checkbox" id="ajLtodos"' + (L.todos ? ' checked' : '') + '> Para todos os professores <span class="aj-cinza">(só você vê esta opção)</span></label>' : '') +
+      '<div class="aj-cinza" style="margin-top:6px">Aparece aqui 7 dias antes. No celular, avisa 7 dias antes, 1 dia antes e no dia.</div><div class="aj-bts">' + ba('salvar', '', 'Salvar', 'aj-b1') + ba('cancelar', '', 'Cancelar', 'aj-b2') + '</div></div>';
+    if (!L.lista.length) return '<div class="aj-cartao">Não encontrei nenhum prazo futuro em <b>' + esc(L.nome) + '</b>.<div class="aj-bts">' + ba('novo', '', 'Escrever o lembrete', 'aj-b1') + ba('cancelar', '', 'Fechar', 'aj-b2') + '</div></div>';
+    return '<div class="aj-cartao"><b>Datas que encontrei em ' + esc(L.nome) + '</b><div class="aj-cinza">Confira com o documento e desmarque o que não quiser.</div>' + L.lista.map(function (p, i) {
+      return '<label class="aj-lida"><input type="checkbox" data-ajlida="' + i + '" checked><span><b>' + esc(p.data) + '</b> · ' + esc(p.texto) + '<br><span class="aj-cinza">No documento: “' + esc(p.trecho) + '”</span></span></label>'; }).join('') +
+      '<div class="aj-bts">' + ba('lidas', '', 'Criar os marcados', 'aj-b1') + ba('cancelar', '', 'Cancelar', 'aj-b2') + '</div></div>';
+  }
+  function htmlAvisos() {
+    var a = S.avs, sec = function (t, l, tipo, aberta) { return l.length ? '<details class="aj-sec"' + (aberta ? ' open' : '') + '><summary>' + t + ' (' + l.length + ')</summary>' + l.map(function (i) { return htmlAv(i, tipo); }).join('') + '</details>' : ''; };
+    if (!a) return '<p class="aj-pensando">' + (S.avsErro ? '' : 'Conferindo as datas…') + '</p>' + erroAvs();
+    var h = erroAvs();
+    if (EST_PREP && EST_PREP.liberado && EST_PREP.faltam.length) h += '<div class="aj-av aj-av1"><b>Em andamento: preparar a sua conta</b><div>Falta ' + EST_PREP.faltam.length + ' de ' + passos().length + '.</div><div class="aj-bts"><button type="button" class="aj-b1" data-ajp="comecar">Continuar</button></div></div>';
+    h += a.agora.length ? a.agora.map(function (i) { return htmlAv(i, 'agora'); }).join('') : '<div class="aj-intro"><b>Nenhum prazo chegando.</b><br>Eu acompanho provas, correções, pedidos de vista, o fim do semestre, as defesas e a progressão. Você também pode criar os seus lembretes.</div>';
+    h += htmlLemb() + sec('Mais adiante', a.futuros, 'futuros', !a.agora.length) + sec('Adiados', a.adiados, 'adiados');
+    if (a.resolvidos.length) h += '<details class="aj-sec"><summary>Resolvidos (' + a.resolvidos.length + ')</summary>' + a.resolvidos.map(function (r) { return '<div class="aj-linha"><span>✓ ' + esc(r.titulo) + ' <span class="aj-cinza">' + esc(r.em) + '</span></span>' + ba('voltar', r.chave, 'Voltar') + '</div>'; }).join('') + '</details>';
+    h += '<details class="aj-sec" id="ajBusca"' + (S.busca ? ' open' : '') + '><summary>🔎 Minhas conversas</summary><div class="aj-campo" style="display:flex;gap:6px"><input id="ajBtxt" aria-label="Procurar nas conversas" placeholder="Procurar uma palavra" value="' + esc(S.busca ? S.busca.q : '') + '">' + ba('buscar', '', 'Procurar', 'aj-b2') + '</div>' +
+      (S.busca ? (S.busca.l.length ? S.busca.l.map(function (c) { return '<div class="aj-linha"><details><summary>' + esc(c.pergunta.slice(0, 90)) + ' <span class="aj-cinza">' + esc(c.em) + '</span></summary>' + md(c.resposta) + '</details>' + ba('apconv', c.id, 'Apagar') + '</div>'; }).join('') : '<p class="aj-cinza">Nada encontrado.</p>') : '') +
+      '<div class="aj-bts">' + ba('apconv', 'todas', 'Apagar todas as minhas conversas') + '</div></details>';
+    return h;
+  }
+  function erroAvs() { return S.avsErro ? '<div class="aj-erro">' + esc(S.avsErro) + '</div>' : ''; }
+  function desenharAvisos() {   // redesenhar não apaga o que está sendo digitado nem perde o lugar
+    var l = $('ajLista'), y = l.scrollTop, abertas = [].map.call(l.querySelectorAll('.aj-sec[open]>summary'), function (x) { return x.textContent.split(' (')[0]; });
+    lerForm(); l.innerHTML = htmlAvisos(); l.querySelectorAll('.aj-sec>summary').forEach(function (x) { if (abertas.indexOf(x.textContent.split(' (')[0]) !== -1) x.parentNode.open = true; });
+    l.scrollTop = y; var f = $('ajLarq'); if (f) f.addEventListener('change', function () { if (f.files[0]) lerDocPrazo(f.files[0]); });
+  }
+  function lerForm() { if (LEMB && LEMB.modo === 'novo' && $('ajLtxt')) { LEMB.texto = $('ajLtxt').value; LEMB.data = $('ajLdt').value; LEMB.todos = !!($('ajLtodos') && $('ajLtodos').checked); } if (S.busca && $('ajBtxt')) S.busca.q = $('ajBtxt').value; }
+  function falhouAvs(e) { if (LEMB) LEMB.espera = ''; S.avsErro = e.message; desenhar(); var l = $('ajLista'); if (l) { var x = l.querySelector('.aj-erro'); if (x && x.scrollIntoView) x.scrollIntoView({ block: 'nearest' }); } }
+  function lerDocPrazo(f) {
+    if (f.size > 8 * 1048576) return falhouAvs(new Error('O arquivo é grande demais (máximo 8 MB).'));
+    LEMB = { modo: 'lido', nome: f.name, lista: [], espera: 'Lendo o documento… (pode levar meio minuto)' }; S.avsErro = ''; desenhar();
+    var fr = new FileReader(); fr.onerror = function () { LEMB = null; falhouAvs(new Error('Não consegui abrir o arquivo.')); };
+    fr.onload = function () { chamar('prazosLer', { dados: String(fr.result), mime: f.type }).then(function (r) { if (!LEMB || LEMB.modo !== 'lido') return; LEMB.espera = ''; LEMB.lista = r.prazos; desenhar(); }).catch(function (e) { LEMB = null; falhouAvs(e); }); };
+    fr.readAsDataURL(f);
+  }
+  function cliqueAvs(ev) {
+    var t = ev.target.closest ? ev.target.closest('[data-aja]') : null; if (!t || t.disabled) return; var a = t.dataset.aja, k = t.dataset.ajk;
+    var faz = function (acao, d) { lerForm(); t.disabled = true; S.avsErro = ''; return chamar(acao, d).then(function (r) { S.adiar = ''; receberAvs(r); }).catch(function (e) { t.disabled = false; falhouAvs(e); throw e; }); }, nada = function () {};
+    if (a === 'novo') { LEMB = { modo: 'novo' }; S.avsErro = ''; desenhar(); $('ajLtxt').focus(); return; }
+    if (a === 'cancelar') { LEMB = null; S.avsErro = ''; desenhar(); return; }
+    if (a === 'adiar') { S.adiar = k; desenhar(); return; }
+    if (/^ad\d$/.test(a)) return faz('prazoMarcar', { chave: k, marcar: 'adiado', dias: Number(a.slice(2)) }).catch(nada);
+    if (a === 'resolver' || a === 'voltar') return faz('prazoMarcar', { chave: k, marcar: a === 'resolver' ? 'resolvido' : 'voltar' }).catch(nada);
+    if (a === 'apagar') { if (window.confirm('Apagar este lembrete?')) faz('prazoApagar', { id: k }).catch(nada); return; }
+    if (a === 'salvar') { lerForm(); if (!LEMB.data) return falhouAvs(new Error('Escolha a data.')); return faz('prazoCriar', { lista: [{ data: LEMB.data, texto: LEMB.texto }], paraTodos: LEMB.todos }).then(function () { LEMB = null; desenhar(); }).catch(nada); }
+    if (a === 'lidas') { var l = LEMB.lista.filter(function (p, i) { var x = document.querySelector('[data-ajlida="' + i + '"]'); return x && x.checked; }); if (!l.length) return falhouAvs(new Error('Marque pelo menos uma data.'));
+      return faz('prazoCriar', { lista: l, fonte: 'Do documento ' + LEMB.nome }).then(function () { LEMB = null; desenhar(); }).catch(nada); }
+    if (a === 'buscar') { var q = $('ajBtxt').value; t.disabled = true; chamar('ajudaBuscar', { termo: q }).then(function (r) { S.busca = { q: q, l: r }; S.avsErro = ''; if ($('ajBtxt')) $('ajBtxt').value = q; desenhar(); }).catch(function (e) { t.disabled = false; falhouAvs(e); }); return; }
+    if (a === 'apconv') { if (!window.confirm(k === 'todas' ? 'Apagar TODAS as suas conversas com o Posso ajudar? Não dá para recuperar.' : 'Apagar esta conversa? Não dá para recuperar.')) return;
+      t.disabled = true; chamar('ajudaApagar', { id: k }).then(function () { S.conv = (S.conv || []).filter(function (c) { return k !== 'todas' && c.id !== k; }); if (S.busca) S.busca.l = S.busca.l.filter(function (c) { return k !== 'todas' && c.id !== k; }); desenhar(); }).catch(function (e) { t.disabled = false; falhouAvs(e); }); return; }
+    if (a === 'chat') { var m = (S.conv || []).filter(function (x) { return x.id === k; })[0]; if (!m || !m.lembrete) return;
+      t.disabled = true; chamar('prazoCriar', { lista: [m.lembrete] }).then(function (r) { m.lembrete.ok = true; receberAvs(r); }).catch(function (e) { t.disabled = false; erro(e.message); }); }
+  }
+  function htmlLembChat(m) {
+    var p = m.lembrete; if (!p) return '';
+    return '<div class="aj-cartao">' + (p.ok ? '✓ Lembrete criado para <b>' + esc(p.data) + '</b>. Está na aba 🔔 Avisos.' : '<b>Criar este lembrete?</b><br>' + esc(p.data) + ' · ' + esc(p.texto) + '<div class="aj-bts">' + ba('chat', m.id, '✓ Criar lembrete', 'aj-b1') + '</div>') + '</div>';
+  }
+
   // ==================== "🛠 Criar com o Claude" (12/12/2026, só o administrador) ====================
   // Um chat só: 💡 Perguntar (Gemini) · 🛠 Criar com o Claude · 📋 Ideias. A conversa fica no servidor: começa num aparelho e continua em outro.
   var ETAPAS = { ideia: '💾 Ideia guardada', conversa: '💬 Em conversa', fila: '⏳ Na fila', programando: '🛠 Programando', aprovar: '🙋 Espera o seu OK', publicando: '🚀 Publicando', no_ar: '✅ No ar', falhou: '⚠ Não deu para programar', falhou_publicar: '⚠ Publicação falhou', desfeito: '↩ Desfeita' };
   var CAMINHO = ['fila', 'programando', 'publicando', 'no_ar'], relogio = null;
-  function mudarModo(m) { S.modo = m; S.avisoProj = ''; guardarProj(); desenhar(); if (m === 'ideias') listarProj(); }
+  function mudarModo(m) { S.modo = m; S.avisoProj = ''; guardarProj(); desenhar(); if (m === 'ideias') listarProj(); if (m === 'avisos') { S.avsErro = ''; carregarAvs(true).catch(falhouAvs); } }
   function guardarProj() { gravarS('aj_proj', S.modo === 'claude' ? JSON.stringify({ id: S.proj ? S.proj.id : '' }) : null); }
   function htmlAbas() {
-    if (!S.admin) return '';
-    return [['perguntar', '💡 Perguntar'], ['claude', '🛠 Criar com o Claude'], ['ideias', '📋 Ideias']].map(function (a) { return '<button type="button" data-ajm="' + a[0] + '" aria-pressed="' + (S.modo === a[0]) + '">' + a[1] + '</button>'; }).join('');
+    var n = nAvisos(), l = [['perguntar', '💡 Perguntar'], ['avisos', '🔔 Avisos' + (n ? '<span class="aj-ab">' + n + '</span>' : '')]];
+    if (S.admin) l.splice(1, 0, ['claude', '🛠 Criar'], ['ideias', '📋 Ideias']);
+    return l.map(function (a) { return '<button type="button" data-ajm="' + a[0] + '" aria-pressed="' + (S.modo === a[0]) + '">' + a[1] + '</button>'; }).join('');
   }
   function desenharModo() {   // true = a área da conversa já foi desenhada aqui
-    var ab = $('ajAbas'), adm = !!S.admin; ab.style.display = adm ? 'flex' : 'none'; ab.innerHTML = htmlAbas();
-    var claude = adm && S.modo === 'claude', ideias = adm && S.modo === 'ideias';
-    $('ajIdeias').style.display = claude || ideias ? 'none' : '';
-    $('ajPe').style.display = ideias || (claude && S.proj && ['ideia', 'conversa', 'falhou'].indexOf(S.proj.etapa) === -1) ? 'none' : '';
+    var ab = $('ajAbas'), adm = !!S.admin; ab.style.display = 'flex'; ab.innerHTML = htmlAbas();
+    var claude = adm && S.modo === 'claude', ideias = adm && S.modo === 'ideias', avs = S.modo === 'avisos';
+    $('ajIdeias').style.display = claude || ideias || avs ? 'none' : '';
+    $('ajPe').style.display = ideias || avs || (claude && S.proj && ['ideia', 'conversa', 'falhou'].indexOf(S.proj.etapa) === -1) ? 'none' : '';
     $('ajTexto').placeholder = claude ? (S.proj ? 'Responda ao Claude…' : 'Conte o que você quer criar ou mudar na plataforma…') : 'Pergunte sobre a plataforma, alunos, notas, documentos, progressão…';
     $('ajEnviar').disabled = claude ? !!S.pensando : !!S.enviando;
     if (claude) { $('ajLista').innerHTML = htmlProj(); rolar(); return true; }
+    if (avs) { desenharAvisos(); return true; }
     if (ideias) { $('ajLista').innerHTML = htmlIdeias(); return true; }
     return false;
   }
@@ -498,9 +596,11 @@
       if (!s) { deNovo(); return; }
       if (s.logado === false || !s.professor || ehProf) return;
       ehProf = true; criarBotao();
-      setInterval(function () { var ok = permitido(); visivel(ok); if (ok) posicionar(); }, 1200);
+      setInterval(function () { var ok = permitido(); visivel(ok); if (ok) posicionar(); if (ok && S.irAvisos) { S.irAvisos = false; if (P) { P = null; guardarP(); } abrir(); mudarModo('avisos'); } }, 1200);
       visivel(permitido());
       retomarPrep(); retomarProj();
+      carregarAvs().catch(function () {});   // sem rede, o número vermelho só não aparece
+      if (/[?&]ajuda=avisos/.test(location.search)) { S.irAvisos = true; try { history.replaceState(null, '', location.pathname); } catch (e) { /* segue */ } }   // veio do aviso no celular
       if (lerS('aj_prep_ok') !== '1') carregarEst().catch(function () {});   // o número vermelho no botão
       if (lerS('aj_aberto') === '1' && permitido()) abrir();   // estava aberto na página anterior: continua aberto
     }).catch(deNovo);
