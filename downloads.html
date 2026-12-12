@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Software e downloads — Engenharia de Alimentos</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root{--menu:#17389C;--azul:#2E62C6;--navy:#0E2A5C;--bloco:#EFF1F5;--ambar:#F5C518;--cinza:#5b6b86;--linha:#d7deea}
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;color:var(--navy);background:#fff;font-size:15px;line-height:1.45}
+  .wrap{max-width:960px;margin:0 auto}
+  .oculto{display:none!important}
+  .cabecalho{background:var(--menu);border-radius:8px;padding:20px 22px;margin-bottom:18px;color:#fff}
+  .cabecalho h1{margin:0;font-size:26px;line-height:1.15}
+  .cabecalho p{margin:6px 0 0;font-size:14px;color:#cddaf5;max-width:560px}
+  .topoFlex{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+  .quem{font-size:13px;color:#cddaf5;text-align:right}
+  .quem a{color:#cddaf5}
+  .caixa{border:1px solid var(--linha);border-radius:8px;background:#fff;padding:18px;margin-bottom:18px}
+  h2{font-size:17px;color:var(--menu);margin:0 0 12px}
+  p{margin:0 0 10px}
+  .aviso{font-size:13px;color:var(--cinza)}
+  .erro{background:#FDF1F0;border:1px solid #EFC6C2;border-left:3px solid #B3261E;border-radius:0 8px 8px 0;padding:10px 14px;color:#8F1E18;font-size:14px;margin:12px 0}
+  button,.dlAbrir{font-family:inherit;font-size:14.5px;font-weight:bold;cursor:pointer;border:1.5px solid var(--menu);border-radius:4px;padding:10px 18px;background:var(--menu);color:#fff;text-decoration:none;display:inline-block}
+  button.secundario{background:#fff;color:var(--menu)}
+  button.mini{padding:7px 12px;font-size:13px}
+  button:disabled{opacity:.5;cursor:default}
+  button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ambar);outline-offset:2px}
+  .dlItem{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--linha);flex-wrap:wrap}
+  .dlItem:last-child{border-bottom:none}
+  .dlTexto{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+  .dlTexto b{font-size:16px}
+  .dlBts{display:flex;gap:8px;flex-wrap:wrap}
+  label.rot{display:block;font-size:13px;font-weight:bold;margin:12px 0 5px}
+  input[type=text],input[type=url],textarea{width:100%;padding:10px 12px;font-family:inherit;font-size:16px;color:var(--navy);border:1.5px solid #9fb2d6;border-radius:6px;background:#fff}
+  textarea{min-height:70px}
+  .link{color:var(--azul);font-weight:bold}
+  @media (max-width:520px){body{padding:12px}.cabecalho h1{font-size:22px}.quem{text-align:left}.dlAbrir{width:100%;text-align:center}.dlBts{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="cabecalho">
+    <div class="topoFlex">
+      <div>
+        <h1>Software e downloads</h1>
+        <p>Programas, sistemas e arquivos do curso de Engenharia de Alimentos.</p>
+      </div>
+      <div class="quem" id="quem"></div>
+    </div>
+  </div>
+  <div id="corpo"><div class="caixa"><p class="aviso">Carregando…</p></div></div>
+</div>
+
+<script>
+/* A lista NÃO fica nesta página (que é pública): vem do servidor, só para quem entrou na conta do Aula por IA. */
+var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
+// mesmo login do site (com a regra do computador compartilhado: sem "manter conectado", acaba quando o navegador fecha)
+function tokenSalvo(){
+  try{
+    var t = localStorage.getItem('ip_token'); if(t) return t;
+    t = sessionStorage.getItem('ip_token') || '';
+    var vivo = Number(localStorage.getItem('ip_vivo') || 0);
+    if(t && vivo && Date.now() - vivo > 3 * 60000){ sessionStorage.removeItem('ip_token'); return ''; }
+    if(t) localStorage.setItem('ip_vivo', String(Date.now()));
+    return t;
+  }catch(e){ return ''; }
+}
+setInterval(function(){ try{ if(sessionStorage.getItem('ip_token')) localStorage.setItem('ip_vivo', String(Date.now())); }catch(e){} }, 30000);
+var token = tokenSalvo(), DL = null;
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function irParaLogin(){
+  var agora = Date.now(), ult = 0;
+  try{ ult = Number(sessionStorage.getItem('ip_redir') || 0); }catch(e){}
+  if(agora - ult > 15000){ try{ sessionStorage.setItem('ip_redir', String(agora)); }catch(e){} location.replace('index.html?voltar=downloads'); return; }
+  $('corpo').innerHTML = '<div class="caixa"><p>Entre na sua conta para ver os programas e downloads. <a class="link" href="index.html?voltar=downloads">Entrar ou criar conta</a></p></div>';
+}
+function api(acao, dados, tentativa){
+  tentativa = tentativa || 0; dados = dados || {}; dados.token = token;
+  return fetch(BACKEND_AULAS, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: dados})})
+    .then(function(r){ if(!r.ok) throw new Error('O servidor respondeu ' + r.status + '.'); return r.json(); })
+    .then(function(j){
+      if(!j.ok){
+        if(j.erro === 'SESSAO'){ irParaLogin(); throw new Error('SESSAO'); }
+        if(j.erro === 'OCUPADO' && tentativa < 3) return new Promise(function(res){ setTimeout(res, 1500 + Math.random() * 2500); }).then(function(){ return api(acao, dados, tentativa + 1); });
+        throw new Error(j.erro || 'Não deu para concluir.');
+      }
+      return j.resultado;
+    }).catch(function(e){ if(e instanceof TypeError) throw new Error('Sem conexão com o servidor. Verifique sua internet.'); throw e; });
+}
+function inicio(){
+  if(!token){ irParaLogin(); return; }
+  api('downloadsLista').then(function(r){
+    DL = r; if(window.CabUnico) CabUnico.buscarEMontar($('quem'));
+    desenhar();
+  }).catch(function(e){ if(e.message !== 'SESSAO') $('corpo').innerHTML = '<div class="caixa"><div class="erro">' + esc(e.message) + '</div></div>'; });
+}
+function desenhar(msg){
+  $('corpo').innerHTML = '<div class="caixa">' + (msg ? '<p class="aviso" role="status">' + esc(msg) + '</p>' : '') +
+    (DL.itens.length ? DL.itens.map(function(x){
+      return '<div class="dlItem"><div class="dlTexto"><b>' + esc(x.titulo) + '</b>' + (x.descricao ? '<div class="aviso">' + esc(x.descricao) + '</div>' : '') + '</div>' +
+        '<div class="dlBts"><a class="dlAbrir" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">Abrir</a>' +
+        (DL.admin ? '<button type="button" class="secundario mini" data-dlsobe="' + esc(x.id) + '" aria-label="Subir ' + esc(x.titulo) + '">↑</button><button type="button" class="secundario mini" data-dledita="' + esc(x.id) + '">Editar</button><button type="button" class="secundario mini" data-dlapaga="' + esc(x.id) + '">Apagar</button>' : '') +
+        '</div></div>';
+    }).join('') : '<p>Ainda não há links aqui.</p>') + '</div>' +
+    (DL.admin ? '<div class="caixa" id="dlForm"></div>' : '');
+  if(!DL.admin) return;
+  formulario(null);
+  var um = function(id){ return DL.itens.filter(function(x){ return x.id === id; })[0]; };
+  document.querySelectorAll('[data-dledita]').forEach(function(b){ b.addEventListener('click', function(){ formulario(um(b.dataset.dledita)); $('dlForm').scrollIntoView({block: 'nearest'}); $('dlTitulo').focus(); }); });
+  document.querySelectorAll('[data-dlsobe]').forEach(function(b){ b.addEventListener('click', function(){ mudar(b, 'downloadsSubir', {id: b.dataset.dlsobe}, ''); }); });
+  document.querySelectorAll('[data-dlapaga]').forEach(function(b){ b.addEventListener('click', function(){
+    if(window.confirm('Apagar "' + um(b.dataset.dlapaga).titulo + '" da lista?')) mudar(b, 'downloadsApagar', {id: b.dataset.dlapaga}, 'Link apagado.');
+  }); });
+}
+function mudar(b, acao, dados, msg){
+  b.disabled = true;
+  api(acao, dados).then(function(r){ DL = r; desenhar(msg); }).catch(function(e){
+    b.disabled = false; if(e.message === 'SESSAO') return;
+    $('dlMsg').innerHTML = '<div class="erro" role="alert">' + esc(e.message) + '</div>'; $('dlMsg').scrollIntoView({block: 'nearest'});
+  });
+}
+function formulario(x){
+  $('dlForm').innerHTML = '<h2>' + (x ? 'Editar link' : 'Acrescentar link') + '</h2><p class="aviso">Só você (administrador) vê esta parte.</p>' +
+    '<label class="rot" for="dlTitulo">Nome</label><input type="text" id="dlTitulo" maxlength="120" value="' + esc(x ? x.titulo : '') + '">' +
+    '<label class="rot" for="dlUrl">Endereço</label><input type="url" id="dlUrl" maxlength="1500" placeholder="https://…" value="' + esc(x ? x.url : '') + '">' +
+    '<label class="rot" for="dlDesc">Descrição (opcional)</label><textarea id="dlDesc" maxlength="400">' + esc(x ? x.descricao : '') + '</textarea>' +
+    '<div class="dlBts" style="margin-top:14px"><button type="button" id="dlSalvar">' + (x ? 'Salvar' : 'Acrescentar') + '</button>' + (x ? '<button type="button" class="secundario" id="dlCancelar">Cancelar</button>' : '') + '</div><div id="dlMsg"></div>';
+  $('dlSalvar').addEventListener('click', function(){
+    mudar(this, 'downloadsSalvar', {id: x ? x.id : '', titulo: $('dlTitulo').value, url: $('dlUrl').value, descricao: $('dlDesc').value}, x ? 'Link atualizado.' : 'Link acrescentado.');
+  });
+  if(x) $('dlCancelar').addEventListener('click', function(){ formulario(null); });
+}
+window.addEventListener('load', inicio);
+</script>
+<script src="cabecalho.js?v=7"></script>
+<script src="ajuda.js?v=8"></script>
+<script src="avisos.js?v=8"></script>
+<script src="ajudar.js?v=2"></script>
+</body>
+</html>
