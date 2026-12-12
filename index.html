@@ -6,6 +6,8 @@
 <title>Índice de Profundidade do conhecimento — Engenharia de Alimentos</title>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>/* QR Code da sala: guarda o código para a conta nova entrar sem esperar a autorização */
+try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1]; if (qrs) localStorage.setItem('ip_sala', qrs + '|' + Date.now()); } catch (e) { /* segue */ }</script>
 <script>
 // Vindo do Sistema de Extensão: esconde o site atrás de uma cortina (só o login aparece, se precisar)
 if (/[?&]voltar=extensao\b/.test(location.search)) document.documentElement.classList.add('volta-ext');
@@ -946,7 +948,13 @@ function irDeVolta(){
     h.classList.remove('volta-login');
     document.getElementById('cortinaExtTexto').textContent = 'Abrindo o Sistema de Extensão…';
   }
-  location.href = destinoVolta + '.html';
+  var ir = function(){ location.href = destinoVolta + '.html'; }, qrSala = '';
+  try{ qrSala = localStorage.getItem('ip_sala') || ''; }catch(e){}
+  if(!qrSala) return ir();
+  // veio pelo QR Code da sala: libera a conta nova antes de abrir a página
+  var foi = false, uma = function(){ if(!foi){ foi = true; ir(); } };
+  setTimeout(uma, 12000);
+  apiAulas('sessao', {sala: qrSala.split('|')[0]}).then(uma, uma);
 }
 
 function carregarGoogle(){
@@ -2104,7 +2112,7 @@ function enviarSug(){
 document.addEventListener('wheel', function(ev){ var a = document.activeElement; if(a && a.type === 'number' && a === ev.target) a.blur(); }, {passive: true});
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
-<script src="avisos.js?v=9"></script>
+<script src="avisos.js?v=10"></script>
 <script src="chat.js?v=7"></script>
 <script src="ajuda.js?v=8"></script>
 </body>

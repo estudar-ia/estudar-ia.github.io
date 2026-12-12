@@ -11,6 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Aula por IA">
+<script>/* QR Code da sala: guarda o código para a conta nova entrar sem esperar a autorização */
+try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1]; if (qrs) localStorage.setItem('ip_sala', qrs + '|' + Date.now()); } catch (e) { /* segue */ }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   :root{
@@ -551,7 +553,7 @@
       <div class="caixa" id="cfgAudios"></div>
       <div class="caixa">
         <h2>QR code do cadastro</h2>
-        <p style="margin-top:0">Abre a tela de entrar ou criar conta e, depois do login, leva o aluno ao Aula por IA. Para projetar em sala ou imprimir no plano de ensino.</p>
+        <p style="margin-top:0">Abre a tela de entrar ou criar conta e, depois do login, leva o aluno ao Aula por IA. Para projetar em sala ou imprimir no plano de ensino. <b>Quem cria a conta por este QR code (ou pelo QR code da aula e da prova) entra direto</b>, sem esperar autorização. Quem chega pelo site espera o administrador autorizar. Imagens baixadas antes de 12/12/2026 não têm o código: baixe de novo.</p>
         <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
           <div id="cfgQR" style="background:#fff;padding:10px;border:1px solid #ddd;border-radius:6px;line-height:0"></div>
           <div>
@@ -559,6 +561,7 @@
             <div class="botoes" style="margin-top:0">
               <button type="button" id="cfgQRTela">Mostrar em tela cheia</button>
               <button type="button" class="secundario" id="cfgQRBaixar">Baixar imagem (PNG)</button>
+              <button type="button" class="secundario oculto" id="cfgQRTrocar">Trocar o código</button>
             </div>
           </div>
         </div>
@@ -2799,7 +2802,8 @@ function mostrarQR(url, titulo, instrucao){
   try{ if(ov.requestFullscreen) ov.requestFullscreen().catch(function(){}); }catch(e){}
 }
 /* QR code do cadastro (Configurações): tela de login/criar conta que volta ao Aula por IA */
-function urlCadastro(){ return baseSite() + 'index.html?voltar=aulas'; }
+function codSala(){ return sessao && sessao.professor && sessao.professor.sala || ''; }   // quem cria a conta pelo QR entra sem esperar autorização
+function urlCadastro(){ return baseSite() + 'index.html?voltar=aulas' + (codSala() ? '&sala=' + codSala() : ''); }
 function desenharQRCadastro(){
   var alvo = $('cfgQR'); if(!alvo || alvo.dataset.feito) return;
   $('cfgQRUrl').textContent = urlCadastro();
@@ -2808,6 +2812,12 @@ function desenharQRCadastro(){
   alvo.dataset.feito = '1';
   $('cfgQRTela').onclick = function(){ mostrarQR(urlCadastro(), 'Cadastro · Aula por IA', 'Aponte a câmera do celular, crie sua conta (ou entre) e inscreva-se na disciplina.'); };
   $('cfgQRBaixar').onclick = baixarQRCadastro;
+  $('cfgQRTrocar').classList.toggle('oculto', !sessao.admin);
+  $('cfgQRTrocar').onclick = function(){
+    if(!confirm('Trocar o QR code?\n\nOs QR codes já impressos ou baixados deixam de liberar contas novas: quem usar um antigo vai esperar a sua autorização.')) return;
+    var b = this; b.disabled = true;
+    api('salaTrocarCodigo', {}).then(function(r){ sessao.professor.sala = r.sala; b.disabled = false; alvo.innerHTML = ''; delete alvo.dataset.feito; desenharQRCadastro(); }).catch(function(e){ b.disabled = false; erroGeral(e.message); });
+  };
 }
 function baixarQRCadastro(){
   var d = document.createElement('div');
@@ -2822,7 +2832,7 @@ function baixarQRCadastro(){
   var a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'qrcode-cadastro.png';
   document.body.appendChild(a); a.click(); a.remove();
 }
-function qrAulas(titulo){ mostrarQR(baseSite() + 'aulas.html', titulo, 'Aponte a câmera do celular, entre com sua conta e responda as questões.'); }
+function qrAulas(titulo){ mostrarQR(baseSite() + 'aulas.html' + (codSala() ? '?sala=' + codSala() : ''), titulo, 'Aponte a câmera do celular, entre com sua conta e responda as questões.'); }
 
 /* Notas guardadas de 0 a 100, mostradas de 0 a 10 com uma casa. */
 function dez(n){ return n === null || n === undefined || n === '' ? '—' : (Math.round(Number(n)) / 10).toFixed(1).replace('.', ','); }
@@ -6217,7 +6227,7 @@ function carregarCadastrosAdmin(){
 function montarCadastros(){
   var el = $('cfgCadastros');
   el.innerHTML = '<h2>👥 Controle de cadastros</h2>' +
-    '<p class="aviso" style="margin-top:0">Todas as contas da plataforma. <b>Conta nova não abre nada até você autorizar</b>: o pedido chega na hora em ✉️ Mensagens e no seu celular (com os avisos ativados nele). <b>🏫 Aula por IA</b> desmarcado: a pessoa usa todo o resto (Estudar com IA, downloads, currículo, entrevista, extensão), menos as aulas e provas. <b>❄️ Congelar</b>: na próxima vez que a pessoa abrir o site, aparece um pedido para ela se identificar (nome, vínculo, matrícula, curso); até você liberar, nada abre. <b>⛔ Bloquear</b>: para quem não é da instituição. Professores nunca são congelados.</p>' +
+    '<p class="aviso" style="margin-top:0">Todas as contas da plataforma. <b>Conta nova criada pelo site não abre nada até você autorizar</b> (quem usa o QR code da sala entra direto): o pedido chega na hora em ✉️ Mensagens e no seu celular (com os avisos ativados nele). <b>🏫 Aula por IA</b> desmarcado: a pessoa usa todo o resto (Estudar com IA, downloads, currículo, entrevista, extensão), menos as aulas e provas. <b>❄️ Congelar</b>: na próxima vez que a pessoa abrir o site, aparece um pedido para ela se identificar (nome, vínculo, matrícula, curso); até você liberar, nada abre. <b>⛔ Bloquear</b>: para quem não é da instituição. Professores nunca são congelados.</p>' +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0">' +
       '<label class="rot" style="margin:0;flex:1 1 200px">Nome ou e-mail<input type="text" id="cadTxt" placeholder="buscar…" autocomplete="off" style="width:100%"></label>' +
       '<label class="rot" style="margin:0">Cadastro<select id="cadPer"><option value="todos">qualquer data</option><option value="7">últimos 7 dias</option><option value="mes">último mês</option><option value="sem">este semestre</option><option value="ano">último ano</option><option value="per">período…</option></select></label>' +
@@ -6303,7 +6313,7 @@ function desenharCadastros(){
           ? '<br><b>🪪 se identificou em ' + dataCad(p.identEm) + '</b>' + (idt ? '<br><span style="font-size:13px">' + esc(idt.nome) + ' · ' + esc(idt.vinculo) + (idt.matricula ? ' · matrícula ' + esc(idt.matricula) : '') + (idt.curso ? ' · ' + esc(idt.curso) : '') + (idt.texto ? '<br>“' + esc(idt.texto) + '”' : '') + '</span>' : '')
           : '<br><span class="aviso">ainda não se identificou</span>') :
         p.estado === 'semaula' ? '✓ liberado, <b>sem o Aula por IA</b>' + (p.em ? '<br><span class="aviso">por você em ' + dataCad(p.em) + '</span>' : '') :
-        '✓ liberado' + (p.em ? '<br><span class="aviso">por você em ' + dataCad(p.em) + '</span>' : '');
+        '✓ liberado' + (p.em ? '<br><span class="aviso">' + (/QR Code/.test(p.motivo) ? '📱 entrou pelo QR code da sala em ' : 'por você em ') + dataCad(p.em) + '</span>' : '');
       var caixaAula = '<label style="display:flex;gap:6px;align-items:center;font-size:13.5px;margin:0 0 6px;cursor:pointer;white-space:nowrap"><input type="checkbox" ';
       var ac = prof ? '' : p.estado === 'pendente' ? caixaAula + 'data-cadcomaula="1" checked> 🏫 Aula por IA</label><button type="button" class="mini" data-cadautorizar="' + esc(p.id) + '">✓ Autorizar</button> <button type="button" class="mini secundario" data-cadac="bloqueado|' + esc(p.id) + '">⛔ Bloquear</button>' :
         (p.estado === 'liberado' || p.estado === 'semaula' ? caixaAula + 'data-cadaula="' + esc(p.id) + '"' + (p.estado === 'liberado' ? ' checked' : '') + '> 🏫 Aula por IA</label>' : '') +
@@ -6964,7 +6974,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="figuras.js?v=2"></script>
 <script src="cabecalho.js?v=8"></script>
 <script src="ajuda.js?v=8"></script>
-<script src="avisos.js?v=9"></script>
+<script src="avisos.js?v=10"></script>
 <script src="ajudar.js?v=2"></script>
 <script src="chat.js?v=7"></script>
 </body>

@@ -174,8 +174,13 @@
   function iniciar() {
     if (!document.body) { setTimeout(iniciar, 300); return; }
     if (!tokenAtual()) { if (++tentativas < 40) setTimeout(iniciar, 1500); return; }   // espera o login da página
-    chamar('sessao', {}).then(function (s) { if (s && s.logado !== false) { if (s.acesso && (s.acesso.estado !== 'semaula' || /\/(aulas|provas|trilha)\.html$/.test(location.pathname))) { mostrarAcesso(s); return; } ADMIN = !!s.admin; criarBotao(); } }).catch(function () {});
+    chamar('sessao', { sala: codigoSala(), pedir: true }).then(function (s) {
+      try { if (s && s.logado !== false) localStorage.removeItem('ip_sala'); } catch (e) { /* segue */ }
+      if (s && s.entrouPelaSala) { location.reload(); return; }   // a conta acabou de ser liberada: a página carrega de novo, já aberta
+      if (s && s.logado !== false) { if (s.acesso && (s.acesso.estado !== 'semaula' || /\/(aulas|provas|trilha)\.html$/.test(location.pathname))) { mostrarAcesso(s); return; } ADMIN = !!s.admin; criarBotao(); } }).catch(function () {});
   }
+  // código do QR Code da sala (guardado pela página que o QR abriu); vale por um dia
+  function codigoSala() { try { var p = (localStorage.getItem('ip_sala') || '').split('|'); return p[0] && Date.now() - Number(p[1]) < 86400000 ? p[0] : ''; } catch (e) { return ''; } }
   // ---------- cadastro congelado ou bloqueado pela gestão (controle de cadastros, 10/12/2026) ----------
   // Cobre a página inteira: congelado pede a identificação; bloqueado só avisa. O servidor também recusa as ações.
   function sairDaConta() {
@@ -203,7 +208,7 @@
       corpo = '<h2 style="margin:0 0 10px;color:#1a5fb4">🪪 Identificação recebida</h2><p style="font-size:15px;line-height:1.5">Obrigado! A gestão vai conferir o seu cadastro e liberar o acesso. Enquanto isso, o acesso às aulas continua congelado. Volte mais tarde.</p>';
     } else {
       corpo = '<h2 style="margin:0 0 10px;color:#1a5fb4">' + (a.estado === 'pendente' ? '👋 Conta criada! Falta a autorização' : '🔒 Identifique-se para continuar') + '</h2>' +
-        (a.estado === 'pendente' ? '<p style="font-size:15px;line-height:1.5;margin:0 0 12px">A gestão já foi avisada do seu cadastro. Diga quem você é para ela autorizar mais rápido. <b>Até lá, a plataforma fica fechada.</b></p>' : '<p style="font-size:15px;line-height:1.5;margin:0 0 12px">A gestão da plataforma está conferindo os cadastros, para que só pessoas da instituição usem as aulas. Diga quem você é: a gestão vai conferir e liberar o seu acesso. <b>Até lá, o acesso às aulas fica congelado.</b></p>') +
+        (a.estado === 'pendente' ? '<p style="font-size:15px;line-height:1.5;margin:0 0 12px">A gestão já foi avisada do seu cadastro. Diga quem você é para ela autorizar mais rápido. <b>Até lá, a plataforma fica fechada.</b></p><p style="font-size:14px;line-height:1.5;margin:0 0 12px;color:#4b5563">📱 Está em sala? Aponte a câmera para o QR code do professor: a sua conta abre na hora.</p>' : '<p style="font-size:15px;line-height:1.5;margin:0 0 12px">A gestão da plataforma está conferindo os cadastros, para que só pessoas da instituição usem as aulas. Diga quem você é: a gestão vai conferir e liberar o seu acesso. <b>Até lá, o acesso às aulas fica congelado.</b></p>') +
         '<label style="font-size:14px;font-weight:bold">Nome completo<input id="aczNome" type="text" maxlength="120" style="' + campo + '" value="' + esc(s.nome) + '"></label>' +
         '<label style="font-size:14px;font-weight:bold">Vínculo com a instituição<select id="aczVinculo" style="' + campo + '"><option value="">escolha…</option><option>Aluno(a) de graduação</option><option>Aluno(a) de pós-graduação</option><option>Aluno(a) do ensino técnico</option><option>Professor(a) ou servidor(a)</option><option>Ex-aluno(a)</option><option>Outro</option></select></label>' +
         '<label style="font-size:14px;font-weight:bold">Matrícula <span style="font-weight:normal;color:#4b5563">(se tiver)</span><input id="aczMatricula" type="text" maxlength="40" style="' + campo + '"></label>' +

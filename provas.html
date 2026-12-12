@@ -6,6 +6,8 @@
 <title>Prova por IA — Engenharia de Alimentos</title>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>/* QR Code da sala: guarda o código para a conta nova entrar sem esperar a autorização */
+try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1]; if (qrs) localStorage.setItem('ip_sala', qrs + '|' + Date.now()); } catch (e) { /* segue */ }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   :root{
@@ -872,7 +874,7 @@ function listarProvas(){
     }); });
     el.querySelectorAll('[data-qr]').forEach(function(b){ b.addEventListener('click', function(){
       var p = r.provas[Number(b.dataset.qr)];
-      mostrarQR(baseSite() + 'provas.html', 'Envio da prova · ' + p.titulo + ' · ' + d.nome, 'Aponte a câmera do celular, entre com sua conta e envie as fotos até ' + hora(p.fimEnvio) + '.');
+      mostrarQR(baseSite() + 'provas.html' + (sessao && sessao.professor && sessao.professor.sala ? '?sala=' + sessao.professor.sala : ''), 'Envio da prova · ' + p.titulo + ' · ' + d.nome, 'Aponte a câmera do celular, entre com sua conta e envie as fotos até ' + hora(p.fimEnvio) + '.');
     }); });
     el.querySelectorAll('[data-excluir]').forEach(function(b){ b.addEventListener('click', function(){
       var p = r.provas[Number(b.dataset.excluir)];
@@ -2641,7 +2643,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 </script>
 <script src="cabecalho.js?v=8"></script>
 <script src="ajuda.js?v=8"></script>
-<script src="avisos.js?v=9"></script>
+<script src="avisos.js?v=10"></script>
 <script src="ajudar.js?v=2"></script>
 </body>
 </html>
