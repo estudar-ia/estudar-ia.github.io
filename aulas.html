@@ -567,7 +567,6 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
         </div>
       </div>
       <div class="caixa oculto" id="cfgCadastros"></div>
-      <div class="caixa oculto" id="cfgDownloads"><h2>📥 Software e downloads</h2><p>A página do menu "Software/ downloads" do site do curso: só quem entra na conta vê os links. Lá mesmo você acrescenta, edita, ordena e apaga, em "✏️ Editar a lista".</p><div class="botoes"><button type="button" onclick="location.href='downloads.html'">Abrir e editar os links</button></div></div>
       <div class="caixa oculto" id="cfgChavesAlunos"></div>
       <div class="caixa oculto" id="cfgMatProf"></div>
       <div class="caixa oculto" id="cfgAvisos"></div>
@@ -6215,7 +6214,7 @@ var CAD = { r: null, txt: '', per: 'todos', de: '', ate: '', sit: 'todas', sel: 
 function carregarCadastrosAdmin(){
   var el = $('cfgCadastros'); if(!el) return;
   api('cadastrosAdmin', {}).then(function(r){
-    var primeira = !CAD.r; CAD.r = r; CAD.sel = {}; el.classList.remove('oculto'); if($('cfgDownloads')) $('cfgDownloads').classList.remove('oculto');
+    var primeira = !CAD.r; CAD.r = r; CAD.sel = {}; el.classList.remove('oculto');
     if(primeira) montarCadastros(); else desenharCadastros();
     // veio pela mensagem (?cadastros=1) ou tem gente esperando a conferência: a caixa já abre
     var pend = r.lista.some(function(p){ return p.estado === 'pendente'; }), esperam = pend || r.lista.some(function(p){ return p.estado === 'congelado' && p.identEm; });
@@ -6974,7 +6973,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="figuras.js?v=2"></script>
 <script src="cabecalho.js?v=8"></script>
 <script src="ajuda.js?v=8"></script>
-<script src="avisos.js?v=10"></script>
+<script src="avisos.js?v=11"></script>
 <script src="ajudar.js?v=2"></script>
 <script src="chat.js?v=7"></script>
 </body>

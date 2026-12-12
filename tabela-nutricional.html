@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tabela nutricional — Engenharia de Alimentos</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  body{margin:0;padding:20px;font-family:Arial,Helvetica,sans-serif;color:#0E2A5C;background:#fff;font-size:16px;line-height:1.5}
+  .tnCaixa{max-width:520px;margin:8vh auto 0;border:1px solid #d7deea;border-top:5px solid #17389C;border-radius:8px;padding:22px}
+  .tnCaixa h1{margin:0 0 8px;font-size:22px}
+  .tnBt{display:inline-block;margin-top:8px;background:#17389C;color:#fff;border-radius:6px;padding:11px 16px;font-weight:bold;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="tnCaixa"><h1>Tabela nutricional (RDC 429/IN 75)</h1><div id="corpo" role="status">Abrindo…</div></div>
+<script>
+/* Este programa do site do curso pede a conta da plataforma. O endereço dele não fica nesta página: vem do servidor, só para quem entrou. */
+var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
+var LOGIN = 'index.html?voltar=tabela-nutricional';
+// mesmo login do site (com a regra do computador compartilhado: sem "manter conectado", acaba quando o navegador fecha)
+function tokenSalvo(){
+  try{
+    var t = localStorage.getItem('ip_token'); if(t) return t;
+    t = sessionStorage.getItem('ip_token') || '';
+    var vivo = Number(localStorage.getItem('ip_vivo') || 0);
+    if(t && vivo && Date.now() - vivo > 3 * 60000){ sessionStorage.removeItem('ip_token'); return ''; }
+    if(t) localStorage.setItem('ip_vivo', String(Date.now()));
+    return t;
+  }catch(e){ return ''; }
+}
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function mostrar(h){ document.getElementById('corpo').innerHTML = h; }
+function irParaLogin(){
+  var agora = Date.now(), ult = 0;
+  try{ ult = Number(sessionStorage.getItem('ip_redir') || 0); }catch(e){}
+  if(agora - ult > 15000){ try{ sessionStorage.setItem('ip_redir', String(agora)); }catch(e){} location.replace(LOGIN); return; }
+  mostrar('<p>Este programa pede a sua conta da plataforma.</p><a class="tnBt" href="' + LOGIN + '">Entrar ou criar conta</a>');
+}
+function api(acao, dados){
+  return fetch(BACKEND_AULAS, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: dados})})
+    .then(function(r){ return r.json(); }).then(function(j){ if(!j.ok) throw new Error(j.erro || 'Não deu para abrir.'); return j.resultado; });
+}
+(function(){
+  var token = tokenSalvo(); if(!token){ irParaLogin(); return; }
+  api('downloadsAbrir', {token: token, programa: 'tabela-nutricional'}).then(function(r){
+    mostrar('<p>Abrindo o programa…</p><a class="tnBt" href="' + esc(r.url) + '">Abrir agora</a>');
+    location.replace(r.url);
+  }).catch(function(e){
+    if(e.message === 'SESSAO'){ irParaLogin(); return; }
+    mostrar('<p>' + esc(e instanceof TypeError ? 'Sem conexão com o servidor. Verifique a sua internet.' : e.message) + '</p><a class="tnBt" href="tabela-nutricional.html">Tentar de novo</a>');
+  });
+})();
+</script>
+<script src="avisos.js?v=11"></script>
+</body>
+</html>

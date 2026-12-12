@@ -198,7 +198,7 @@
       corpo = '<h2 style="margin:0 0 10px;color:#b3261e">⛔ Acesso bloqueado</h2><p style="font-size:15px;line-height:1.5">A gestão da plataforma não reconheceu este cadastro (' + esc(s.email) + ') como de alguém da instituição, e o acesso foi bloqueado.</p><p style="font-size:15px;line-height:1.5">Se for engano, fale com a coordenação do seu curso.</p>';
     } else if (a.estado === 'semaula') {
       corpo = '<h2 style="margin:0 0 10px;color:#1a5fb4">🏫 Aula por IA não liberado</h2><p style="font-size:15px;line-height:1.5">A sua conta (' + esc(s.email) + ') está autorizada na plataforma, mas sem o Aula por IA e a Prova por IA. Você pode usar:</p>' +
-        [['index.html', '🎙️ Estudar com IA'], ['downloads.html', '💻 Software e downloads'], ['curriculo.html', '📄 Currículo e Lattes'], ['entrevista.html', '💼 Treino de entrevista'], ['extensao.html', '⏱️ Carga horária de extensão']]
+        [['index.html', '🎙️ Estudar com IA'], ['https://www.engalimentos.com.br/programas', '💻 Software e downloads'], ['curriculo.html', '📄 Currículo e Lattes'], ['entrevista.html', '💼 Treino de entrevista'], ['extensao.html', '⏱️ Carga horária de extensão']]
           .map(function (x) { return '<a href="' + x[0] + '" style="display:block;padding:11px 12px;margin:6px 0;border:1px solid #c9d3e6;border-radius:8px;color:#17389C;font-size:15px;font-weight:bold;text-decoration:none">' + x[1] + '</a>'; }).join('') +
         '<p style="font-size:14px;line-height:1.5;color:#4b5563">Se você é aluno de alguma disciplina, fale com o seu professor.</p>';
     } else if (a.estado === 'pendente' && a.identificou) {
