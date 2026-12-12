@@ -15,7 +15,7 @@
   function passo() { return E && AN && E.ano === AN.ano && E.passo || 'ano'; }
   function ok(k) { return !!(E.ok || {})[k]; }
   function erroDe(e) { var m = e && e.message || String(e); return /Failed to fetch|NetworkError|Load failed/i.test(m) ? 'Sem internet agora. O que já foi feito está guardado; tente de novo.' : /OCUPADO/.test(m) ? 'O sistema está ocupado. Tente de novo em um minuto.' : m; }
-  function falha(e) { espera = ''; erroG = erroDe(e); desenhar(); }
+  function falha(e) { espera = ''; erroG = erroDe(e); desenhar(); if (window.PossoAjudar) window.PossoAjudar.anotar('anual', 'erro', passo(), erroG); }
   // guarda o passo e as respostas; se a internet falhar, a resposta vale nesta tela e só não fica para outro dia
   function guardar(d) {
     if (d.passo) E.passo = d.passo; if (d.tx !== undefined) E.tx = d.tx; E.ok = E.ok || {}; E.nao = E.nao || {};

@@ -30,7 +30,7 @@
   }
   function passo() { return (V && V.estado.passo) || 'periodo'; }
   function ir(p, msg) { recado = msg || ''; erroG = ''; editar = ''; V.estado.passo = p; desenhar(); chama('progGuiaEstado', { estado: { passo: p } }).catch(function () {}); }
-  function falha(e) { espera = ''; erroG = e && e.message || String(e); desenhar(); }
+  function falha(e) { espera = ''; erroG = e && e.message || String(e); desenhar(); if (window.PossoAjudar) window.PossoAjudar.anotar('prog', 'erro', passo(), erroG); }
   function faz(txt, pr) { espera = txt; erroG = ''; recado = ''; desenhar(); return pr().then(function (r) { espera = ''; return r; }); }
 
   // ---------- arquivos que ainda não foram lidos: ficam neste navegador, separados por professor ----------

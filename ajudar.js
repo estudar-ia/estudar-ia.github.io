@@ -14,7 +14,12 @@
   function chamar(acao, dados) {
     dados = dados || {}; dados.token = tokenAtual();
     return fetch(BACKEND, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: acao, dados: dados }) })
-      .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.erro === 'SESSAO' ? 'Sua sessão expirou. Entre de novo.' : (j.erro || 'Não deu certo agora.')); return j.resultado; });
+      .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw Object.assign(new Error(j.erro === 'SESSAO' ? 'Sua sessão expirou. Entre de novo.' : (j.erro || 'Não deu certo agora.')), { servidor: true }); return j.resultado; });
+  }
+  // registro leve do uso para a tela de gestão do administrador (função, passo e erro; nunca o que foi escrito). Se falhar, nada muda
+  function anotar(funcao, evento, passo, texto) {
+    if (/sessão expirou|Sem internet|Failed to fetch|NetworkError|Load failed|desligada por enquanto/i.test(texto || '')) return;
+    chamar('assistenteAnotar', { funcao: funcao, evento: evento, passo: passo || '', texto: String(texto || '').slice(0, 300) }).catch(function () {});
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function md(s) {
@@ -164,7 +169,7 @@
     chamar('ajudaEnviar', { texto: txt, pagina: pagina() }).then(function (r) {
       (S.conv = S.conv || []).push({ id: r.id, em: r.em, pergunta: txt, resposta: r.resposta, projeto: !!r.projeto, lembrete: r.lembrete || null, voto: '' });
       S.enviando = false; $('ajEnviar').disabled = false; desenhar();
-    }).catch(function (e) { S.enviando = false; $('ajEnviar').disabled = false; t.value = txt; desenhar(); erro(e.message); });
+    }).catch(function (e) { S.enviando = false; $('ajEnviar').disabled = false; t.value = txt; desenhar(); erro(e.message); anotar('perguntar', 'erro', '', e.message); });
   }
 
   // ==================== "🧰 Preparar minha conta" (12/12/2026) ====================
@@ -192,7 +197,8 @@
     return chamar('prepararEstado', {}).then(function (e) { EST_PREP = e; gravarS('aj_prep_ok', e.faltam && !e.faltam.length ? '1' : null); selo(); if (S.aberto) desenhar(); return e; });
   }
   function adiado() { try { return Date.now() - Number(localStorage.getItem('aj_prep_depois') || 0) < 3 * 86400000; } catch (e) { return false; } }
-  function nFaltam() { return EST_PREP && EST_PREP.liberado ? EST_PREP.faltam.length : 0; }
+  function off(f) { return !!EST_PREP && (EST_PREP.desligadas || []).indexOf(f) !== -1; }   // desligada pelo administrador (para ele continua ligada)
+  function nFaltam() { return EST_PREP && EST_PREP.liberado && !off('preparar') ? EST_PREP.faltam.length : 0; }
   function selo() {   // número vermelho no botão, como o de Mensagens
     var b = $('ajBotao'); if (!b) return; var f = adiado() ? 0 : nFaltam(), v = nAvisos(), n = f + v, s = $('ajSelo');
     if (!n) { if (s) s.remove(); return; }
@@ -201,49 +207,56 @@
   }
   function htmlConvite() {
     var e = EST_PREP; if (!e || !e.liberado) return '';
-    var h = '', n = e.faltam.length;
+    var h = '', n = nFaltam();
     if (n) {
       h += '<div class="aj-conv">' + (adiado() ? '<button type="button" class="aj-lk" data-ajp="comecar">🧰 Preparar minha conta (falta ' + n + ')</button>' :
         '<b>👋 ' + (n === 1 ? 'Falta 1 coisa' : 'Faltam ' + n + ' coisas') + ' para eu trabalhar por você:</b> ' + e.faltam.map(function (f) { return NOMES_PASSO[f].toLowerCase().replace('gemini', 'Gemini').replace('google drive', 'Google Drive'); }).join(', ') + '. Leva uns 5 minutos.' +
         '<div class="aj-bts"><button type="button" class="aj-b1" data-ajp="comecar">Vamos lá</button><button type="button" class="aj-b2" data-ajp="depois">Depois</button></div>') + '</div>';
     }
     h += htmlGuia('aj-conv');
-    if (e.admin) h += '<div class="aj-adm">Só você vê: <button type="button" class="aj-lk" data-ajp="testar">🧪 testar "Preparar minha conta"</button> · <button type="button" class="aj-lk" data-ajp="quem">quem pode usar</button></div>';
+    if (e.admin) h += '<div class="aj-adm">Só você vê: <button type="button" class="aj-lk" data-ajp="testar">🧪 testar "Preparar minha conta"</button> · <button type="button" class="aj-lk" data-ajp="gestao">📊 gestão do assistente</button></div>';
     return h;
   }
   // ---------- "📊 Fazer minha progressão" (etapa 3) e "📋 Fazer plano e relatório" (etapa 4): as telas ficam em fazer-progressao.js
   // e fazer-anual.js, só na página da Progressão. "📚 Cuidar das minhas turmas" (etapa 5): fazer-turmas.js, no Aula por IA e na Prova por IA.
-  // GUIA = '' | 'prog' | 'anual' | 'turmas' ----------
+  // GUIA = '' | 'prog' | 'anual' | 'turmas' | 'gestao' (tela do administrador, gestao-assistente.js, carregada só quando ele abre) ----------
   var PASSOS_ANUAL = { relatorio: 'no relatório', plano: 'no plano', textos: 'nos textos', pecas: 'nos documentos', envio: 'no envio à chefia' };
   var GUIA = '', PASSOS_GUIA = { periodo: 'no período', docs: 'nos documentos', duvidas: 'nas dúvidas', falta: 'no que falta', pontos: 'nos pontos', pacote: 'no pacote', envio: 'na assinatura' };
   function htmlGuia(classe, so) {   // so = só o que está em andamento (aba Avisos): 'prog', 'anual', 'turmas' ou nada = todos
-    var e = EST_PREP, g, n, m, h = ''; if (!e || !e.liberado) return ''; g = e.prog && e.guia; n = e.prog && e.guiaAnual; m = e.guiaTurmas;
+    var e = EST_PREP, g, n, m, h = ''; if (!e || !e.liberado) return ''; g = e.prog && !off('prog') && e.guia; n = e.prog && !off('anual') && e.guiaAnual; m = !off('turmas') && e.guiaTurmas;
     var cartao = function (t, b) { return '<div class="' + classe + '">' + t + '<div class="aj-bts">' + b + '</div></div>'; }, b = function (a, t, c) { return '<button type="button" class="' + c + '" data-ajp="' + a + '">' + t + '</button>'; };
     if (m && (!so || so === 'turmas')) h += cartao('<b>📚 ' + esc(m.nome) + ':</b> você parou no meio das pendências.', b('guiaTurmas', 'Continuar', 'aj-b1'));
     if (g && (!so || so === 'prog')) h += cartao('<b>📊 A sua progressão parou ' + (PASSOS_GUIA[g.passo] || 'no meio') + '.</b>' + (g.esperam ? ' ' + (g.esperam === 1 ? '1 documento espera' : g.esperam + ' documentos esperam') + ' a sua resposta.' : ''), b('guia', 'Continuar', 'aj-b1'));
     if (n && (!so || so === 'anual')) h += cartao('<b>📋 O relatório ' + esc(n.ano) + ' e o plano ' + (Number(n.ano) + 1) + ' pararam ' + (PASSOS_ANUAL[n.passo] || 'no meio') + '.</b>', b('guiaAnual', 'Continuar', 'aj-b1'));
-    var novo = (m ? '' : b('guiaTurmas', '📚 Cuidar das minhas turmas', 'aj-b2')) + (!e.prog || g ? '' : b('guia', '📊 Fazer minha progressão', 'aj-b2')) + (!e.prog || n ? '' : b('guiaAnual', '📋 Fazer plano e relatório', 'aj-b2'));
+    var novo = (m || off('turmas') ? '' : b('guiaTurmas', '📚 Cuidar das minhas turmas', 'aj-b2')) + (!e.prog || g || off('prog') ? '' : b('guia', '📊 Fazer minha progressão', 'aj-b2')) + (!e.prog || n || off('anual') ? '' : b('guiaAnual', '📋 Fazer plano e relatório', 'aj-b2'));
     if (!so && novo) h += cartao('<b>Quer que eu faça por você?</b> Você responde uma pergunta por vez e autoriza; eu preencho e monto os documentos.', novo);
     return h;
   }
-  function telaGuia(q) { return q === 'turmas' ? window.FazerTurmas : q === 'anual' ? window.FazerAnual : window.FazerProgressao; }
+  function telaGuia(q) { return q === 'gestao' ? window.GestaoAssistente : q === 'turmas' ? window.FazerTurmas : q === 'anual' ? window.FazerAnual : window.FazerProgressao; }
   function naTela(q) { return q === 'turmas' ? !!window.FazerTurmas : naProgressao(); }   // a página aberta é a da conversa?
   function abrirGuia(q) {
     q = q === 'anual' || q === 'turmas' ? q : 'prog';
+    if (off(q)) { gravarS('aj_guia', null); P = null; guardarP(); desenhar(); return erro('Esta função está desligada por enquanto, para conserto. O que você já fez está guardado.'); }
+    if (q !== 'turmas' && off('preparar') && EST_PREP.faltam.length) return erro('Antes, complete o que falta: ' + EST_PREP.faltam.map(function (f) { return NOMES_PASSO[f]; }).join(', ') + '. A ajuda para isso está desligada por enquanto; use as Configurações e o perfil da Progressão.');
     if (q !== 'turmas' && EST_PREP && EST_PREP.faltam.length) { P = { teste: false, feito: {}, pular: {}, resp: {}, rad: false, corrigir: '', msg: '<b>Antes, falta preparar a sua conta.</b> Depois começo ' + (q === 'anual' ? 'o plano e o relatório.' : 'a progressão.'), guia: q }; return avancar(); }
     if (!naTela(q) || !telaGuia(q)) { gravarS('aj_guia', q); gravarS('aj_aberto', '1'); location.href = q === 'turmas' ? 'aulas.html' : 'progressao.html'; return; }
-    P = null; guardarP(); GUIA = q; gravarS('aj_guia', q); desenhar(); telaGuia(q).abrir($('ajPrep'), fecharGuia);
+    P = null; guardarP(); GUIA = q; gravarS('aj_guia', q); desenhar(); telaGuia(q).abrir($('ajPrep'), fecharGuia); anotar(q, 'abriu');
+  }
+  function abrirGestao() {
+    if (window.GestaoAssistente) { P = null; guardarP(); GUIA = 'gestao'; desenhar(); window.GestaoAssistente.abrir($('ajPrep'), fecharGuia, { chamar: chamar, esc: esc, md: md }); return; }
+    var s = document.createElement('script'); s.src = 'gestao-assistente.js?v=1'; s.onload = function () { if (window.GestaoAssistente) abrirGestao(); }; s.onerror = function () { s.remove(); erro('Não consegui abrir a tela de gestão. Confira a internet e tente de novo.'); }; document.head.appendChild(s);
   }
   function fecharGuia() { var q = GUIA; GUIA = ''; gravarS('aj_guia', null); telaGuia(q).fechar(); desenhar(); carregarEst().catch(function () {}); }
   function passos() { var e = EST_PREP, l = ['chave']; if (e.prog) l.push('drive', 'perfil'); return l; }
   function pronto(p) { return P.teste ? !!P.feito[p] : EST_PREP.faltam.indexOf(p) === -1; }
   function comecar(teste) {
-    P = { teste: !!teste, feito: {}, pular: {}, resp: {}, rad: false, corrigir: '', msg: '' };
+    P = { teste: !!teste, feito: {}, pular: {}, resp: {}, rad: false, corrigir: '', msg: '' }; if (!teste) anotar('preparar', 'abriu');
     avancar();
   }
   function avancar() {   // próximo passo que falta e não foi pulado
     var l = passos().filter(function (p) { return !pronto(p) && !P.pular[p]; });
     P.passo = l[0] || 'fim'; P.msg = P.msg || ''; guardarP(); desenhar();
+    if (!P.teste) { if (l[0] || EST_PREP.faltam.length) anotar('preparar', 'passo', l[0] || EST_PREP.faltam[0]); else anotar('preparar', 'terminou'); }
   }
   function sairPrep() { P = null; guardarP(); desenhar(); selo(); }
   function faltaPerfil() {
@@ -311,21 +324,14 @@
     var gp = !P.teste && !falta.length && EST_PREP.prog;
     return bolha(t) + '<div class="aj-bts">' + (gp ? P.guia === 'anual' ? '<button type="button" class="aj-b1" data-ajp="guiaAnual">📋 Fazer plano e relatório</button>' : '<button type="button" class="aj-b1" data-ajp="guia">📊 Fazer minha progressão</button>' : '') + '<button type="button" class="' + (gp ? 'aj-b2' : 'aj-b1') + '" data-ajp="sair">Concluir</button></div>';
   }
-  function htmlQuem() {
-    var e = EST_PREP, todos = (e.liberados || []).indexOf('todos') !== -1;
-    return bolha('<b>Quem pode usar o "Preparar minha conta", o "Cuidar das minhas turmas", o "Fazer minha progressão" e o "Fazer plano e relatório"</b><br><span class="aj-cinza">Você sempre pode. Marque os professores que vão testar e depois libere para todos.</span>') +
-      '<div class="aj-quem"><label><input type="checkbox" data-ajlib="todos"' + (todos ? ' checked' : '') + '> <b>Todos os professores</b></label>' +
-      (e.professores || []).map(function (p) { return '<label><input type="checkbox" data-ajlib="' + esc(p.id) + '"' + (todos || e.liberados.indexOf(p.id) !== -1 ? ' checked' : '') + '> ' + esc(p.nome) + '</label>'; }).join('') + '</div>' +
-      '<div class="aj-erro" id="ajpErro"></div><div class="aj-bts"><button type="button" class="aj-b1" data-ajp="liberar">Salvar</button></div>';
-  }
   function desenharPrep() {
     var b = $('ajPrep'), on = GUIA || !!(P && EST_PREP);
     if (!b) return false;
     b.style.display = on ? 'flex' : 'none';
     ['ajLista', 'ajPe', 'ajIdeias', 'ajAbas'].forEach(function (i) { $(i).style.display = on ? 'none' : i === 'ajAbas' ? 'flex' : ''; });
     if (!on) return false;
-    if (GUIA) return true;   // o conteúdo é do fazer-turmas.js, do fazer-progressao.js ou do fazer-anual.js
-    b.innerHTML = '<button type="button" class="aj-lk aj-volta" data-ajp="sair">← voltar à conversa</button>' + (P.passo === 'quem' ? htmlQuem() : htmlPrep());
+    if (GUIA) return true;   // o conteúdo é do fazer-turmas.js, do fazer-progressao.js, do fazer-anual.js ou do gestao-assistente.js
+    b.innerHTML = '<button type="button" class="aj-lk aj-volta" data-ajp="sair">← voltar à conversa</button>' + htmlPrep();
     b.scrollTop = 0;
     var v = $('ajpV'); if (v && document.documentElement.clientWidth >= 640) v.focus();
     if (v) v.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); acaoPrep(P.passo === 'chave' ? 'chave' : 'responder'); } });
@@ -338,7 +344,7 @@
   }
   function erroP(t) { var e = $('ajpErro'); if (e) e.textContent = t || ''; }
   function ocupado(t) { document.querySelectorAll('#ajPrep button, #ajPrep input').forEach(function (b) { b.disabled = !!t; }); var e = $('ajpErro'); if (e) { e.textContent = t || ''; e.classList.toggle('aj-neutro', !!t); } }
-  function falhou(e) { ocupado(''); erroP(e && e.message || String(e || 'Não deu certo agora.')); }
+  function falhou(e) { if (P && !P.teste) anotar('preparar', 'erro', P.passo, e && e.message || e); ocupado(''); erroP(e && e.message || String(e || 'Não deu certo agora.')); }
   function responder(valor) {
     var k = P.corrigir || faltaPerfil()[0]; if (!k) return;
     valor = String(valor || '').trim(); var e = erroCampo(k, valor); if (e) { erroP(e); return; }
@@ -359,7 +365,7 @@
     if (a === 'guiaTurmas') return abrirGuia('turmas');
     if (a === 'comecar') return comecar(false);
     if (a === 'testar') return comecar(true);
-    if (a === 'quem') { P = { passo: 'quem', feito: {}, pular: {}, resp: {} }; desenhar(); return; }
+    if (a === 'gestao') return abrirGestao();
     if (a === 'depois') { try { localStorage.setItem('aj_prep_depois', String(Date.now())); } catch (e) {} selo(); desenhar(); return; }
     if (a === 'sair') return sairPrep();
     if (a === 'pular') { P.pular[P.passo] = 1; P.msg = ''; return avancar(); }
@@ -383,11 +389,6 @@
       if (P.teste) { P.feito.perfil = 1; P.msg = ''; return avancar(); }
       ocupado('Salvando…');
       return chamar('prepararPerfil', { perfil: P.resp }).then(function (e) { EST_PREP = e; gravarS('aj_prep_ok', e.faltam.length ? null : '1'); P.resp = {}; P.msg = '✓ <b>Perfil salvo.</b>'; selo(); if (naProgressao()) window.preparoPagina.atualizar(); avancar(); }).catch(falhou);
-    }
-    if (a === 'liberar') {
-      var ids = []; document.querySelectorAll('[data-ajlib]').forEach(function (x) { if (x.checked) ids.push(x.dataset.ajlib); });
-      ocupado('Salvando…');
-      return chamar('assistenteLiberar', { ids: ids }).then(function (r) { EST_PREP.liberados = r.liberados; sairPrep(); }).catch(falhou);
     }
   }
   function cliquePrep(ev) {
@@ -439,9 +440,10 @@
   }
   function htmlAvisos() {
     var a = S.avs, sec = function (t, l, tipo, aberta) { return l.length ? '<details class="aj-sec"' + (aberta ? ' open' : '') + '><summary>' + t + ' (' + l.length + ')</summary>' + l.map(function (i) { return htmlAv(i, tipo); }).join('') + '</details>' : ''; };
+    if (a && a.desligado) return '<div class="aj-intro"><b>Os avisos estão desligados por enquanto, para conserto.</b><br>Os seus lembretes estão guardados.</div>';
     if (!a) return '<p class="aj-pensando">' + (S.avsErro ? '' : 'Conferindo as datas…') + '</p>' + erroAvs();
     var h = erroAvs();
-    if (EST_PREP && EST_PREP.liberado && EST_PREP.faltam.length) h += '<div class="aj-av aj-av1"><b>Em andamento: preparar a sua conta</b><div>Falta ' + EST_PREP.faltam.length + ' de ' + passos().length + '.</div><div class="aj-bts"><button type="button" class="aj-b1" data-ajp="comecar">Continuar</button></div></div>';
+    if (nFaltam()) h += '<div class="aj-av aj-av1"><b>Em andamento: preparar a sua conta</b><div>Falta ' + EST_PREP.faltam.length + ' de ' + passos().length + '.</div><div class="aj-bts"><button type="button" class="aj-b1" data-ajp="comecar">Continuar</button></div></div>';
     [['turmas', 'guia_turmas'], ['prog', 'guia'], ['anual', 'guia_anual']].forEach(function (q) { if (EST_PREP && !a.agora.some(function (i) { return i.tipo === q[1]; })) h += htmlGuia('aj-av aj-av1', q[0]); });
     h += a.agora.length ? a.agora.map(function (i) { return htmlAv(i, 'agora'); }).join('') : '<div class="aj-intro"><b>Nenhum prazo chegando.</b><br>Eu acompanho provas, correções, pedidos de vista, o fim do semestre, as defesas e a progressão. Você também pode criar os seus lembretes.</div>';
     h += htmlLemb() + sec('Mais adiante', a.futuros, 'futuros', !a.agora.length) + sec('Adiados', a.adiados, 'adiados');
@@ -458,7 +460,7 @@
     l.scrollTop = y; var f = $('ajLarq'); if (f) f.addEventListener('change', function () { if (f.files[0]) lerDocPrazo(f.files[0]); });
   }
   function lerForm() { if (LEMB && LEMB.modo === 'novo' && $('ajLtxt')) { LEMB.texto = $('ajLtxt').value; LEMB.data = $('ajLdt').value; LEMB.todos = !!($('ajLtodos') && $('ajLtodos').checked); } if (S.busca && $('ajBtxt')) S.busca.q = $('ajBtxt').value; }
-  function falhouAvs(e) { if (LEMB) LEMB.espera = ''; S.avsErro = e.message; desenhar(); var l = $('ajLista'); if (l) { var x = l.querySelector('.aj-erro'); if (x && x.scrollIntoView) x.scrollIntoView({ block: 'nearest' }); } }
+  function falhouAvs(e) { if (e.servidor) anotar('avisos', 'erro', '', e.message); if (LEMB) LEMB.espera = ''; S.avsErro = e.message; desenhar(); var l = $('ajLista'); if (l) { var x = l.querySelector('.aj-erro'); if (x && x.scrollIntoView) x.scrollIntoView({ block: 'nearest' }); } }
   function lerDocPrazo(f) {
     if (f.size > 8 * 1048576) return falhouAvs(new Error('O arquivo é grande demais (máximo 8 MB).'));
     LEMB = { modo: 'lido', nome: f.name, lista: [], espera: 'Lendo o documento… (pode levar meio minuto)' }; S.avsErro = ''; desenhar();
@@ -638,7 +640,7 @@
       if (lerS('aj_aberto') === '1' && permitido()) abrir();   // estava aberto na página anterior: continua aberto
     }).catch(deNovo);
   }
-  window.PossoAjudar = { abrir: function () { if (ehProf) abrir(); }, fechar: fechar,
+  window.PossoAjudar = { anotar: anotar, abrir: function () { if (ehProf) abrir(); }, fechar: fechar,
     // o "🛠 Implementar agora" do 💬 Avisar abre aqui (um chat só); false = esta página não tem o chat do professor agora
     claude: function () { if (!permitido()) return false; P = null; guardarP(); if (GUIA) fecharGuia(); S.modo = 'claude'; abrir(); desenhar(); return true; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();

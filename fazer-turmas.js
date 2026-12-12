@@ -20,7 +20,7 @@
   function nt(n) { return n === null || n === undefined ? '—' : String(Math.round(Number(n) * 100) / 100).replace('.', ','); }
   function primeiro(l) { return l.length > 2 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l.join(' e '); }
   function erroDe(e) { var m = e && e.message || String(e), s = m.match(/^SEGUNDA:(\d+):(\d+)/); if (s) return Number(s[1]) ? 'As duas IAs discordaram em ' + n1(Number(s[1]), 'questão', 'questões') + '. Decida antes, abrindo a correção, e depois libere.' : 'A segunda opinião da IA ainda não terminou. Espere alguns minutos.'; return /Failed to fetch|NetworkError|Load failed/i.test(m) ? 'Sem internet agora. Confira e tente de novo.' : /OCUPADO/.test(m) ? 'O sistema está ocupado. Tente de novo em um minuto.' : m; }
-  function falha(e) { espera = ''; erroG = erroDe(e); desenhar(); }
+  function falha(e) { espera = ''; erroG = erroDe(e); desenhar(); if (window.PossoAjudar) window.PossoAjudar.anotar('turmas', 'erro', (atual() || {}).tipo || '', erroG); }
   function gravando() { return !NAPROVA && typeof G !== 'undefined' && G.fase === 'gravando'; }
 
   // ---------- qual é a próxima pergunta ----------
