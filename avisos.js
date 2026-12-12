@@ -174,7 +174,7 @@
   function iniciar() {
     if (!document.body) { setTimeout(iniciar, 300); return; }
     if (!tokenAtual()) { if (++tentativas < 40) setTimeout(iniciar, 1500); return; }   // espera o login da página
-    chamar('sessao', {}).then(function (s) { if (s && s.logado !== false) { if (s.acesso) { mostrarAcesso(s); return; } ADMIN = !!s.admin; criarBotao(); } }).catch(function () {});
+    chamar('sessao', {}).then(function (s) { if (s && s.logado !== false) { if (s.acesso && (s.acesso.estado !== 'semaula' || /\/(aulas|provas|trilha)\.html$/.test(location.pathname))) { mostrarAcesso(s); return; } ADMIN = !!s.admin; criarBotao(); } }).catch(function () {});
   }
   // ---------- cadastro congelado ou bloqueado pela gestão (controle de cadastros, 10/12/2026) ----------
   // Cobre a página inteira: congelado pede a identificação; bloqueado só avisa. O servidor também recusa as ações.
@@ -191,11 +191,19 @@
     var corpo;
     if (a.estado === 'bloqueado') {
       corpo = '<h2 style="margin:0 0 10px;color:#b3261e">⛔ Acesso bloqueado</h2><p style="font-size:15px;line-height:1.5">A gestão da plataforma não reconheceu este cadastro (' + esc(s.email) + ') como de alguém da instituição, e o acesso foi bloqueado.</p><p style="font-size:15px;line-height:1.5">Se for engano, fale com a coordenação do seu curso.</p>';
+    } else if (a.estado === 'semaula') {
+      corpo = '<h2 style="margin:0 0 10px;color:#1a5fb4">🏫 Aula por IA não liberado</h2><p style="font-size:15px;line-height:1.5">A sua conta (' + esc(s.email) + ') está autorizada na plataforma, mas sem o Aula por IA e a Prova por IA. Você pode usar:</p>' +
+        [['index.html', '🎙️ Estudar com IA'], ['downloads.html', '💻 Software e downloads'], ['curriculo.html', '📄 Currículo e Lattes'], ['entrevista.html', '💼 Treino de entrevista'], ['extensao.html', '⏱️ Carga horária de extensão']]
+          .map(function (x) { return '<a href="' + x[0] + '" style="display:block;padding:11px 12px;margin:6px 0;border:1px solid #c9d3e6;border-radius:8px;color:#17389C;font-size:15px;font-weight:bold;text-decoration:none">' + x[1] + '</a>'; }).join('') +
+        '<p style="font-size:14px;line-height:1.5;color:#4b5563">Se você é aluno de alguma disciplina, fale com o seu professor.</p>';
+    } else if (a.estado === 'pendente' && a.identificou) {
+      corpo = '<h2 style="margin:0 0 10px;color:#1a5fb4">⏳ Aguardando autorização</h2><p style="font-size:15px;line-height:1.5">Recebemos o seu pedido e a gestão já foi avisada. Assim que ela autorizar, a plataforma abre para você.</p>' +
+        '<button type="button" id="aczDeNovo" style="width:100%;padding:12px;font-size:16px;font-weight:bold;background:#17389C;color:#fff;border:0;border-radius:8px;cursor:pointer">Já fui autorizado? Verificar</button>';
     } else if (a.identificou) {
       corpo = '<h2 style="margin:0 0 10px;color:#1a5fb4">🪪 Identificação recebida</h2><p style="font-size:15px;line-height:1.5">Obrigado! A gestão vai conferir o seu cadastro e liberar o acesso. Enquanto isso, o acesso às aulas continua congelado. Volte mais tarde.</p>';
     } else {
-      corpo = '<h2 style="margin:0 0 10px;color:#1a5fb4">🔒 Identifique-se para continuar</h2>' +
-        '<p style="font-size:15px;line-height:1.5;margin:0 0 12px">A gestão da plataforma está conferindo os cadastros, para que só pessoas da instituição usem as aulas. Diga quem você é: a gestão vai conferir e liberar o seu acesso. <b>Até lá, o acesso às aulas fica congelado.</b></p>' +
+      corpo = '<h2 style="margin:0 0 10px;color:#1a5fb4">' + (a.estado === 'pendente' ? '👋 Conta criada! Falta a autorização' : '🔒 Identifique-se para continuar') + '</h2>' +
+        (a.estado === 'pendente' ? '<p style="font-size:15px;line-height:1.5;margin:0 0 12px">A gestão já foi avisada do seu cadastro. Diga quem você é para ela autorizar mais rápido. <b>Até lá, a plataforma fica fechada.</b></p>' : '<p style="font-size:15px;line-height:1.5;margin:0 0 12px">A gestão da plataforma está conferindo os cadastros, para que só pessoas da instituição usem as aulas. Diga quem você é: a gestão vai conferir e liberar o seu acesso. <b>Até lá, o acesso às aulas fica congelado.</b></p>') +
         '<label style="font-size:14px;font-weight:bold">Nome completo<input id="aczNome" type="text" maxlength="120" style="' + campo + '" value="' + esc(s.nome) + '"></label>' +
         '<label style="font-size:14px;font-weight:bold">Vínculo com a instituição<select id="aczVinculo" style="' + campo + '"><option value="">escolha…</option><option>Aluno(a) de graduação</option><option>Aluno(a) de pós-graduação</option><option>Aluno(a) do ensino técnico</option><option>Professor(a) ou servidor(a)</option><option>Ex-aluno(a)</option><option>Outro</option></select></label>' +
         '<label style="font-size:14px;font-weight:bold">Matrícula <span style="font-weight:normal;color:#4b5563">(se tiver)</span><input id="aczMatricula" type="text" maxlength="40" style="' + campo + '"></label>' +
@@ -208,6 +216,7 @@
     document.body.appendChild(f);
     try { document.documentElement.style.overflow = 'hidden'; } catch (e) { /* segue */ }
     document.getElementById('aczSair').addEventListener('click', sairDaConta);
+    var dn = document.getElementById('aczDeNovo'); if (dn) dn.addEventListener('click', function () { location.reload(); });
     var b = document.getElementById('aczEnviar');
     if (b) b.addEventListener('click', function () {
       var v = function (id) { return document.getElementById(id).value.trim(); }, msg = document.getElementById('aczMsg');

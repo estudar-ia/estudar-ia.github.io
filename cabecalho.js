@@ -25,9 +25,10 @@
     '.cabU .cabLista a:hover{background:#eef2fa}.cabU .cabLista span{color:#888}' +
     '.cabU .cabBts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}' +
     '.cabU .cabBts a{display:inline-flex;align-items:center;gap:6px;background:#fff;color:#17389C;border:1.5px solid #17389C;border-radius:4px;padding:6px 13px;font-size:13px;font-weight:bold;text-decoration:none}' +
-    '@media (max-width:520px){.cabU{width:100%;min-width:0}}';
+    '@media (max-width:520px){.cabU{width:100%;min-width:0}.cabUPai{width:100%}}';
   document.head.appendChild(css);
 
+  function semAula(s) { return !!(s && s.acesso && s.acesso.estado === 'semaula'); }   // autorizado sem o Aula por IA (Controle de cadastros)
   function itensMais(prof) {
     return prof ? [['aulas.html', '🏫 Aula por IA'], ['provas.html', '📝 Prova por IA'], ['aulas.html?diario=1', '📋 Preencher o diário automaticamente'],
       ['progressao.html?docs=1', '📂 Meus certificados'],
@@ -37,15 +38,17 @@
   }
   function montar(el, s) {
     if (!el || !s || !s.logado) return;
+    el.classList.add('cabUPai');   // no celular ocupa a linha toda: nome e Sair encostam à direita
     var comoAluno = false; try { comoAluno = !!s.professor && sessionStorage.getItem('ip_como_aluno') === '1'; } catch (e) { /* segue */ }
     var prof = !!s.professor && !comoAluno;
     var atalho = pagina === 'aulas.html' ? (prof ? '<a href="provas.html">Prova por IA</a> · ' : '<a href="curriculo.html?docs=1">📂 Meus certificados</a> · ') : '<a href="aulas.html">Aula por IA</a> · ';
-    var aqui = pagina + location.search; var lista = itensMais(prof).filter(function (x) { return x[0] !== aqui && !(x[0] === pagina && !location.search); });
+    if (semAula(s) && pagina !== 'aulas.html') atalho = '';
+    var aqui = pagina + location.search; var lista = itensMais(prof).filter(function (x) { return !(semAula(s) && x[0] === 'aulas.html') && x[0] !== aqui && !(x[0] === pagina && !location.search); });
     el.innerHTML = '<div class="cabU"><button type="button" class="cabSair">Sair</button>' +
       '<span class="cabNome">' + esc(s.nome) + '</span>' + (s.email ? '<span class="cabMail">' + esc(s.email) + (prof ? ' · professor' : comoAluno ? ' · <b>👁️ vendo como aluno</b>' : ' · conta de aluno') + '</span>' : '') +
       (comoAluno ? '<button type="button" class="cabVoltarProf" style="display:block;margin:2px 0 4px auto;background:#F5C518;color:#0E2A5C;border:1.5px solid #0E2A5C;border-radius:4px;padding:3px 10px;font-size:12.5px;font-weight:bold;cursor:pointer">↩ Voltar à visão de professor</button>' : '') +
       atalho + '<details class="cabMais"><summary>☰ Mais funções</summary><div class="cabLista">' + lista.map(function (x) { return '<a href="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div></details>' +
-      (pagina === 'aulas.html' || document.getElementById('btMensagens') ? '' : '<div class="cabBts"><a href="aulas.html?msgs=1">✉️ Mensagens</a><a href="' + (prof ? 'aulas.html?aba=cfg' : 'index.html?conta=1') + '">⚙️ Configurações</a></div>') + '</div>';
+      (pagina === 'aulas.html' || document.getElementById('btMensagens') ? '' : '<div class="cabBts">' + (semAula(s) ? '' : '<a href="aulas.html?msgs=1">✉️ Mensagens</a>') + '<a href="' + (prof ? 'aulas.html?aba=cfg' : 'index.html?conta=1') + '">⚙️ Configurações</a></div>') + '</div>';
     // a página já tem o seu "Mensagens" (ex.: Prova por IA): Configurações vai ao lado dele
     var bm = document.getElementById('btMensagens');
     if (pagina !== 'aulas.html' && bm && !document.getElementById('cabBtConfig')) {

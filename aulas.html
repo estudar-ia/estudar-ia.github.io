@@ -6208,7 +6208,8 @@ function carregarCadastrosAdmin(){
     var primeira = !CAD.r; CAD.r = r; CAD.sel = {}; el.classList.remove('oculto'); if($('cfgDownloads')) $('cfgDownloads').classList.remove('oculto');
     if(primeira) montarCadastros(); else desenharCadastros();
     // veio pela mensagem (?cadastros=1) ou tem gente esperando a conferência: a caixa já abre
-    var esperam = r.lista.some(function(p){ return p.estado === 'congelado' && p.identEm; });
+    var pend = r.lista.some(function(p){ return p.estado === 'pendente'; }), esperam = pend || r.lista.some(function(p){ return p.estado === 'congelado' && p.identEm; });
+    if(primeira && pend){ CAD.sit = 'pendentes'; $('cadSit').value = 'pendentes'; desenharCadastros(); }
     if(primeira && (esperam || /[?&]cadastros=1/.test(location.search))){ el.classList.remove('recolhida'); el.classList.add('aberta'); }
     if(primeira && /[?&]cadastros=1/.test(location.search)) setTimeout(function(){ el.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 400);
   }).catch(function(){ if(!CAD.r) el.classList.add('oculto'); });
@@ -6216,12 +6217,12 @@ function carregarCadastrosAdmin(){
 function montarCadastros(){
   var el = $('cfgCadastros');
   el.innerHTML = '<h2>👥 Controle de cadastros</h2>' +
-    '<p class="aviso" style="margin-top:0">Todas as contas da plataforma. <b>❄️ Congelar</b>: na próxima vez que a pessoa abrir o site, aparece um pedido para ela se identificar (nome, vínculo, matrícula, curso); até você liberar, nada abre. <b>⛔ Bloquear</b>: para quem não é da instituição. Professores nunca são congelados. Os cadastros novos chegam em ✉️ Mensagens uma vez por dia; quem se identifica, na hora.</p>' +
+    '<p class="aviso" style="margin-top:0">Todas as contas da plataforma. <b>Conta nova não abre nada até você autorizar</b>: o pedido chega na hora em ✉️ Mensagens e no seu celular (com os avisos ativados nele). <b>🏫 Aula por IA</b> desmarcado: a pessoa usa todo o resto (Estudar com IA, downloads, currículo, entrevista, extensão), menos as aulas e provas. <b>❄️ Congelar</b>: na próxima vez que a pessoa abrir o site, aparece um pedido para ela se identificar (nome, vínculo, matrícula, curso); até você liberar, nada abre. <b>⛔ Bloquear</b>: para quem não é da instituição. Professores nunca são congelados.</p>' +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0">' +
       '<label class="rot" style="margin:0;flex:1 1 200px">Nome ou e-mail<input type="text" id="cadTxt" placeholder="buscar…" autocomplete="off" style="width:100%"></label>' +
       '<label class="rot" style="margin:0">Cadastro<select id="cadPer"><option value="todos">qualquer data</option><option value="7">últimos 7 dias</option><option value="mes">último mês</option><option value="sem">este semestre</option><option value="ano">último ano</option><option value="per">período…</option></select></label>' +
       '<span id="cadPerBox" class="oculto"><label class="rot" style="margin:0">de<input type="date" id="cadDe"></label> <label class="rot" style="margin:0">até<input type="date" id="cadAte"></label></span>' +
-      '<label class="rot" style="margin:0">Situação<select id="cadSit"><option value="todas">todas</option><option value="novas">🆕 novas (desde que você viu)</option><option value="conferir">🪪 se identificaram (conferir)</option><option value="aguardando">❄️ congeladas, sem identificação</option><option value="bloqueadas">⛔ bloqueadas</option><option value="liberadas">✓ alunos liberados</option><option value="semmateria">sem matéria nenhuma</option><option value="professores">professores</option></select></label>' +
+      '<label class="rot" style="margin:0">Situação<select id="cadSit"><option value="todas">todas</option><option value="pendentes">⏳ esperando a sua autorização</option><option value="semaula">🏫 sem o Aula por IA</option><option value="novas">🆕 novas (desde que você viu)</option><option value="conferir">🪪 se identificaram (conferir)</option><option value="aguardando">❄️ congeladas, sem identificação</option><option value="bloqueadas">⛔ bloqueadas</option><option value="liberadas">✓ alunos liberados</option><option value="semmateria">sem matéria nenhuma</option><option value="professores">professores</option></select></label>' +
     '</div><div id="cadTabela"></div><div id="cadMsg"></div>';
   $('cadTxt').addEventListener('input', function(){ CAD.txt = this.value; CAD.lim = 100; desenharCadastros(); });
   $('cadPer').addEventListener('change', function(){ CAD.per = this.value; CAD.lim = 100; $('cadPerBox').classList.toggle('oculto', this.value !== 'per'); desenharCadastros(); });
@@ -6229,6 +6230,7 @@ function montarCadastros(){
   $('cadAte').addEventListener('change', function(){ CAD.ate = this.value; desenharCadastros(); });
   $('cadSit').addEventListener('change', function(){ CAD.sit = this.value; CAD.lim = 100; desenharCadastros(); });
   el.addEventListener('click', function(e){
+    var au = e.target.closest('[data-cadautorizar]'); if(au){ var mk = au.closest('td').querySelector('[data-cadcomaula]'); mudarAcessoCadastros([au.dataset.cadautorizar], mk && !mk.checked ? 'semaula' : 'liberado'); return; }
     var b = e.target.closest('[data-cadac]'); if(b){ var p = b.dataset.cadac.split('|'); mudarAcessoCadastros([p[1]], p[0]); return; }
     var m = e.target.closest('[data-cadlote]'); if(m){ mudarAcessoCadastros(Object.keys(CAD.sel), m.dataset.cadlote); return; }
     if(e.target.id === 'cadMais'){ CAD.lim += 200; desenharCadastros(); return; }
@@ -6236,6 +6238,7 @@ function montarCadastros(){
   });
   el.addEventListener('change', function(e){
     var t = e.target;
+    if(t.dataset && t.dataset.cadaula){ mudarAcessoCadastros([t.dataset.cadaula], t.checked ? 'liberado' : 'semaula'); return; }
     if(t.dataset && t.dataset.cadsel){ if(t.checked) CAD.sel[t.dataset.cadsel] = 1; else delete CAD.sel[t.dataset.cadsel]; desenharLoteCadastros(); }
     if(t.id === 'cadTodos'){ cadastrosFiltrados().forEach(function(p){ if(!p.professor && !p.admin){ if(t.checked) CAD.sel[p.id] = 1; else delete CAD.sel[p.id]; } }); desenharCadastros(); }
   });
@@ -6259,6 +6262,8 @@ function cadastrosFiltrados(){
     var prof = p.professor || p.admin;
     switch(CAD.sit){
       case 'novas': return p.criado > visto;
+      case 'pendentes': return p.estado === 'pendente';
+      case 'semaula': return p.estado === 'semaula';
       case 'conferir': return p.estado === 'congelado' && !!p.identEm;
       case 'aguardando': return p.estado === 'congelado' && !p.identEm;
       case 'bloqueadas': return p.estado === 'bloqueado';
@@ -6272,17 +6277,19 @@ function cadastrosFiltrados(){
 function dataCad(ms){ return ms ? new Date(ms).toLocaleDateString('pt-BR') : '—'; }
 function desenharLoteCadastros(){
   var n = Object.keys(CAD.sel).length, box = $('cadLote'); if(!box) return;
-  box.innerHTML = n ? '<b>' + n + ' marcada(s):</b> <button type="button" class="mini" data-cadlote="congelado">❄️ Congelar</button> <button type="button" class="mini secundario" data-cadlote="liberado">✓ Liberar</button> <button type="button" class="mini secundario" data-cadlote="bloqueado">⛔ Bloquear</button>' : '<span class="aviso">Marque as pessoas na tabela para mudar várias de uma vez.</span>';
+  box.innerHTML = n ? '<b>' + n + ' marcada(s):</b> <button type="button" class="mini" data-cadlote="liberado">✓ Autorizar tudo</button> <button type="button" class="mini secundario" data-cadlote="semaula">✓ Autorizar sem o Aula por IA</button> <button type="button" class="mini secundario" data-cadlote="congelado">❄️ Congelar</button> <button type="button" class="mini secundario" data-cadlote="bloqueado">⛔ Bloquear</button>' : '<span class="aviso">Marque as pessoas na tabela para mudar várias de uma vez.</span>';
 }
 function desenharCadastros(){
   var r = CAD.r, lista = cadastrosFiltrados(), visto = r.vistoAte || 0;
   var conta = function(f){ return r.lista.filter(f).length; };
   var nNovas = conta(function(p){ return p.criado > visto; }), nConf = conta(function(p){ return p.estado === 'congelado' && p.identEm; });
+  var nPend = conta(function(p){ return p.estado === 'pendente'; });
   var nCong = conta(function(p){ return p.estado === 'congelado'; }), nBloq = conta(function(p){ return p.estado === 'bloqueado'; });
   var marcaveis = lista.filter(function(p){ return !p.professor && !p.admin; });
   var todosMarcados = marcaveis.length && marcaveis.every(function(p){ return CAD.sel[p.id]; });
   var h = '<p style="margin:4px 0 8px;font-size:14px"><b>' + r.lista.length + '</b> conta(s) · ' +
       (nNovas ? '<span class="tag t-err">🆕 ' + nNovas + ' nova(s)</span> <button type="button" class="link" id="cadVisto" style="font-size:12.5px">marcar como vistas</button> · ' : '') +
+      (nPend ? '<b style="color:#b3261e">⏳ ' + nPend + ' esperando a sua autorização</b> · ' : '') +
       (nConf ? '<b style="color:#b3261e">🪪 ' + nConf + ' se identificaram e esperam você</b> · ' : '') +
       nCong + ' congelada(s) · ' + nBloq + ' bloqueada(s) · <b>' + lista.length + '</b> no filtro</p>' +
     '<div id="cadLote" style="margin:0 0 6px"></div>';
@@ -6292,11 +6299,15 @@ function desenharCadastros(){
       var prof = p.professor || p.admin, idt = p.ident;
       var sit = prof ? '👩‍🏫 professor' :
         p.estado === 'bloqueado' ? '<b style="color:#b3261e">⛔ bloqueado</b>' + (p.em ? '<br><span class="aviso">em ' + dataCad(p.em) + '</span>' : '') :
-        p.estado === 'congelado' ? '<b style="color:#1a5fb4">❄️ congelado</b>' + (p.identEm
+        p.estado === 'congelado' || p.estado === 'pendente' ? (p.estado === 'pendente' ? '<b style="color:#b3261e">⏳ esperando você</b>' : '<b style="color:#1a5fb4">❄️ congelado</b>') + (p.identEm
           ? '<br><b>🪪 se identificou em ' + dataCad(p.identEm) + '</b>' + (idt ? '<br><span style="font-size:13px">' + esc(idt.nome) + ' · ' + esc(idt.vinculo) + (idt.matricula ? ' · matrícula ' + esc(idt.matricula) : '') + (idt.curso ? ' · ' + esc(idt.curso) : '') + (idt.texto ? '<br>“' + esc(idt.texto) + '”' : '') + '</span>' : '')
-          : '<br><span class="aviso">aguardando a identificação</span>') :
+          : '<br><span class="aviso">ainda não se identificou</span>') :
+        p.estado === 'semaula' ? '✓ liberado, <b>sem o Aula por IA</b>' + (p.em ? '<br><span class="aviso">por você em ' + dataCad(p.em) + '</span>' : '') :
         '✓ liberado' + (p.em ? '<br><span class="aviso">por você em ' + dataCad(p.em) + '</span>' : '');
-      var ac = prof ? '' : (p.estado !== 'liberado' ? '<button type="button" class="mini secundario" data-cadac="liberado|' + esc(p.id) + '">✓ Liberar</button> ' : '') +
+      var caixaAula = '<label style="display:flex;gap:6px;align-items:center;font-size:13.5px;margin:0 0 6px;cursor:pointer;white-space:nowrap"><input type="checkbox" ';
+      var ac = prof ? '' : p.estado === 'pendente' ? caixaAula + 'data-cadcomaula="1" checked> 🏫 Aula por IA</label><button type="button" class="mini" data-cadautorizar="' + esc(p.id) + '">✓ Autorizar</button> <button type="button" class="mini secundario" data-cadac="bloqueado|' + esc(p.id) + '">⛔ Bloquear</button>' :
+        (p.estado === 'liberado' || p.estado === 'semaula' ? caixaAula + 'data-cadaula="' + esc(p.id) + '"' + (p.estado === 'liberado' ? ' checked' : '') + '> 🏫 Aula por IA</label>' : '') +
+        (p.estado !== 'liberado' && p.estado !== 'semaula' ? '<button type="button" class="mini secundario" data-cadac="liberado|' + esc(p.id) + '">✓ Liberar</button> ' : '') +
         (p.estado !== 'congelado' ? '<button type="button" class="mini secundario" data-cadac="congelado|' + esc(p.id) + '">❄️ Congelar</button> ' : '') +
         (p.estado !== 'bloqueado' ? '<button type="button" class="mini secundario" data-cadac="bloqueado|' + esc(p.id) + '">⛔ Bloquear</button>' : '');
       return '<tr' + (p.criado > visto ? ' style="background:#fff8e1"' : '') + '><td>' + (prof ? '' : '<input type="checkbox" data-cadsel="' + esc(p.id) + '"' + (CAD.sel[p.id] ? ' checked' : '') + '>') + '</td>' +
@@ -6313,11 +6324,12 @@ function mudarAcessoCadastros(ids, estado){
   var nomes = CAD.r.lista.filter(function(p){ return ids.indexOf(p.id) !== -1; }).map(function(p){ return p.nome; });
   var quem = nomes.length === 1 ? nomes[0] : nomes.length + ' pessoas';
   var pergunta = estado === 'congelado' ? 'Congelar o acesso de ' + quem + '?\n\nNa próxima vez que abrir o site, vai precisar se identificar; até você liberar, nada abre.' :
-    estado === 'bloqueado' ? 'Bloquear ' + quem + '?\n\nA pessoa não consegue mais usar a plataforma (você pode liberar depois).' : 'Liberar o acesso de ' + quem + '?';
-  if(!confirm(pergunta)) return;
+    estado === 'bloqueado' ? 'Bloquear ' + quem + '?\n\nA pessoa não consegue mais usar a plataforma (você pode liberar depois).' :
+    estado === 'semaula' ? 'Deixar ' + quem + ' SEM o Aula por IA?\n\nContinua com o resto: Estudar com IA, downloads, currículo, entrevista e extensão.' : 'Autorizar ' + quem + ' a usar tudo, inclusive o Aula por IA?';
+  if(!confirm(pergunta)){ desenharCadastros(); return; }
   $('cadMsg').innerHTML = '<p class="carregando">Salvando…</p>';
   api('cadastrosAcesso', {ids: ids, estado: estado}).then(function(x){
-    $('cadMsg').innerHTML = '<div class="ok">' + x.alterados + ' conta(s) ' + (estado === 'congelado' ? 'congelada(s)' : estado === 'bloqueado' ? 'bloqueada(s)' : 'liberada(s)') + '.' + (x.pulados.length ? ' Professores não foram mexidos: ' + esc(x.pulados.join(', ')) + '.' : '') + '</div>';
+    $('cadMsg').innerHTML = '<div class="ok">' + x.alterados + ' conta(s) ' + (estado === 'congelado' ? 'congelada(s)' : estado === 'bloqueado' ? 'bloqueada(s)' : estado === 'semaula' ? 'autorizada(s) sem o Aula por IA' : 'autorizada(s)') + '.' + (x.pulados.length ? ' Professores não foram mexidos: ' + esc(x.pulados.join(', ')) + '.' : '') + '</div>';
     carregarCadastrosAdmin();
   }).catch(function(e){ $('cadMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
 }
@@ -6950,10 +6962,10 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="figuras.js?v=2"></script>
-<script src="cabecalho.js?v=7"></script>
+<script src="cabecalho.js?v=8"></script>
 <script src="ajuda.js?v=8"></script>
-<script src="avisos.js?v=8"></script>
+<script src="avisos.js?v=9"></script>
 <script src="ajudar.js?v=2"></script>
-<script src="chat.js?v=6"></script>
+<script src="chat.js?v=7"></script>
 </body>
 </html>

@@ -546,7 +546,7 @@
     if (!document.body) { setTimeout(iniciar, 300); return; }
     if (!tokenAtual()) { if (++tentativas < 40) setTimeout(iniciar, 1500); return; }
     chamar('sessao', {}).then(function (s) {
-      if (!s || s.logado === false) return;
+      if (!s || s.logado === false || s.acesso) return;   // sem autorização para o Aula por IA: sem tutor
       liberado = true; criarBotao();
       setInterval(function () { var ok = liberado && permitido(); visivel(ok); if (ok) posicionar(); }, 1200);
       visivel(permitido());
