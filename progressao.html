@@ -663,10 +663,13 @@ var LINHAS_RAD = {
   ext: ['ext_pub1', 'ext_pub2', 'ext_pub3', 'ext_anais', 'ext_livro', 'ext_org', 'ext_cap', 'ext_trad', 'ext_comissao', 'ext_projfom_coord', 'ext_projfom_part', 'ext_proj_coord', 'ext_proj_part', 'ext_direx', 'ext_palestra', 'ext_curso8', 'ext_curso30'],
   out: ['out_projeto', 'out_ap100', 'out_ap50', 'out_ap25', 'out_multimidia', 'out_evento', 'out_cultural', 'out_campo']
 };
+// devolve '' se importou, ou o texto do erro (o assistente "Preparar minha conta" usa a resposta)
 function importarRad(f){
-  $('msgPerfil').textContent = 'Lendo a planilha…';
-  var go = function(){ lerArquivo(f).then(function(u){
-    var wb = XLSX.read(u.split(',')[1], {type: 'base64'}), ch = [], v = function(sh, a){ var w = wb.Sheets[sh]; var c = w && w[a]; return c ? c.v : null; };
+  var aviso = function(t){ if($('msgPerfil')) $('msgPerfil').textContent = t; };
+  aviso('Lendo a planilha…');
+  var go = function(){ return lerArquivo(f).then(function(u){
+    var wb = XLSX.read(u.split(',')[1], {type: 'base64'}); if(!wb.Sheets.Total) throw new Error('Esse arquivo não parece a planilha RAD (não tem a aba "Total").');
+    var ch = [], v = function(sh, a){ var w = wb.Sheets[sh]; var c = w && w[a]; return c ? c.v : null; };
     // perfil: o nível pretendido da RAD anterior é o seu nível atual; o próximo é o seguinte
     var prox = function(n){ n = String(n || '').trim(); var m = n.match(/^(.*?)(\d)(\D?)(\d)$/); if(m && Number(m[4]) < 4) return m[1] + m[2] + m[3] + (Number(m[4]) + 1); var m2 = n.match(/^(.*?)(\d)(\D?)0?(\d)$/); return ''; };
     var ser = Number(v('Total', 'W2')), dt = ser ? new Date(Math.round((ser - 25569) * 86400000)) : null;
@@ -679,10 +682,25 @@ function importarRad(f){
     Object.keys(LINHAS_RAD.comp).forEach(function(lin){ if(Number(v('Atividades Complementares', 'I' + lin)) > 0) ch.push(LINHAS_RAD.comp[lin]); });
     LINHAS_RAD.pes.forEach(function(k, i){ if(Number(v('Atividades de Pesquisa', 'G' + (6 + i))) > 0) ch.push(k); });
     LINHAS_RAD.ext.forEach(function(k, i){ if(Number(v('Atividades de Extensão', 'G' + (6 + i))) > 0) ch.push(k); });
-    return api('progImportarHistorico', {chaves: ch, perfil: pf}).then(function(x){ R = x; desenhar(); $('msgPerfil').textContent = 'Importado: perfil completado com a RAD anterior e ' + ch.length + ' itens viraram suas ★. Confira os campos e salve.'; });
-  }).catch(function(e){ $('msgPerfil').textContent = e.message; }); };
-  if(window.XLSX) go(); else { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = go; document.head.appendChild(s); }
+    return api('progImportarHistorico', {chaves: ch, perfil: pf}).then(function(x){ R = x; desenhar(); aviso('Importado: perfil completado com a RAD anterior e ' + ch.length + ' itens viraram suas ★. Confira os campos e salve.'); return ''; });
+  }).catch(function(e){ aviso(e.message); return e.message || 'Não deu para ler a planilha.'; }); };
+  if(window.XLSX) return go();
+  return new Promise(function(ok){ var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = function(){ ok(go()); }; s.onerror = function(){ var t = 'Não deu para carregar o leitor de planilhas. Tente de novo.'; aviso(t); ok(t); }; document.head.appendChild(s); });
 }
+// o que o assistente (ajudar.js, "Preparar minha conta") usa desta página: as mesmas funções dos botões, e mostrar na tela o campo em que ele está
+window.preparoPagina = {
+  carregarGoogle: function(){ return carregarGis().catch(function(){}); },
+  conectarDrive: function(){ return conectarDrive(); },
+  importarRad: function(f){ return importarRad(f); },
+  atualizar: function(){ abrir(); },
+  mostrar: function(campo, valor){
+    var x = document.querySelector('[data-pf="' + campo + '"]'); if(!x) return;
+    var d = x.closest('details'); if(d) d.open = true;
+    document.querySelectorAll('[data-pf]').forEach(function(y){ y.style.outline = ''; });
+    x.style.outline = '3px solid #F5C518'; if(valor !== undefined) x.value = valor;
+    x.scrollIntoView({behavior: 'smooth', block: 'center'});
+  }
+};
 // ---------- eventos ----------
 function ligarListas(){
   if($('btApagarSemArq')) $('btApagarSemArq').addEventListener('click', function(){ var ids = (R.semArquivo || []).slice(); if(!confirm('Apagar os ' + ids.length + ' item(ns) cujo arquivo foi apagado?')) return; this.disabled = true;
@@ -1147,11 +1165,12 @@ function salvarGerado(o){
   if(!proprio()) return api('progSalvarGerado', o);
   return pastaCicloDrv().then(function(p){ return drvSalvar(p.id, o.nome, o.dados, o.mime, o.incluidos ? 'incluidos:' + JSON.stringify(o.incluidos) : o.impressao ? 'impressao:' + o.impressao : ''); }); }
 function salvarRetornado(r){ return r && r.dados ? salvarGerado({nome: r.nome, dados: r.dados, mime: r.mime}) : Promise.resolve(r); }
+// devolve '' se conectou, ou o texto do erro (o assistente "Preparar minha conta" usa a resposta)
 function conectarDrive(){
   var b = $('btDrive'), m = $('msgDrive'); if(b) b.disabled = true; if(m) m.innerHTML = '<span class="giro"></span>Abrindo a janela do Google…';
-  tokenDrive().then(function(){ if(m) m.innerHTML = '<span class="giro"></span>Criando a pasta "Progressão (Aula por IA)" no seu Drive…'; return drvPasta('Progressão (Aula por IA)', 'root'); })
-    .then(function(p){ return api('progDriveProprio', {pastaId: p.id}).then(function(r){ R = r; R.pastaDriveUrl = p.webViewLink; desenhar(); }); })
-    .catch(function(e){ if(b) b.disabled = false; if(m) m.innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
+  return tokenDrive().then(function(){ if(m) m.innerHTML = '<span class="giro"></span>Criando a pasta "Progressão (Aula por IA)" no seu Drive…'; return drvPasta('Progressão (Aula por IA)', 'root'); })
+    .then(function(p){ return api('progDriveProprio', {pastaId: p.id}).then(function(r){ R = r; R.pastaDriveUrl = p.webViewLink; desenhar(); return ''; }); })
+    .catch(function(e){ if(b) b.disabled = false; if(m) m.innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; return e.message || 'Não deu para conectar.'; });
 }
 function htmlDrive(){
   if(!R || R.admin) return '';
@@ -2115,6 +2134,6 @@ abrir();
 <script src="cabecalho.js?v=8"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=11"></script>
-<script src="ajudar.js?v=2"></script>
+<script src="ajudar.js?v=3"></script>
 </body>
 </html>
