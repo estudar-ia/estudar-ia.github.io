@@ -211,19 +211,26 @@
     if (e.admin) h += '<div class="aj-adm">Só você vê: <button type="button" class="aj-lk" data-ajp="testar">🧪 testar "Preparar minha conta"</button> · <button type="button" class="aj-lk" data-ajp="quem">quem pode usar</button></div>';
     return h;
   }
-  // ---------- "📊 Fazer minha progressão" (etapa 3): as telas ficam em fazer-progressao.js, só na página da Progressão ----------
-  var GUIA = false, PASSOS_GUIA = { periodo: 'no período', docs: 'nos documentos', duvidas: 'nas dúvidas', falta: 'no que falta', pontos: 'nos pontos', pacote: 'no pacote', envio: 'na assinatura' };
-  function htmlGuia(classe) {
-    var e = EST_PREP, g = e && e.guia; if (!e || !e.liberado || !e.prog) return '';
-    return '<div class="' + classe + '"><b>📊 ' + (g ? 'A sua progressão parou ' + (PASSOS_GUIA[g.passo] || 'no meio') + '.' : 'Quer que eu faça a sua progressão?') + '</b>' + (g ? (g.esperam ? ' ' + (g.esperam === 1 ? '1 documento espera' : g.esperam + ' documentos esperam') + ' a sua resposta.' : '') : ' Você entrega os documentos; eu leio, pergunto o que faltar, lanço e monto o pacote.') +
-      '<div class="aj-bts"><button type="button" class="' + (g ? 'aj-b1' : 'aj-b2') + '" data-ajp="guia">' + (g ? 'Continuar' : 'Fazer minha progressão') + '</button></div></div>';
+  // ---------- "📊 Fazer minha progressão" (etapa 3) e "📋 Fazer plano e relatório" (etapa 4): as telas ficam em fazer-progressao.js
+  // e fazer-anual.js, só na página da Progressão. GUIA = '' | 'prog' | 'anual' ----------
+  var PASSOS_ANUAL = { relatorio: 'no relatório', plano: 'no plano', textos: 'nos textos', pecas: 'nos documentos', envio: 'no envio à chefia' };
+  var GUIA = '', PASSOS_GUIA = { periodo: 'no período', docs: 'nos documentos', duvidas: 'nas dúvidas', falta: 'no que falta', pontos: 'nos pontos', pacote: 'no pacote', envio: 'na assinatura' };
+  function htmlGuia(classe, so) {   // so = só o que está em andamento (aba Avisos): 'prog', 'anual' ou nada = os dois
+    var e = EST_PREP, g, n, h = ''; if (!e || !e.liberado || !e.prog) return ''; g = e.guia; n = e.guiaAnual;
+    var cartao = function (t, b) { return '<div class="' + classe + '">' + t + '<div class="aj-bts">' + b + '</div></div>'; }, b = function (a, t, c) { return '<button type="button" class="' + c + '" data-ajp="' + a + '">' + t + '</button>'; };
+    if (g && so !== 'anual') h += cartao('<b>📊 A sua progressão parou ' + (PASSOS_GUIA[g.passo] || 'no meio') + '.</b>' + (g.esperam ? ' ' + (g.esperam === 1 ? '1 documento espera' : g.esperam + ' documentos esperam') + ' a sua resposta.' : ''), b('guia', 'Continuar', 'aj-b1'));
+    if (n && so !== 'prog') h += cartao('<b>📋 O relatório ' + esc(n.ano) + ' e o plano ' + (Number(n.ano) + 1) + ' pararam ' + (PASSOS_ANUAL[n.passo] || 'no meio') + '.</b>', b('guiaAnual', 'Continuar', 'aj-b1'));
+    if (!so && (!g || !n)) h += cartao('<b>Quer que eu faça por você?</b> Você responde uma pergunta por vez e autoriza; eu preencho e monto os documentos.', (g ? '' : b('guia', '📊 Fazer minha progressão', 'aj-b2')) + (n ? '' : b('guiaAnual', '📋 Fazer plano e relatório', 'aj-b2')));
+    return h;
   }
-  function abrirGuia() {
-    if (EST_PREP && EST_PREP.faltam.length) { P = { teste: false, feito: {}, pular: {}, resp: {}, rad: false, corrigir: '', msg: '<b>Antes, falta preparar a sua conta.</b> Depois começo a progressão.', guia: true }; return avancar(); }
-    if (!naProgressao() || !window.FazerProgressao) { gravarS('aj_guia', '1'); gravarS('aj_aberto', '1'); location.href = 'progressao.html'; return; }
-    P = null; guardarP(); GUIA = true; gravarS('aj_guia', '1'); desenhar(); window.FazerProgressao.abrir($('ajPrep'), fecharGuia);
+  function telaGuia(q) { return q === 'anual' ? window.FazerAnual : window.FazerProgressao; }
+  function abrirGuia(q) {
+    q = q === 'anual' ? 'anual' : 'prog';
+    if (EST_PREP && EST_PREP.faltam.length) { P = { teste: false, feito: {}, pular: {}, resp: {}, rad: false, corrigir: '', msg: '<b>Antes, falta preparar a sua conta.</b> Depois começo ' + (q === 'anual' ? 'o plano e o relatório.' : 'a progressão.'), guia: q }; return avancar(); }
+    if (!naProgressao() || !telaGuia(q)) { gravarS('aj_guia', q); gravarS('aj_aberto', '1'); location.href = 'progressao.html'; return; }
+    P = null; guardarP(); GUIA = q; gravarS('aj_guia', q); desenhar(); telaGuia(q).abrir($('ajPrep'), fecharGuia);
   }
-  function fecharGuia() { GUIA = false; gravarS('aj_guia', null); window.FazerProgressao.fechar(); desenhar(); carregarEst().catch(function () {}); }
+  function fecharGuia() { var q = GUIA; GUIA = ''; gravarS('aj_guia', null); telaGuia(q).fechar(); desenhar(); carregarEst().catch(function () {}); }
   function passos() { var e = EST_PREP, l = ['chave']; if (e.prog) l.push('drive', 'perfil'); return l; }
   function pronto(p) { return P.teste ? !!P.feito[p] : EST_PREP.faltam.indexOf(p) === -1; }
   function comecar(teste) {
@@ -298,11 +305,11 @@
     else t = '<b>🎉 Tudo pronto!</b> A sua conta está preparada.' + (per ? '<br>O seu período vai de <b>' + esc(per.inicio) + '</b> a <b>' + esc(per.solicitacao) + '</b>' + (per.diasFaltam > 0 ? ': você pode pedir a progressão em <b>' + per.diasFaltam + ' dias</b>.' : '. Você <b>já pode pedir</b> a progressão.') : '');
     if (!P.teste && !EST_PREP.prog) t += '<br><span class="aj-cinza">A parte da progressão ainda não foi liberada para você. Peça ao administrador.</span>';
     var gp = !P.teste && !falta.length && EST_PREP.prog;
-    return bolha(t) + '<div class="aj-bts">' + (gp ? '<button type="button" class="aj-b1" data-ajp="guia">📊 Fazer minha progressão</button>' : '') + '<button type="button" class="' + (gp ? 'aj-b2' : 'aj-b1') + '" data-ajp="sair">Concluir</button></div>';
+    return bolha(t) + '<div class="aj-bts">' + (gp ? P.guia === 'anual' ? '<button type="button" class="aj-b1" data-ajp="guiaAnual">📋 Fazer plano e relatório</button>' : '<button type="button" class="aj-b1" data-ajp="guia">📊 Fazer minha progressão</button>' : '') + '<button type="button" class="' + (gp ? 'aj-b2' : 'aj-b1') + '" data-ajp="sair">Concluir</button></div>';
   }
   function htmlQuem() {
     var e = EST_PREP, todos = (e.liberados || []).indexOf('todos') !== -1;
-    return bolha('<b>Quem pode usar o "Preparar minha conta" e o "Fazer minha progressão"</b><br><span class="aj-cinza">Você sempre pode. Marque os professores que vão testar e depois libere para todos.</span>') +
+    return bolha('<b>Quem pode usar o "Preparar minha conta", o "Fazer minha progressão" e o "Fazer plano e relatório"</b><br><span class="aj-cinza">Você sempre pode. Marque os professores que vão testar e depois libere para todos.</span>') +
       '<div class="aj-quem"><label><input type="checkbox" data-ajlib="todos"' + (todos ? ' checked' : '') + '> <b>Todos os professores</b></label>' +
       (e.professores || []).map(function (p) { return '<label><input type="checkbox" data-ajlib="' + esc(p.id) + '"' + (todos || e.liberados.indexOf(p.id) !== -1 ? ' checked' : '') + '> ' + esc(p.nome) + '</label>'; }).join('') + '</div>' +
       '<div class="aj-erro" id="ajpErro"></div><div class="aj-bts"><button type="button" class="aj-b1" data-ajp="liberar">Salvar</button></div>';
@@ -313,7 +320,7 @@
     b.style.display = on ? 'flex' : 'none';
     ['ajLista', 'ajPe', 'ajIdeias', 'ajAbas'].forEach(function (i) { $(i).style.display = on ? 'none' : i === 'ajAbas' ? 'flex' : ''; });
     if (!on) return false;
-    if (GUIA) return true;   // o conteúdo é do fazer-progressao.js
+    if (GUIA) return true;   // o conteúdo é do fazer-progressao.js ou do fazer-anual.js
     b.innerHTML = '<button type="button" class="aj-lk aj-volta" data-ajp="sair">← voltar à conversa</button>' + (P.passo === 'quem' ? htmlQuem() : htmlPrep());
     b.scrollTop = 0;
     var v = $('ajpV'); if (v && document.documentElement.clientWidth >= 640) v.focus();
@@ -343,7 +350,8 @@
     }).then(function () { P.rad = true; P.msg = EST_PREP.faltaPerfil.length ? '✓ Li a sua RAD e completei o perfil. Só falta o que ela não tinha.' : '✓ Li a sua RAD e completei todo o perfil.'; avancar(); }).catch(falhou);
   }
   function acaoPrep(a) {
-    if (a === 'guia') return abrirGuia();
+    if (a === 'guia') return abrirGuia('prog');
+    if (a === 'guiaAnual') return abrirGuia('anual');
     if (a === 'comecar') return comecar(false);
     if (a === 'testar') return comecar(true);
     if (a === 'quem') { P = { passo: 'quem', feito: {}, pular: {}, resp: {} }; desenhar(); return; }
@@ -429,7 +437,7 @@
     if (!a) return '<p class="aj-pensando">' + (S.avsErro ? '' : 'Conferindo as datas…') + '</p>' + erroAvs();
     var h = erroAvs();
     if (EST_PREP && EST_PREP.liberado && EST_PREP.faltam.length) h += '<div class="aj-av aj-av1"><b>Em andamento: preparar a sua conta</b><div>Falta ' + EST_PREP.faltam.length + ' de ' + passos().length + '.</div><div class="aj-bts"><button type="button" class="aj-b1" data-ajp="comecar">Continuar</button></div></div>';
-    if (EST_PREP && EST_PREP.guia && !a.agora.some(function (i) { return i.tipo === 'guia'; })) h += htmlGuia('aj-av aj-av1');
+    [['prog', 'guia'], ['anual', 'guia_anual']].forEach(function (q) { if (EST_PREP && !a.agora.some(function (i) { return i.tipo === q[1]; })) h += htmlGuia('aj-av aj-av1', q[0]); });
     h += a.agora.length ? a.agora.map(function (i) { return htmlAv(i, 'agora'); }).join('') : '<div class="aj-intro"><b>Nenhum prazo chegando.</b><br>Eu acompanho provas, correções, pedidos de vista, o fim do semestre, as defesas e a progressão. Você também pode criar os seus lembretes.</div>';
     h += htmlLemb() + sec('Mais adiante', a.futuros, 'futuros', !a.agora.length) + sec('Adiados', a.adiados, 'adiados');
     if (a.resolvidos.length) h += '<details class="aj-sec"><summary>Resolvidos (' + a.resolvidos.length + ')</summary>' + a.resolvidos.map(function (r) { return '<div class="aj-linha"><span>✓ ' + esc(r.titulo) + ' <span class="aj-cinza">' + esc(r.em) + '</span></span>' + ba('voltar', r.chave, 'Voltar') + '</div>'; }).join('') + '</details>';
@@ -614,12 +622,13 @@
       if (!s) { deNovo(); return; }
       if (s.logado === false || !s.professor || ehProf) return;
       ehProf = true; criarBotao();
-      setInterval(function () { var ok = permitido(); visivel(ok); if (ok) posicionar(); if (ok && S.irGuia && EST_PREP) { S.irGuia = false; if (EST_PREP.liberado && EST_PREP.prog) { abrir(); abrirGuia(); } } if (ok && S.irAvisos) { S.irAvisos = false; if (P) { P = null; guardarP(); } abrir(); mudarModo('avisos'); } }, 1200);
+      setInterval(function () { var ok = permitido(); visivel(ok); if (ok) posicionar(); if (ok && S.irGuia && EST_PREP) { var qg = S.irGuia; S.irGuia = ''; if (EST_PREP.liberado && EST_PREP.prog) { abrir(); abrirGuia(qg); } } if (ok && S.irAvisos) { S.irAvisos = false; if (P) { P = null; guardarP(); } abrir(); mudarModo('avisos'); } }, 1200);
       visivel(permitido());
       retomarPrep(); retomarProj();
       carregarAvs().catch(function () {});   // sem rede, o número vermelho só não aparece
       if (/[?&]ajuda=avisos/.test(location.search)) { S.irAvisos = true; try { history.replaceState(null, '', location.pathname); } catch (e) { /* segue */ } }   // veio do aviso no celular
-      if (/[?&]guia=1/.test(location.search) || (lerS('aj_guia') === '1' && lerS('aj_aberto') === '1' && naProgressao())) { S.irGuia = true; if (/[?&]guia=1/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) { /* segue */ } }
+      var ug = (location.search.match(/[?&]guia=(1|anual)/) || [])[1], sg = lerS('aj_guia');   // veio do aviso, ou recarregou a página no meio
+      if (ug || (sg && lerS('aj_aberto') === '1' && naProgressao())) { S.irGuia = (ug || sg) === 'anual' ? 'anual' : 'prog'; if (ug) try { history.replaceState(null, '', location.pathname); } catch (e) { /* segue */ } }
       if (S.irGuia || lerS('aj_prep_ok') !== '1') carregarEst().catch(function () {});   // o número vermelho no botão
       if (lerS('aj_aberto') === '1' && permitido()) abrir();   // estava aberto na página anterior: continua aberto
     }).catch(deNovo);

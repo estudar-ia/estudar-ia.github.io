@@ -7,7 +7,7 @@
    Os arquivos escolhidos e ainda não lidos ficam neste navegador (IndexedDB) até a leitura.
    ===================================================================== */
 (function () {
-  var V = null, caixa = null, sairGuia = null;
+  var V = null, caixa = null, sairGuia = null, volta = '';
   var lendo = null, lancando = null, montando = null, parar = false, espera = '', erroG = '', recado = '';
   var editar = '', verAntes = false, formPeriodo = false, adiadas = {}, pularPac = {}, montado = null, confere = null, restam = 0, filaErro = {}, assinatura = '';
   var PASSOS = [['periodo', 'Período'], ['docs', 'Documentos'], ['duvidas', 'Dúvidas'], ['falta', 'O que falta'], ['pontos', 'Pontos'], ['pacote', 'Pacote'], ['envio', 'Assinatura']];
@@ -210,7 +210,7 @@
   function htmlFim() { return bol('<b>🎉 Processo montado.</b> Se a CCO pedir correção, registre no quadro "Andamento com a CCO", na página.') + bts(bt('ir', 'Voltar ao pacote', 'aj-b2', 'pacote'), bt('recomecar', 'Começar outra progressão', 'aj-b2')) + listas(); }
 
   function desenhar() {
-    if (!caixa) return; var y = caixa.scrollTop, mesma = caixa.dataset.gtela === (passo() + editar), h = '<button type="button" class="aj-lk aj-volta" data-g="sair">← voltar à conversa</button>';
+    if (!caixa) return; var y = caixa.scrollTop, mesma = caixa.dataset.gtela === (passo() + editar), h = '<button type="button" class="aj-lk aj-volta" data-g="sair">' + (volta || '← voltar à conversa') + '</button>';
     if (!V || !R) h += '<p class="aj-pensando">' + (erroG ? '' : 'Abrindo a sua progressão…') + '</p>' + (erroG ? '<div class="aj-erro">' + esc(erroG) + '</div>' + bts(bt('tentar', 'Tentar de novo')) : '');
     else {
       h += (R.simulando ? '<div class="aj-teste">🧪 Simulação: ' + esc(R.simulando) + '. Nada vai para a sua progressão.</div>' : '') + pilulas() + (recado ? bol(recado) : '');
@@ -407,19 +407,20 @@
     erroG = ''; desenhar(); var t = 0;
     (function esperar() {   // a página ainda pode estar carregando os dados da progressão
       if (!R && t++ < 60) return setTimeout(esperar, 500); if (!R) return falha(new Error('A página da Progressão não carregou. Recarregue e tente de novo.'));
-      chama('progGuiaAbrir').then(function (v) { V = v; if (V.estado.ciclo !== V.ciclo) V.estado.passo = 'periodo'; return contarFila(); }).then(function () { if (proprio()) carregarGis().catch(function () {}); desenhar(); }).catch(falha);
+      chama('progGuiaAbrir').then(function (v) { V = v; if (V.estado.ciclo !== V.ciclo) V.estado.passo = 'periodo'; else if (volta) V.estado.passo = 'docs'; return contarFila(); }).then(function () { if (proprio()) carregarGis().catch(function () {}); desenhar(); }).catch(falha);
     })();
   }
   // depois de assinar ou enviar na página, o passo Assinatura se atualiza sozinho
   setInterval(function () { if (!caixa || !V || passo() !== 'envio' || !PAC || espera) return; var s = (PAC.arquivos || []).map(function (a) { return a.nome + a.em; }).join('|'); if (s !== assinatura) { assinatura = s; desenhar(); } }, 2000);
 
   window.FazerProgressao = {
-    abrir: function (box, sair) {
-      sairGuia = sair; if (caixa !== box) { caixa = box; box.addEventListener('click', clique); }
+    abrir: function (box, sair, textoVolta) {   // textoVolta: aberto de dentro do plano e relatório, direto nos documentos
+      sairGuia = sair; volta = textoVolta || ''; if (caixa !== box) { caixa = box; box.addEventListener('click', clique); }
       if (typeof ABA !== 'undefined' && ABA !== 'prog') trocarAba('prog');
-      if (V) desenhar(); else carregar();
+      if (volta && V && V.estado.ciclo === V.ciclo) ir('docs'); else if (V) desenhar(); else carregar();
     },
     fechar: function () { if (caixa) { caixa.removeEventListener('click', clique); caixa = null; } },
-    _faltas: faltas
+    _faltas: faltas,
+    ui: { el: el, n1: n1, bol: bol, bt: bt, bts: bts, inp: inp, val: val, mostrar: mostrar }   // as mesmas peças de tela no fazer-anual.js
   };
 })();

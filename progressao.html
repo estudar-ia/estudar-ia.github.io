@@ -905,7 +905,7 @@ var CAMPUS_NOME = {VA: 'valença', MA: 'maracanã', MG: 'maria da graça', NI: '
 function abrirAnual(ano){
   if(ano) ANO_SEL = ano;
   $('corpo').innerHTML = '<div class="caixa"><p class="carregando"><span class="giro"></span>Juntando o que você já tem do ano letivo…</p></div>';
-  apiAn('progAnualAbrir', {ano: ANO_SEL}).then(function(r){ AN = r; ANO_SEL = r.ano; if(ABA === 'ppa') desenharAnual(); }).catch(function(e){ if(ABA === 'ppa') $('corpo').innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; });
+  return apiAn('progAnualAbrir', {ano: ANO_SEL}).then(function(r){ AN = r; ANO_SEL = r.ano; if(ABA === 'ppa') desenharAnual(); return r; }).catch(function(e){ if(ABA === 'ppa') $('corpo').innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; });
 }
 function nomeChave(k){ var c = AN.catalogo; if(k === 'doc') return 'Docência'; if(/^ori_/.test(k)) return (c.orient[k.slice(4)] || ['Orientação'])[0]; return (c.itens[k] || c.cargos[k] || [k, k])[c.itens[k] ? 1 : 0]; }
 function descItem(it){ var d = it.dados || {};
@@ -978,6 +978,22 @@ function desenharAnual(){
   $('corpo').innerHTML = h;
   ligarAnual();
 }
+function anoPelaIAAnual(sem){   // até 12 itens sem data por vez; no Drive próprio, o navegador baixa e manda
+  var r = AN, arqs = {}; sem.forEach(function(it){ arqs[it.arquivoId] = it.arquivoNome || it.documento || 'documento'; });
+  return (r.proprio ? Promise.all(Object.keys(arqs).map(function(id){ return drvBaixar(id).then(function(a){ return {id: id, nome: arqs[id], dados: bytesParaB64(a.bytes), mime: a.mime}; }).catch(function(){ return null; }); })).then(function(l){ return l.filter(Boolean); }) : Promise.resolve([]))
+    .then(function(lista){ return apiAn('progAnualAnoIA', {ano: r.ano, ids: sem.map(function(it){ return it.id; }), arquivos: lista}); });
+}
+function lerPlanoAnterior(f){   // folha de rosto (.docx) do plano que o docente entregou → os 21 textos da coluna "Previsto"
+  return carregarJSZip().then(function(){ return JSZip.loadAsync(f); }).then(function(z){ return z.file('word/document.xml').async('string'); }).then(function(x){
+    var rows = x.match(/<w:tr[ >][\s\S]*?<\/w:tr>/g) || [], ant = [];
+    for(var i = 6; i <= 26; i++){ var cs = (rows[i] || '').match(/<w:tc>[\s\S]*?<\/w:tc>/g) || []; var c = cs[2] || cs[cs.length - 1] || '';
+      ant.push(c.split('</w:p>').map(function(p){ return (p.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map(function(t){ return t.replace(/<[^>]+>/g, ''); }).join(''); }).filter(function(t){ return t.trim() && !/^insira o texto\.?$/i.test(t.trim()); }).join('\n')
+        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')); }
+    return ant; });
+}
+function comprovantesAnual(msg){ var r = AN; return montarComprovantes(msg, {ano: r.ano, discId: (discAnexado(r) || {}).id,
+  carregar: function(){ return apiAn('progAnualComprovantes', {ano: r.ano}).then(function(x){ return x.comprovantes; }); },
+  salvar: function(b64, inc){ return apiAn('progAnualSalvarArq', {ano: r.ano, nome: 'Comprovantes relatório ' + r.ano + '.pdf', dados: b64, mime: 'application/pdf', incluidos: inc}); } }); }
 function coletarTextosAnual(){ var g = function(k){ var o = []; document.querySelectorAll('[data-' + k + ']').forEach(function(t){ o[Number(t.getAttribute('data-' + k))] = t.value; }); return o; };
   return {planoAnterior: g('anant'), textosRa: g('anra'), textosPpa: g('anppa'), obsRa: $('anObsRa').value, obsPpa: $('anObsPpa').value}; }
 function coletarEmailAnual(){ return {para: $('anPara').value.trim(), assunto: $('anAssunto').value, corpo: $('anCorpo').value}; }
@@ -990,10 +1006,7 @@ function ligarAnual(){
   document.querySelectorAll('[data-anano]').forEach(function(x){ x.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); }); x.addEventListener('change', function(){ var v = x.value.trim(); if(!/^\d{4}$/.test(v)) return; x.disabled = true; apiAn('progAnualDataItem', {ano: r.ano, id: x.dataset.anano, anoItem: v}).then(feito).catch(function(e){ alert(e.message); x.disabled = false; }); }); });
   if($('anAnoIA')) $('anAnoIA').addEventListener('click', function(){ var b = this; b.disabled = true; var sem = r.ra.itens.filter(function(it){ return it.noAno === 'sem' && it.arquivoId; }).slice(0, 12);
     $('anAnoMsg').innerHTML = '<span class="giro"></span>A IA está lendo ' + sem.length + ' documento(s) para achar o ano de publicação… (uns 10 s cada)';
-    var arqs = {}; sem.forEach(function(it){ arqs[it.arquivoId] = it.arquivoNome || it.documento || 'documento'; });
-    (r.proprio ? Promise.all(Object.keys(arqs).map(function(id){ return drvBaixar(id).then(function(a){ return {id: id, nome: arqs[id], dados: bytesParaB64(a.bytes), mime: a.mime}; }).catch(function(){ return null; }); })).then(function(l){ return l.filter(Boolean); }) : Promise.resolve([]))
-      .then(function(lista){ return apiAn('progAnualAnoIA', {ano: r.ano, ids: sem.map(function(it){ return it.id; }), arquivos: lista}); })
-      .then(function(x){ feito(x); $('anAnoMsg').innerHTML = '<span class="ok">✓ Ano encontrado em ' + x.anosLidos + ' de ' + x.anosPedidos + ' item(ns).</span> Os que não são de ' + x.ano + ' saíram da lista.'; }).catch(function(e){ b.disabled = false; $('anAnoMsg').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; }); });
+    anoPelaIAAnual(sem).then(function(x){ feito(x); $('anAnoMsg').innerHTML = '<span class="ok">✓ Ano encontrado em ' + x.anosLidos + ' de ' + x.anosPedidos + ' item(ns).</span> Os que não são de ' + x.ano + ' saíram da lista.'; }).catch(function(e){ b.disabled = false; $('anAnoMsg').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; }); });
   $('anIrEnviar').addEventListener('click', function(){ trocarAba('prog'); setTimeout(function(){ var h2 = Array.prototype.slice.call(document.querySelectorAll('#corpo h2')).filter(function(x){ return /Enviar comprovante/.test(x.textContent); })[0]; if(h2) h2.scrollIntoView({behavior: 'smooth'}); }, 1200); });
   // plano
   $('anSugerir').addEventListener('click', function(){ if(r.ppa.itens.length && !confirm('Refazer a sugestão? O que veio da sugestão anterior é trocado; o que você acrescentou à mão fica.')) return; this.disabled = true; this.innerHTML = '<span class="giro"></span>Montando…'; apiAn('progAnualSugerirPlano', {ano: r.ano}).then(feito).catch(function(e){ alert(e.message); abrirAnual(); }); });
@@ -1021,11 +1034,7 @@ function ligarAnual(){
   if($('anMaisOutro')) $('anMaisOutro').addEventListener('click', function(){ novo('outro'); });
   // textos
   $('anPlanoAnt').addEventListener('change', function(){ var f = this.files[0]; if(!f) return; ocupado('anIAmsg', 'Lendo a folha do plano anterior…');
-    carregarJSZip().then(function(){ return JSZip.loadAsync(f); }).then(function(z){ return z.file('word/document.xml').async('string'); }).then(function(x){
-      var rows = x.match(/<w:tr[ >][\s\S]*?<\/w:tr>/g) || [], ant = [];
-      for(var i = 6; i <= 26; i++){ var cs = (rows[i] || '').match(/<w:tc>[\s\S]*?<\/w:tc>/g) || []; var c = cs[2] || cs[cs.length - 1] || '';
-        ant.push(c.split('</w:p>').map(function(p){ return (p.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map(function(t){ return t.replace(/<[^>]+>/g, ''); }).join(''); }).filter(function(t){ return t.trim() && !/^insira o texto\.?$/i.test(t.trim()); }).join('\n')
-          .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')); }
+    lerPlanoAnterior(f).then(function(ant){
       document.querySelectorAll('[data-anant]').forEach(function(t){ t.value = ant[Number(t.dataset.anant)] || ''; });
       return apiAn('progAnualSalvar', {ano: r.ano, dados: {planoAnterior: ant}}); }).then(function(x){ AN = x; $('anIAmsg').innerHTML = '<span class="ok">✓ Plano de ' + r.ano + ' copiado para a coluna "Previsto".</span>'; }).catch(erro('anIAmsg')); });
   $('anIA').addEventListener('click', function(){ this.disabled = true; var t0 = Date.now(), tic = setInterval(function(){ if(!$('anIAmsg')) return clearInterval(tic); ocupado('anIAmsg', 'A IA está comparando o previsto com o realizado e escrevendo… ' + Math.round((Date.now() - t0) / 1000) + ' s'); }, 1000);
@@ -1039,9 +1048,7 @@ function ligarAnual(){
   $('anDiscArq').addEventListener('change', function(){ var f = this.files[0]; if(!f) return; if(!/pdf/i.test(f.type || f.name)){ $('anDiscInfo').innerHTML = '<span class="erro">Envie um PDF.</span>'; return; }
     $('anDiscInfo').innerHTML = '<span class="giro"></span>Guardando na pasta de ' + r.ano + '…';
     lerArquivo(f).then(function(b64){ return apiAn('progAnualSalvarArq', {ano: r.ano, nome: 'Comprovante de disciplinas ' + r.ano + '.pdf', dados: b64, mime: 'application/pdf'}); }).then(feito).catch(function(e){ $('anDiscInfo').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; }); });
-  $('anComp').addEventListener('click', function(){ this.disabled = true; montarComprovantes(msg, {ano: r.ano, discId: (discAnexado(r) || {}).id,
-    carregar: function(){ return apiAn('progAnualComprovantes', {ano: r.ano}).then(function(x){ return x.comprovantes; }); },
-    salvar: function(b64, inc){ return apiAn('progAnualSalvarArq', {ano: r.ano, nome: 'Comprovantes relatório ' + r.ano + '.pdf', dados: b64, mime: 'application/pdf', incluidos: inc}); } }).then(function(){ abrirAnual(); }).catch(erro('anDocMsg')); });
+  $('anComp').addEventListener('click', function(){ this.disabled = true; comprovantesAnual(msg).then(function(){ abrirAnual(); }).catch(erro('anDocMsg')); });
   // e-mail
   $('anConferir').addEventListener('click', conferirAnual);
   $('anSalvarEmail').addEventListener('click', function(){ this.disabled = true; apiAn('progAnualSalvar', {ano: r.ano, dados: coletarEmailAnual()}).then(function(x){ feito(x); $('anEmailMsg').textContent = 'Salvo.'; }).catch(erro('anEmailMsg')); });
@@ -1867,7 +1874,7 @@ function hojeCCO(){ var d = new Date(); return ('0' + d.getDate()).slice(-2) + '
 function trocarAba(a){
   ABA = a;
   document.querySelectorAll('.abas button[data-aba]').forEach(function(b){ var on = b.dataset.aba === a; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('sec', !on); });
-  if(a === 'cco') abrirCCO(); else if(a === 'ppa') abrirAnual(); else if(R) desenhar(); else abrir();
+  if(a === 'cco') abrirCCO(); else if(a === 'ppa') return abrirAnual(); else if(R) desenhar(); else abrir();
 }
 function ligarV197(){
   if($('btVarredura')) $('btVarredura').addEventListener('click', varredura);
@@ -1937,12 +1944,12 @@ function conferir(){
 function conferirAnual(){
   var box = $('anConfBox'), bt = $('anConferir'), ano = AN.ano; bt.disabled = true;
   box.innerHTML = '<p class="carregando"><span class="giro"></span>1/2 · Conferindo as regras, as RADs e as folhas; a IA confere cada item com o PDF dos comprovantes… (1 a 3 min)</p>';
-  apiAn('progAnualConferir', {ano: ano, etapa: 1}).then(function(r1){
-    if(r1.semIA){ box.innerHTML = htmlConferencia(r1); bt.disabled = false; return; }
+  return apiAn('progAnualConferir', {ano: ano, etapa: 1}).then(function(r1){   // devolve o relatório para o assistente
+    if(r1.semIA){ box.innerHTML = htmlConferencia(r1); bt.disabled = false; return r1; }
     var n = (r1.r1.linhas || []).filter(function(l){ return l.situacao !== 'ok'; }).length;
     box.innerHTML = '<p class="carregando"><span class="giro"></span>2/2 · Segunda verificação: conferindo de novo ' + (n ? 'os ' + n + ' ponto(s) levantados' : 'o resultado') + '…</p>';
     return apiAn('progAnualConferir', {ano: ano, etapa: 2}).then(function(rel){ box.innerHTML = htmlConferencia(rel); bt.disabled = false;
-      if(rel.docx && AN.proprio) pastaAnualDrv(AN).then(function(p){ return drvSalvar(p.id, 'Conferência relatório ' + ano + ' e plano ' + (ano + 1) + ' (Aula por IA).docx', rel.docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }).catch(function(){}); });
+      if(rel.docx && AN.proprio) pastaAnualDrv(AN).then(function(p){ return drvSalvar(p.id, 'Conferência relatório ' + ano + ' e plano ' + (ano + 1) + ' (Aula por IA).docx', rel.docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }).catch(function(){}); return rel; });
   }).catch(function(e){ box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; bt.disabled = false; });
 }
 function htmlConferencia(r){
@@ -2135,7 +2142,8 @@ abrir();
 <script src="cabecalho.js?v=8"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=12"></script>
-<script src="fazer-progressao.js?v=1"></script>
-<script src="ajudar.js?v=6"></script>
+<script src="fazer-progressao.js?v=2"></script>
+<script src="fazer-anual.js?v=1"></script>
+<script src="ajudar.js?v=7"></script>
 </body>
 </html>
