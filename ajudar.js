@@ -64,7 +64,7 @@
       '.aj-pensando{align-self:flex-start;font-size:13px;color:#6b7280;font-style:italic}' +
       '#ajSelo{display:inline-block;min-width:19px;height:19px;line-height:19px;margin-left:7px;padding:0 5px;border-radius:999px;background:#d92d20;color:#fff;font-size:12px;text-align:center;box-sizing:border-box}' +
       '#ajPrep{flex:1;overflow-y:auto;padding:12px;flex-direction:column;gap:10px;display:none}' +
-      '.aj-conv{background:#e8eefc;color:#0E2A5C;font-size:14px;padding:10px 12px;border-bottom:1px solid #c9d6f5}.aj-adm{font-size:12.5px;color:#6b7280;padding:5px 12px;border-bottom:1px solid #e5e7eb}' +
+      '.aj-conv{background:#e8eefc;color:#0E2A5C;font-size:14px;padding:10px 12px;border-bottom:1px solid #c9d6f5}.aj-fazer>summary{cursor:pointer;list-style:none;position:relative;padding-right:30px}.aj-fazer>summary::-webkit-details-marker{display:none}.aj-fazer .aj-seta{position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:30px;line-height:1;color:#17389C;transition:transform .2s}.aj-fazer[open] .aj-seta{transform:translateY(-50%) rotate(180deg)}.aj-fz-t{font-size:13px}.aj-adm{font-size:12.5px;color:#6b7280;padding:5px 12px;border-bottom:1px solid #e5e7eb}' +
       '#ajPainel .aj-b1,#ajPainel .aj-b2{display:inline-block;box-sizing:border-box;margin:0;border-radius:10px;padding:10px 14px;font-size:14.5px;font-weight:bold;cursor:pointer;text-decoration:none;text-align:center;line-height:1.3}' +
       '#ajPainel .aj-b1{border:1.5px solid #17389C;background:#17389C;color:#fff}#ajPainel .aj-b2{border:1.5px solid #17389C;background:#fff;color:#17389C}#ajPainel .aj-sel{background:#e8eefc}#ajPainel button:disabled{opacity:.55}' +
       '#ajPainel .aj-lk{border:0;background:none;color:#17389C;font-size:inherit;text-decoration:underline;cursor:pointer;padding:3px 0;margin:0}.aj-volta{align-self:flex-start;font-size:13.5px}' +
@@ -235,7 +235,8 @@
     if (g && (!so || so === 'prog')) h += cartao('<b>📊 A sua progressão parou ' + (PASSOS_GUIA[g.passo] || 'no meio') + '.</b>' + (g.esperam ? ' ' + (g.esperam === 1 ? '1 documento espera' : g.esperam + ' documentos esperam') + ' a sua resposta.' : ''), b('guia', 'Continuar', 'aj-b1'));
     if (n && (!so || so === 'anual')) h += cartao('<b>📋 O relatório ' + esc(n.ano) + ' e o plano ' + (Number(n.ano) + 1) + ' pararam ' + (PASSOS_ANUAL[n.passo] || 'no meio') + '.</b>', b('guiaAnual', 'Continuar', 'aj-b1'));
     var novo = (m || off('turmas') ? '' : b('guiaTurmas', '📚 Cuidar das minhas turmas', 'aj-b2')) + (!e.prog || g || off('prog') ? '' : b('guia', '📊 Fazer minha progressão', 'aj-b2')) + (!e.prog || n || off('anual') ? '' : b('guiaAnual', '📋 Fazer plano e relatório', 'aj-b2'));
-    if (!so && novo) h += cartao('<b>Quer que eu faça por você?</b> Você responde uma pergunta por vez e autoriza; eu preencho e monto os documentos.', novo);
+    // 13/12/2026: fechado numa linha (com a seta) para não apertar a conversa; continua aberto se a tela for redesenhada
+    var ab = $('ajFazer'); if (!so && novo) h += '<details id="ajFazer" class="' + classe + ' aj-fazer"' + (ab && ab.open ? ' open' : '') + '><summary><b>Quer que eu faça por você?</b> <span class="aj-seta" aria-hidden="true">▾</span><br><span class="aj-fz-t">Você responde uma pergunta por vez e autoriza; eu preencho e monto os documentos.</span></summary><div class="aj-bts">' + novo + '</div></details>';
     return h;
   }
   function telaGuia(q) { return q === 'gestao' ? window.GestaoAssistente : q === 'turmas' ? window.FazerTurmas : q === 'anual' ? window.FazerAnual : window.FazerProgressao; }
