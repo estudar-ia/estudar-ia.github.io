@@ -4069,7 +4069,7 @@ function desenharInicioAula(pend){
     (d ? '<p style="margin:0;font-size:16px"><b>' + esc(d.nome) + ' · ' + esc(d.semestre) + '</b> <span class="aviso">(troque no quadro de disciplinas acima)</span></p>'
        : '<p class="aviso" style="margin:6px 0 0">Escolha a disciplina desta aula no <b>quadro de disciplinas acima</b> antes de iniciar a gravação.</p>') +
     (d && d.material_url ? '<p style="margin:8px 0 0"><a class="botaoLink" href="' + esc(d.material_url) + '" target="_blank" rel="noopener">📁 Pasta da disciplina no Drive</a></p>' : '') +
-    '<label class="rot" style="margin-top:14px">Duração</label><div class="chips">' + [1, 2].map(function(t){
+    '<label class="rot" style="margin-top:14px">Duração</label><div class="chips">' + [1, 2, 3, 4].map(function(t){
       return '<button type="button" class="chip" data-tempos="' + t + '" aria-pressed="' + (G.tempos === t) + '">' + t + ' tempo' + (t > 1 ? 's' : '') + ' · ' + (t * 50) + ' min</button>'; }).join('') + '</div>' +
     '<div class="convite" style="margin-top:16px">O navegador vai pedir permissão para usar o microfone' + (pip ? ' e abrir a <b>janelinha flutuante</b> no canto da tela.' : '. Este navegador não tem a janelinha flutuante: use o Chrome ou o Edge no computador para tê-la.') +
     ' A aba do app precisa ficar aberta durante a aula (pode ficar minimizada).</div>' +
@@ -4382,7 +4382,7 @@ function desenharGravando(){
     '<div class="erro oculto" id="avisoMic" role="alert"></div>' +
     '<label class="rot" for="selMic" style="margin-top:8px">Microfone <span id="micNome" class="oculto">' + esc(G.micNome || '') + '</span></label><select id="selMic"><option>' + esc(G.micNome || 'carregando…') + '</option></select>' +
     '<p class="aviso" style="margin:4px 0 0">Fale e veja se a barra se mexe. Se não mexer, escolha outra entrada nesta lista.</p>' +
-    '<div class="botoes"><button type="button" id="btLiberar">Liberar questões</button><button type="button" class="secundario" id="btPausa">Pausar</button>' +
+    '<div class="botoes"><button type="button" id="btLiberar">Liberar questões</button><button type="button" class="secundario" id="btPausa">⏸ Pausar (intervalo)</button>' +
     '<button type="button" class="secundario" id="btPip">Abrir janelinha</button><button type="button" class="secundario" id="btQR">QR code para os alunos</button><button type="button" class="escuro" id="btFim">Encerrar aula</button></div></div></div>';
   atualizarChamadaTitulo();
   $('aulaTopo').querySelectorAll('[data-pres]').forEach(function(c){
@@ -4393,7 +4393,7 @@ function desenharGravando(){
         .catch(function(e){ G.pres[id] = !v; c.checked = !v; c.parentNode.classList.toggle('on', !v); atualizarChamadaTitulo(); $('msgChamada').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
     });
   });
-  $('btLiberar').addEventListener('click', function(){ abrirCompositor('recente'); });
+  $('btLiberar').addEventListener('click', function(){ abrirCompositor(sobreAoVivo()); });
   $('btPausa').addEventListener('click', pausar);
   $('btPip').addEventListener('click', abrirPip);
   preencherMics($('selMic'));
@@ -4443,7 +4443,7 @@ function atualizarPainel(){
   set(document, 'trilhoMain', function(el){ el.innerHTML = t.html; });
   set(document, 'statusMain', function(el){ el.textContent = status; });
   set(document, 'pontoMain', function(el){ el.classList.toggle('pausado', !!G.pausado); });
-  set(document, 'btPausa', function(el){ el.textContent = G.pausado ? 'Continuar' : 'Pausar'; });
+  set(document, 'btPausa', function(el){ el.textContent = G.pausado ? '▶ Continuar' : '⏸ Pausar (intervalo)'; });
   set(document, 'btPip', function(el){ el.classList.toggle('oculto', !!G.pip || !('documentPictureInPicture' in window)); });
   if(G.pip){
     var d = G.pip.document;
@@ -4453,7 +4453,7 @@ function atualizarPainel(){
     set(d, 'pTxt', function(el){ el.textContent = G.discInfo.nome.split(' ')[0] + ' · aula ' + G.aula.numero + ' · ' + status; });
     set(d, 'pBlk', function(el){ el.innerHTML = t.html; });
     set(d, 'pDot', function(el){ el.className = 'dot' + (G.pausado ? ' pausado' : ''); });
-    set(d, 'pPausa', function(el){ el.textContent = G.pausado ? 'Continuar' : 'Pausar'; });
+    set(d, 'pPausa', function(el){ el.textContent = G.pausado ? '▶ Continuar' : '⏸ Pausar'; });
   }
 }
 
@@ -4479,7 +4479,7 @@ function abrirPip(){
       w.document.body.innerHTML = '<div class="b1"><span class="dot" id="pDot"></span><span class="clk" id="pClk">00:00:00</span><span class="vu"><b id="pVu"></b></span>' +
         '<span class="up" id="pUp">0/0</span><button class="tog" id="pTog" aria-expanded="false" aria-label="Mostrar controles">&#9650;</button></div>' +
         '<div class="more" id="pMore"><div class="s" id="pTxt"></div><div class="blk" id="pBlk"></div>' +
-        '<div class="bts"><button id="pPausa">Pausar</button><button class="q" id="pQ">Liberar questão</button><button id="pFim">Encerrar</button></div></div>';
+        '<div class="bts"><button id="pPausa" title="Pausar (intervalo): o intervalo não é gravado">⏸ Pausar</button><button class="q" id="pQ">Liberar questão</button><button id="pFim">Encerrar</button></div></div>';
       var d = w.document;
       d.getElementById('pTog').addEventListener('click', function(){
         var m = d.getElementById('pMore'), abrir = !m.classList.contains('aberto');
@@ -4487,7 +4487,7 @@ function abrirPip(){
         try{ w.resizeTo(abrir ? 290 : 250, abrir ? 125 : 42 + (w.outerHeight - w.innerHeight)); }catch(e){}
       });
       d.getElementById('pPausa').addEventListener('click', pausar);
-      d.getElementById('pQ').addEventListener('click', function(){ try{ window.focus(); }catch(e){} abrirAba('aula'); abrirCompositor('recente'); });
+      d.getElementById('pQ').addEventListener('click', function(){ try{ window.focus(); }catch(e){} abrirAba('aula'); abrirCompositor(sobreAoVivo()); });
       d.getElementById('pFim').addEventListener('click', function(){
         var b = this;
         if(b.dataset.conf !== '1'){ b.dataset.conf = '1'; b.textContent = 'Confirmar?'; setTimeout(function(){ b.dataset.conf = ''; b.textContent = 'Encerrar'; }, 5000); return; }
@@ -4636,13 +4636,15 @@ function testarGravacao(){
 /* ================= QUESTÕES ================= */
 var Q = {aula:null, cfg:null, propostas:[], poll:null};
 
+// liberar durante a gravação: em aula de 3 ou 4 tempos (várias rodadas), o padrão é "desde a última liberação"
+function sobreAoVivo(){ return ((G.aula && G.aula.tempos) || 2) >= 3 ? 'rodada' : 'recente'; }
 function abrirCompositor(sobre){
   var a = Q.aula || G.aula;
   if(!a){ return; }
   Q.aula = a;
   if(Q.poll){ clearInterval(Q.poll); Q.poll = null; }
   var d = discPorId(a.disciplinaId) || {qtd_fechadas:2, qtd_abertas:1, prazo_padrao:60, peso_fechadas:50};
-  Q.cfg = {fechadas: d.qtd_fechadas, abertas: d.qtd_abertas, prazo: sobre === 'recente' ? Math.min(10, d.prazo_padrao) : d.prazo_padrao, peso: d.peso_fechadas, sobre: sobre, orientacao: '',
+  Q.cfg = {fechadas: d.qtd_fechadas, abertas: d.qtd_abertas, prazo: sobre === 'recente' || sobre === 'rodada' ? Math.min(10, d.prazo_padrao) : d.prazo_padrao, peso: d.peso_fechadas, sobre: sobre, orientacao: '',
     tempoF: d.tempo_resposta === undefined ? 5 : Number(d.tempo_resposta) || 0,
     tempoA: d.tempo_aberta === undefined ? 10 : Number(d.tempo_aberta) || 0,
     revF: Math.min(d.rev_fechadas || 0, d.qtd_fechadas), revA: Math.min(d.rev_abertas || 0, d.qtd_abertas), rigor: d.rigor || 3};
@@ -4717,6 +4719,7 @@ function desenharCompositor(){
     '<div class="linha"><span>Correção das abertas ' + ajuda('Rigor só desta liberação. Fica gravado nas questões: mudar depois não muda notas já dadas.') + '</span><span class="rigorBarra">' +
       [1, 2, 3, 4, 5].map(function(n){ return '<button type="button" data-qrig="' + n + '" aria-pressed="' + (c.rigor === n) + '">' + RIGOR_NOMES[n] + '</button>'; }).join('') + '</span></div>' +
     '<div class="linha"><span>Sobre</span><span class="chips"><button type="button" class="chip" data-sobre="recente" aria-pressed="' + (c.sobre === 'recente') + '">últimos 20 min</button>' +
+    '<button type="button" class="chip" data-sobre="rodada" aria-pressed="' + (c.sobre === 'rodada') + '" title="o que foi dito depois das questões liberadas por último (sem rodada antes: a aula inteira)">desde a última liberação</button>' +
     '<button type="button" class="chip" data-sobre="inteira" aria-pressed="' + (c.sobre === 'inteira') + '">aula inteira</button></span></div>' +
     (n === 1 ? '<div class="convite" style="margin-top:10px">Esta liberação terá <b>1 questão</b>. Se for a única da aula, ela vale a nota inteira da aula.</div>' : '') +
     (n === 0 ? '<div class="erro">Escolha pelo menos uma questão.</div>' : '') +
@@ -4969,7 +4972,7 @@ function carregarAcompanhamento(){
         carregarAcompanhamento();
       }).catch(function(e){ c.disabled = false; c.checked = !v; $('msgPresAula').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
     }); });
-    $('qMais').addEventListener('click', function(){ abrirCompositor(G.fase === 'gravando' ? 'recente' : 'inteira'); });
+    $('qMais').addEventListener('click', function(){ abrirCompositor(G.fase === 'gravando' ? sobreAoVivo() : 'inteira'); });
     $('qQR').addEventListener('click', function(){ qrAulas('Aula ' + Q.aula.numero + ' · responda as questões'); });
     $('areaQ').querySelectorAll('[data-excluirq]').forEach(function(b){ b.addEventListener('click', function(){
       if(b.dataset.conf !== '1'){ b.dataset.conf = '1'; b.textContent = 'Confirmar exclusão'; return; }
@@ -6056,7 +6059,7 @@ function abrirForm(d){
     '<div class="bloco"><p class="grupoTitulo" style="margin-top:0">2. Questões em aula</p>' +
       (d ? '' : '<p class="convite" style="margin:0 0 12px;font-size:13.5px">👍 <b>Os valores já preenchidos funcionam bem para começar.</b> Não precisa mexer em nada agora: dá para mudar depois em "Editar" e também antes de cada liberação.</p>') +
       '<div class="campos">' +
-      '<div><label class="rot" for="fTempos">Tempos por aula</label><select id="fTempos"><option value="1"' + (v.tempos == 1 ? ' selected' : '') + '>1 tempo · 50 min</option><option value="2"' + (v.tempos == 2 ? ' selected' : '') + '>2 tempos · 100 min</option></select><span class="campoDica">Duração de cada aula da disciplina.</span></div>' +
+      '<div><label class="rot" for="fTempos">Tempos por aula</label><select id="fTempos"><option value="1"' + (v.tempos == 1 ? ' selected' : '') + '>1 tempo · 50 min</option><option value="2"' + (v.tempos == 2 ? ' selected' : '') + '>2 tempos · 100 min</option><option value="3"' + (v.tempos == 3 ? ' selected' : '') + '>3 tempos · 150 min</option><option value="4"' + (v.tempos == 4 ? ' selected' : '') + '>4 tempos · 200 min</option></select><span class="campoDica">Duração de cada aula da disciplina. 3 ou 4 tempos seguidos contam como 1 aula (uma chamada, uma ata, uma nota).</span></div>' +
       campo('fPres', 'Presença mínima (%)', 'number', v.presenca_min, '', '', 'Em quantas aulas (%) o aluno precisa responder. A nota das questões é dividida por esse mínimo.') +
       // prazo padrão com − / + e atalhos (igual à tela de liberar)
       '<div style="grid-column:1/-1"><label class="rot">Prazo padrão para abrir as questões</label>' +
