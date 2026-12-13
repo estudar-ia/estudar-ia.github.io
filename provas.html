@@ -1010,7 +1010,7 @@ function formProva(p, pre){
       ((dadosDisc.aulasDisc || []).length ? '<div style="display:flex;flex-direction:column;gap:3px">' + dadosDisc.aulasDisc.map(function(a){
         var tema = String(a.tema || '').replace(/^\s*aula\s*\d+\s*[-–:·.]\s*/i, '');
         return '<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer;margin:2px 0"><input type="checkbox" data-paula="' + esc(a.id) + '"' + ((v.aulas || []).indexOf(a.id) !== -1 ? ' checked' : '') + ' style="width:17px;height:17px;margin-top:2px;flex:none"> <span><b>Aula ' + a.numero + '</b>' + (tema ? ' · ' + esc(tema) : '') + '</span></label>';
-      }).join('') + '</div>' : '<p class="aviso" style="margin:0">Nenhuma aula registrada ainda nesta disciplina.</p>') + '</div>' +
+      }).join('') + '</div><div id="pAulasAviso"></div>' : '<p class="aviso" style="margin:0">Nenhuma aula registrada ainda nesta disciplina.</p>') + '</div>' +
     '<div class="campoLargo" style="margin-bottom:14px"><label class="rot">Rigor da correção pela IA ' +
       '<details class="ajuda"><summary aria-label="O que é isto?">?</summary><div>Calibra a IA que corrige esta prova. <b>Padrão</b> é o critério normal (crédito parcial pelos tópicos do gabarito). Mais <b>flexível</b>: crédito parcial mais generoso. Mais <b>rigoroso</b>: crédito integral só com resposta completa e precisa.<br><br>' +
       'Vem preenchido com o rigor da disciplina e vale só para esta prova. <b>As instruções de correção que você escreve têm prioridade</b> (ex.: "aceitar sem unidade" continua valendo). Mudar depois não altera notas já corrigidas; para aplicar, use "Corrigir de novo com IA" nas entregas.</div></details></label>' +
@@ -1028,6 +1028,16 @@ function formProva(p, pre){
     '<div id="pErro" class="erro oculto"></div><div class="botoes"><button type="button" id="pSalvar">' + (p ? 'Salvar alterações' : 'Criar prova') + '</button><button type="button" class="secundario" id="pCanc">Cancelar</button></div>' +
     (p && p.entregas ? '<div class="erro"><b>⚠ Atenção:</b> esta prova já tem ' + p.entregas + ' entrega(s). Qualquer alteração nas questões, no gabarito ou nos pontos pode mudar as notas dos alunos. Se mudar, use "Corrigir todas de novo" nas entregas e confira as notas antes de liberar.</div>' : '') + '</div>';
   ligarQuemFaz(v);
+  // aula marcada sem assunto ligado na Biblioteca de aulas: os alunos não teriam o que estudar dela
+  var avisoAulas = function(){
+    var box = $('pAulasAviso'); if(!box) return;
+    var sem = Array.prototype.filter.call(el.querySelectorAll('[data-paula]'), function(x){ return x.checked; }).map(function(x){ return x.dataset.paula; })
+      .filter(function(id){ return !(dadosDisc.temasDisc || []).some(function(t){ return (t.aulas || []).indexOf(id) !== -1; }); })
+      .map(function(id){ var a = (dadosDisc.aulasDisc || []).filter(function(x){ return x.id === id; })[0]; return a ? 'Aula ' + a.numero : ''; }).filter(Boolean);
+    box.innerHTML = sem.length ? '<p class="aviso" style="margin:6px 0 0;color:var(--ocre)">⚠ ' + esc(sem.join(', ')) + (sem.length > 1 ? ' ainda não têm' : ' ainda não tem') + ' assunto ligado na Biblioteca de aulas: os alunos não terão questões de estudo dela(s) para esta prova. Os assuntos aparecem depois da ata da aula.</p>' : '';
+  };
+  el.querySelectorAll('[data-paula]').forEach(function(x){ x.addEventListener('change', avisoAulas); });
+  avisoAulas();
   desenharQs();
   ligarImpressao('pf', function(){ lerQs(); return {titulo: $('pTit').value, disciplina: d.nome, codigo: geradaAtual, subtitulo: '', questoes: dadosDasLinhas(qsEdit)}; });
   function usarGerada(g, m, como){
@@ -1773,21 +1783,35 @@ function gravarCfgGerador(c){ try{ localStorage.setItem('gerador_cfg_' + discSel
 function marcaCaixa(attr, valor, marcado, texto){
   return '<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer;margin:3px 0"><input type="checkbox" ' + attr + '="' + esc(valor) + '"' + (marcado ? ' checked' : '') + ' style="width:17px;height:17px;margin-top:2px;flex:none"> <span>' + texto + '</span></label>';
 }
+// assuntos de uma prova agendada: os da etapa dela (P1, P2…), menos os desmarcados, mais os acrescentados (igual ao servidor)
+function assDaAgendadaGer(pr){
+  var ei = etapaDoItem(pr.item), fora = pr.temasFora || [], mais = pr.temasMais || [];
+  var base = (dadosDisc.temasDisc || []).filter(function(t){ return ei >= 0 && t.etapa === ei; }).map(function(t){ return t.id; });
+  return base.filter(function(id){ return fora.indexOf(id) === -1; }).concat(mais.filter(function(id){ return base.indexOf(id) === -1; }));
+}
 function abrirGeradorNovo(){
   var c = lerCfgGerador(), el = $('areaProva'), dd = dadosDisc;
   var grupos = {};
   (dd.temasDisc || []).forEach(function(t){ (grupos[t.grupo || 'Outros assuntos'] = grupos[t.grupo || 'Outros assuntos'] || []).push(t); });
   var temasSel = c.temas || [], aulasSel = c.aulas || [];
   var modelosDisc = (dd.modelosProva || []);
+  // provas agendadas desta disciplina (de hoje em diante, ainda sem prova gerada): o gerador puxa delas a etapa, a data e os assuntos
+  var agora0 = dd.agora || Date.now();
+  var agendadas = (dd.provas || []).filter(function(p){ return p.inicio > agora0 - 6 * 3600000 && !p.gerada; });
+  var agSel = agendadas.filter(function(p){ return p.id === c.agendada; })[0] || (agendadas.length === 1 ? agendadas[0] : null);
   el.innerHTML = '<div class="caixa"><h2>✨ Gerar prova com IA</h2>' +
     '<p class="aviso">A IA monta a prova no estilo das suas provas (material para analisar, itens com valor, gabarito e critérios) e uma segunda chamada revisa tudo: conceitos, dados, gráficos e contas. Os gráficos são calculados pelo sistema. Depois você pede ajustes por escrito, imprime ou baixa em PDF e Word.</p>' +
+    (agendadas.length ? '<div class="convite" style="margin:8px 0 12px"><label class="rot" for="gAgSel" style="margin-top:0">Usar a prova agendada</label><select id="gAgSel" style="max-width:100%">' +
+      '<option value="">— não usar (escolho os assuntos aqui) —</option>' + agendadas.map(function(p){ var n = assDaAgendadaGer(p).length;
+        return '<option value="' + esc(p.id) + '"' + (agSel && agSel.id === p.id ? ' selected' : '') + '>' + esc(p.titulo + ' · ' + dataHora(p.inicio).split(' ')[0] + ' · ' + (n ? n + ' assunto' + (n > 1 ? 's' : '') : (p.aulas || []).length + ' aula(s)')) + '</option>'; }).join('') +
+      '</select><p class="aviso" style="margin:4px 0 0">Traz a etapa, a data e os assuntos marcados no agendamento (os mesmos que os alunos estão estudando).</p></div>' : '') +
     '<div class="campos"><div><label class="rot" for="gTit">Qual prova</label><select id="gTit">' + ['P1', 'P2', 'P3', 'P4', 'Prova final', 'P1 2ª chamada', 'P2 2ª chamada', '2ª chamada'].map(function(o){ return '<option' + ((c.titulo || 'P1') === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>' +
       '<p class="aviso" style="margin:4px 0 0">O código fica "' + esc(dd.disciplina.nome + ' ' + semestreCodigo(dd.disciplina.semestre)) + ' <span id="gCodEx">' + esc(c.titulo || 'P1') + '</span> v1"; cada nova versão da mesma prova vira v2, v3…</p></div>' +
       '<div><label class="rot" for="gN">Nº de questões</label><input type="number" id="gN" min="1" max="10" value="' + esc(c.n || 5) + '"></div>' +
       '<div><label class="rot" for="gTot">Total de pontos</label><input type="number" id="gTot" min="1" max="100" step="0.5" value="' + esc(c.total || 10) + '"></div>' +
       '<div><label class="rot" for="gDif">Dificuldade</label><select id="gDif">' + [['facil', 'Mais fácil'], ['media', 'Média'], ['dificil', 'Mais difícil']].map(function(o){ return '<option value="' + o[0] + '"' + ((c.dificuldade || 'media') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
       '<div><label class="rot" for="gFig">Gráficos e figuras</label><select id="gFig">' + [['nenhuma', 'Sem figuras'], ['poucas', 'Poucas (1–2)'], ['padrao', 'Como nas minhas provas (3–4)'], ['muitas', 'Em quase todas']].map(function(o){ return '<option value="' + o[0] + '"' + ((c.figuras || 'padrao') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>' +
-    '<label class="rot">Assuntos que caem <span class="aviso" id="gAssOrig" style="font-weight:normal"></span></label><div id="gAssBox"></div>' +
+    '<label class="rot">Assuntos que caem <span class="aviso" id="gAssOrig" style="font-weight:normal"></span></label><div id="gAssBox"></div><div id="gAgDif"></div>' +
     ((dd.aulasDisc || []).length ? '<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:bold;font-size:14px">Ou escolha pelas aulas <span class="aviso">(' + dd.aulasDisc.length + ')</span></summary><div style="padding:4px 0 4px 10px">' +
       dd.aulasDisc.map(function(a){ var tema = String(a.tema || '').replace(/^\s*aula\s*\d+\s*[-–:·.]\s*/i, ''); return marcaCaixa('data-gaula', a.id, aulasSel.indexOf(a.id) !== -1, '<b>Aula ' + a.numero + '</b>' + (tema ? ' · ' + esc(tema) : '')); }).join('') + '</div></details>' : '') +
     '<label class="rot" for="gLivre" style="margin-top:8px">Outros assuntos (texto livre, opcional)</label><textarea id="gLivre" style="min-height:50px" placeholder="ex.: Água em alimentos: umidade × Aw, isotermas, transição vítrea">' + esc(c.assuntosLivres || '') + '</textarea>' +
@@ -1822,9 +1846,55 @@ function abrirGeradorNovo(){
     $('gAssOrig').textContent = a ? '(' + a.origem + ')' : '';
     desenharAssGer(a ? a.ids : (primeira ? temasSel : []));
   };
-  aplicarTit(c.titulo || 'P1', true);
+  // prova agendada escolhida: assuntos (e aulas, no jeito antigo) como no agendamento; mexer neles mostra a diferença
+  var AG = null;
+  var nomeTema = function(id){ var t = (dd.temasDisc || []).filter(function(x){ return x.id === id; })[0]; return t ? t.nome : id; };
+  var marcadosGer = function(){ return Array.prototype.filter.call(el.querySelectorAll('[data-gtema]'), function(x){ return x.checked; }).map(function(x){ return x.dataset.gtema; }); };
+  var aplicarAgendada = function(pr){
+    AG = pr ? {id: pr.id, prova: pr, ids: assDaAgendadaGer(pr)} : null;
+    if(!pr){ aplicarTit($('gTit').value, false); difAgendada(); return; }
+    var sel = $('gTit');
+    if(!Array.prototype.some.call(sel.options, function(o){ return o.value === pr.titulo; })){ var o = document.createElement('option'); o.textContent = pr.titulo; sel.appendChild(o); }
+    sel.value = pr.titulo; $('gCodEx').textContent = pr.titulo;
+    $('gAssOrig').textContent = '(como no agendamento de "' + pr.titulo + '" · ' + dataHora(pr.inicio) + ')';
+    desenharAssGer(AG.ids);
+    el.querySelectorAll('[data-gaula]').forEach(function(x){ x.checked = (pr.aulas || []).indexOf(x.dataset.gaula) !== -1; });
+    difAgendada();
+  };
+  var difAgendada = function(){
+    var box = $('gAgDif'); if(!box) return;
+    if(!AG || !(dd.temasDisc || []).length){ box.innerHTML = ''; return; }
+    var m = marcadosGer(), mais = m.filter(function(id){ return AG.ids.indexOf(id) === -1; }), menos = AG.ids.filter(function(id){ return m.indexOf(id) === -1; });
+    if(!mais.length && !menos.length){ box.innerHTML = ''; return; }
+    box.innerHTML = '<div style="background:#fff6dc;border:1.5px solid var(--ocre);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px">⚠ <b>Diferente do que os alunos viram no agendamento: ' +
+      [mais.length ? '+' + mais.length : '', menos.length ? '−' + menos.length : ''].filter(Boolean).join(', ') + '</b>' +
+      (mais.length ? '<div style="margin-top:4px">A mais: ' + mais.map(function(id){ return esc(nomeTema(id)); }).join('; ') + '</div>' : '') +
+      (menos.length ? '<div style="margin-top:4px">A menos: ' + menos.map(function(id){ return esc(nomeTema(id)); }).join('; ') + '</div>' : '') +
+      '<div class="botoes" style="margin:8px 0 0"><button type="button" class="secundario mini" id="gAgVoltar">↩ Voltar ao agendado</button>' +
+      (mais.length ? '<button type="button" class="mini" id="gAgIncluir">➕ Incluir no agendamento</button>' : '') + '</div>' +
+      (mais.length ? '<p class="aviso" style="margin:4px 0 0">"Incluir" põe os assuntos a mais na lista de estudo dos alunos, com a marca 🆕 e a data de hoje (sem aviso no celular). O que você desmarcou aqui continua na lista deles.</p>' : '') +
+      '<div id="gAgMsg"></div></div>';
+    $('gAgVoltar').addEventListener('click', function(){ desenharAssGer(AG.ids); difAgendada(); });
+    var bi = $('gAgIncluir');
+    if(bi) bi.addEventListener('click', function(){
+      bi.disabled = true;
+      api('incluirTemasNaProva', {provaId: AG.id, temas: mais}).then(function(r){
+        (dd.provas || []).forEach(function(p, i){ if(p.id === r.prova.id) dd.provas[i] = r.prova; });
+        AG.prova = r.prova; AG.ids = assDaAgendadaGer(r.prova);
+        difAgendada();
+        var mm = $('gAgMsg') || $('gAgDif'); mm.innerHTML = '<div class="ok">✓ ' + r.incluidos + ' assunto(s) incluído(s) no agendamento de "' + esc(r.prova.titulo) + '". Os alunos já veem com a marca 🆕.</div>';
+      }).catch(function(e){ bi.disabled = false; $('gAgMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+    });
+  };
+  $('gAssBox').addEventListener('change', difAgendada);
+  if(agSel) aplicarAgendada(agSel); else aplicarTit(c.titulo || 'P1', true);
+  if($('gAgSel')) $('gAgSel').addEventListener('change', function(){ var id = this.value; aplicarAgendada(agendadas.filter(function(p){ return p.id === id; })[0] || null); });
   $('gCanc').addEventListener('click', function(){ el.innerHTML = ''; });
-  $('gTit').addEventListener('change', function(){ $('gCodEx').textContent = this.value; aplicarTit(this.value, false); });
+  $('gTit').addEventListener('change', function(){
+    $('gCodEx').textContent = this.value;
+    if(AG){ AG = null; if($('gAgSel')) $('gAgSel').value = ''; }   // trocou a etapa à mão: deixa de seguir o agendamento
+    aplicarTit(this.value, false); difAgendada();
+  });
   $('gGerar').addEventListener('click', function(){
     var b = this, m = $('gMsg');
     var cfg = {titulo: $('gTit').value, n: $('gN').value, total: $('gTot').value, dificuldade: $('gDif').value, figuras: $('gFig').value,
@@ -1833,7 +1903,7 @@ function abrirGeradorNovo(){
       assuntosLivres: $('gLivre').value, calculo: $('gCalc').checked, afirmacao: $('gAfirm').checked, itens: $('gItens').checked,
       usarAulas: $('gUsaAulas').checked, usarApostila: $('gUsaApost').checked, usarBanco: $('gUsaBanco').checked,
       modelos: Array.prototype.filter.call(el.querySelectorAll('[data-gmodelo]'), function(x){ return x.checked; }).map(function(x){ return x.dataset.gmodelo; }),
-      obs: $('gObs').value};
+      obs: $('gObs').value, agendada: AG ? AG.id : ''};
     if(!cfg.temas.length && !cfg.aulas.length && !cfg.assuntosLivres.trim() && !(dd.aulasDisc || []).length){ m.innerHTML = '<div class="erro">Marque os assuntos ou escreva o que cai na prova.</div>'; return; }
     gravarCfgGerador(cfg);
     b.disabled = true;
@@ -2005,6 +2075,7 @@ function htmlListaGeradas(l){
     l.map(function(g){
       var p = g.provaId && (dadosDisc.provas || []).filter(function(x){ return x.id === g.provaId; })[0];
       return '<div class="linha"><div><b>' + esc(g.titulo) + '</b> <span class="tag t-azul">' + esc(g.codigo) + '</span>' + (p ? ' <span class="tag t-ok">usada em ' + esc(p.titulo) + '</span>' : '') +
+        (function(){ var a = !p && g.agendada && (dadosDisc.provas || []).filter(function(x){ return x.id === g.agendada; })[0]; return a ? ' <span class="tag t-cinza">do agendamento ' + esc(a.titulo) + ' · ' + esc(dataHora(a.inicio).split(' ')[0]) + '</span>' : ''; })() +
         '<div class="aviso">' + esc(g.criado) + ' · ' + g.questoes + ' questão(ões)</div></div>' +
         '<span class="botoes" style="margin:0"><button type="button" class="mini" data-abrirger="' + esc(g.codigo) + '">Abrir</button><button type="button" class="secundario mini" data-excluirger="' + esc(g.codigo) + '">Excluir</button></span></div>';
     }).join('') + '</details>';

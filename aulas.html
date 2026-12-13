@@ -2606,10 +2606,10 @@ function htmlTemasEstudo(temas){
     return '<div class="assuntoEst" style="border:2px solid var(--linha);border-radius:12px;padding:8px;margin:8px 0;background:#fff">' +
       '<div style="display:flex;gap:8px;align-items:stretch">' +
         '<button type="button" class="link" data-abreass="' + esc(k) + '" aria-expanded="' + ab + '" title="ver os subassuntos" style="font-size:18px;flex:0 0 auto;min-width:0;width:30px;padding:0;margin:0;text-decoration:none">' + (ab ? '▾' : '▸') + '</button>' +
-        '<button type="button" class="temaCard" style="flex:1;margin:0"' + (g.id ? ' data-tema="G:' + esc(g.id) + '"' : '') + '><b>' + (gi + 1) + '. ' + esc(g.nome) + '</b> <span class="aviso">· ' + g.temas.length + ' subassunto' + (g.temas.length > 1 ? 's' : '') + '</span>' +
+        '<button type="button" class="temaCard" style="flex:1;margin:0"' + (g.id ? ' data-tema="G:' + esc(g.id) + '"' : '') + '><b>' + (gi + 1) + '. ' + esc(g.nome) + '</b> <span class="aviso">· ' + g.temas.length + ' subassunto' + (g.temas.length > 1 ? 's' : '') + '</span>' + (g.temas.some(function(t){ return t.novo; }) ? ' 🆕' : '') +
           '<div class="barraDom"><i style="width:' + (d || 0) + '%;background:' + corDom(d) + '"></i></div><span class="aviso">' + textoDom(d) + '</span></button></div>' +
       '<div class="grid2' + (ab ? '' : ' oculto') + '" data-subass="' + esc(k) + '" style="gap:10px;margin-top:8px">' + g.temas.map(function(t, ti){
-        return '<button type="button" class="temaCard" data-tema="' + esc(t.id) + '"><b><span style="color:#6b7a99;font-weight:normal">' + (gi + 1) + '.' + (ti + 1) + '</span> ' + esc(t.nome) + '</b>' +
+        return '<button type="button" class="temaCard" data-tema="' + esc(t.id) + '"><b><span style="color:#6b7a99;font-weight:normal">' + (gi + 1) + '.' + (ti + 1) + '</span> ' + esc(t.nome) + '</b>' + (t.novo ? ' <span class="tag t-warn" title="incluído na prova pelo professor">🆕 ' + esc(String(t.novo).slice(0, 5)) + '</span>' : '') +
           '<div class="barraDom"><i style="width:' + (t.dominio || 0) + '%;background:' + corDom(t.dominio) + '"></i></div><span class="aviso">' + textoDom(t.dominio) + '</span></button>';
       }).join('') + '</div></div>';
   }).join('');
