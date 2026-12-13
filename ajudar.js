@@ -64,7 +64,7 @@
       '.aj-pensando{align-self:flex-start;font-size:13px;color:#6b7280;font-style:italic}' +
       '#ajSelo{display:inline-block;min-width:19px;height:19px;line-height:19px;margin-left:7px;padding:0 5px;border-radius:999px;background:#d92d20;color:#fff;font-size:12px;text-align:center;box-sizing:border-box}' +
       '#ajPrep{flex:1;overflow-y:auto;padding:12px;flex-direction:column;gap:10px;display:none}' +
-      '.aj-conv{background:#e8eefc;color:#0E2A5C;font-size:14px;padding:10px 12px;border-bottom:1px solid #c9d6f5}.aj-fazer>summary{cursor:pointer;list-style:none;position:relative;padding-right:30px}.aj-fazer>summary::-webkit-details-marker{display:none}.aj-fazer .aj-seta{position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:30px;line-height:1;color:#17389C;transition:transform .2s}.aj-fazer[open] .aj-seta{transform:translateY(-50%) rotate(180deg)}.aj-fz-t{font-size:13px}.aj-adm{font-size:12.5px;color:#6b7280;padding:5px 12px;border-bottom:1px solid #e5e7eb}' +
+      '.aj-conv{background:#e8eefc;color:#0E2A5C;font-size:14px;padding:10px 12px;border-bottom:1px solid #c9d6f5}.aj-fazer>summary{cursor:pointer;list-style:none;position:relative;padding-right:30px}.aj-fazer>summary::-webkit-details-marker{display:none}.aj-fazer .aj-seta{position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:30px;line-height:1;color:#17389C;transition:transform .2s}.aj-fazer[open] .aj-seta{transform:translateY(-50%) rotate(180deg)}.aj-fz-t{font-size:13px}.aj-fz-n{display:inline-block;background:#17389C;color:#fff;border-radius:10px;font-size:12px;padding:0 8px;margin-left:4px}.aj-fazer .aj-conv{background:#fff;border:1px solid #c9d6f5;border-radius:8px;margin-top:8px;padding:8px 10px}.aj-fazer .aj-adm{border:0;padding:8px 0 0}.aj-adm{font-size:12.5px;color:#6b7280;padding:5px 12px;border-bottom:1px solid #e5e7eb}' +
       '#ajPainel .aj-b1,#ajPainel .aj-b2{display:inline-block;box-sizing:border-box;margin:0;border-radius:10px;padding:10px 14px;font-size:14.5px;font-weight:bold;cursor:pointer;text-decoration:none;text-align:center;line-height:1.3}' +
       '#ajPainel .aj-b1{border:1.5px solid #17389C;background:#17389C;color:#fff}#ajPainel .aj-b2{border:1.5px solid #17389C;background:#fff;color:#17389C}#ajPainel .aj-sel{background:#e8eefc}#ajPainel button:disabled{opacity:.55}' +
       '#ajPainel .aj-lk{border:0;background:none;color:#17389C;font-size:inherit;text-decoration:underline;cursor:pointer;padding:3px 0;margin:0}.aj-volta{align-self:flex-start;font-size:13.5px}' +
@@ -182,7 +182,7 @@
 
   // ==================== pedido escrito dentro de um assistente (13/12/2026; começa pelo plano e relatório) ====================
   // Junta os botões e campos que estão na tela do passo, manda com o pedido; a IA escolhe um deles e a tela pergunta antes de fazer.
-  var PEDIDO_EM = { anual: 1 }, PED = null;
+  var PEDIDO_EM = { anual: 1, turmas: 1 }, PED = null;
   function naTelaPed(x) { return !!(x.offsetWidth || x.offsetHeight || x.getClientRects().length); }
   function rotuloDe(x) {
     var l = x.id && document.querySelector('label[for="' + x.id + '"]'), t = l ? l.textContent : x.closest('label') ? x.closest('label').textContent : '';
@@ -212,7 +212,7 @@
     else {
       var r = p.r, alvo = r.botao >= 0 && p.t.els.filter(function (e) { return e.b === r.botao; })[0];
       h += '<div style="margin-top:4px">' + md(r.mensagem || '') + '</div>';
-      if (r.acao === 'campos') h += '<ul class="aj-ol" style="margin:6px 0 0 18px">' + r.campos.map(function (c) { var x = p.t.campos.filter(function (y) { return y.ref === c.ref; })[0]; return '<li><b>' + esc(x ? x.rotulo : c.ref) + ':</b> ' + esc(c.valor.length > 160 ? c.valor.slice(0, 160) + '…' : c.valor) + '</li>'; }).join('') + '</ul>';
+      if (r.acao === 'campos') h += '<ul class="aj-ol" style="margin:6px 0 0 18px">' + r.campos.map(function (c) { var x = p.t.campos.filter(function (y) { return y.ref === c.ref; })[0]; return (x && x.tipo === 'marcar' ? '<li>' + (c.valor === 'sim' ? '☑ marcar ' : '☐ desmarcar ') + '<b>' + esc(x.rotulo) + '</b></li>' : '<li><b>' + esc(x ? x.rotulo : c.ref) + ':</b> ' + esc(c.valor.length > 160 ? c.valor.slice(0, 160) + '…' : c.valor) + '</li>'); }).join('') + '</ul>';
       if (alvo && alvo.arq) h += '<div class="aj-bts">' + b('nao', 'Entendi', 'aj-b2') + '</div>';
       else if (r.acao === 'botao' || r.acao === 'campos') h += (alvo ? '<div class="aj-cinza" style="margin-top:4px">Botão: “' + esc(p.t.botoes[r.botao]) + '”</div>' : '') + '<div class="aj-bts">' + b('sim', '✓ Pode fazer', 'aj-b1') + b('nao', 'Não é isso', 'aj-b2') + '</div>';
       else h += '<div class="aj-bts">' + b('ok', 'Ok', 'aj-b2') + '</div>';
@@ -221,7 +221,7 @@
   }
   function pedirGuia() {
     var t = $('ajTexto'), txt = String(t && t.value || '').trim(); if (!txt || (PED && PED.indo)) return;
-    var cx = $('ajPrep'), passo = cx.dataset.gtela || '', tela = telaDoGuia(); t.value = ''; t.style.height = 'auto';
+    var cx = $('ajPrep'), passo = String(cx.dataset.gtela || '').split('|').pop(), tela = telaDoGuia(); t.value = ''; t.style.height = 'auto';   // passo: nas turmas, só o tipo de tela (sem disciplina nem aluno)
     PED = { pedido: txt, passo: passo, t: tela, indo: true }; cartaoPed(); $('ajEnviar').disabled = true; var eu = PED;
     chamar('guiaEntender', { funcao: GUIA, passo: passo, pedido: txt, tela: tela.tela, botoes: tela.botoes, campos: tela.campos.map(function (c) { return { ref: c.ref, rotulo: c.rotulo, tipo: c.tipo, valor: c.valor, opcoes: c.opcoes }; }) })
       .then(function (r) { if (PED !== eu) return; if (!r || !r.acao) throw new Error('Não consegui entender agora. Tente de novo ou use os botões.'); PED.indo = false; PED.r = r; $('ajEnviar').disabled = false; cartaoPed(); })
@@ -284,8 +284,8 @@
         '<b>👋 ' + (n === 1 ? 'Falta 1 coisa' : 'Faltam ' + n + ' coisas') + ' para eu trabalhar por você:</b> ' + e.faltam.map(function (f) { return NOMES_PASSO[f].toLowerCase().replace('gemini', 'Gemini').replace('google drive', 'Google Drive'); }).join(', ') + '. Leva uns 5 minutos.' +
         '<div class="aj-bts"><button type="button" class="aj-b1" data-ajp="comecar">Vamos lá</button><button type="button" class="aj-b2" data-ajp="depois">Depois</button></div>') + '</div>';
     }
-    h += htmlGuia('aj-conv');
-    if (e.admin) h += '<div class="aj-adm">Só você vê: <button type="button" class="aj-lk" data-ajp="testar">🧪 testar "Preparar minha conta"</button> · <button type="button" class="aj-lk" data-ajp="gestao">📊 gestão do assistente</button></div>';
+    var adm = e.admin ? '<div class="aj-adm">Só você vê: <button type="button" class="aj-lk" data-ajp="testar">🧪 testar "Preparar minha conta"</button> · <button type="button" class="aj-lk" data-ajp="gestao">📊 gestão do assistente</button></div>' : '', gh = htmlGuia('aj-conv', '', adm);
+    h += gh || adm;
     return h;
   }
   // ---------- "📊 Fazer minha progressão" (etapa 3) e "📋 Fazer plano e relatório" (etapa 4): as telas ficam em fazer-progressao.js
@@ -293,7 +293,7 @@
   // GUIA = '' | 'prog' | 'anual' | 'turmas' | 'gestao' (tela do administrador, gestao-assistente.js, carregada só quando ele abre) ----------
   var PASSOS_ANUAL = { relatorio: 'no relatório', plano: 'no plano', textos: 'nos textos', pecas: 'nos documentos', envio: 'no envio à chefia' };
   var GUIA = '', PASSOS_GUIA = { periodo: 'no período', docs: 'nos documentos', duvidas: 'nas dúvidas', falta: 'no que falta', pontos: 'nos pontos', pacote: 'no pacote', envio: 'na assinatura' };
-  function htmlGuia(classe, so) {   // so = só o que está em andamento (aba Avisos): 'prog', 'anual', 'turmas' ou nada = todos
+  function htmlGuia(classe, so, extra) {   // so = só o que está em andamento (aba Avisos): 'prog', 'anual', 'turmas' ou nada = todos (tudo dentro da linha fechada, com o extra no fim)
     var e = EST_PREP, g, n, m, h = ''; if (!e || !e.liberado) return ''; g = e.prog && !off('prog') && e.guia; n = e.prog && !off('anual') && e.guiaAnual; m = !off('turmas') && e.guiaTurmas;
     var cartao = function (t, b) { return '<div class="' + classe + '">' + t + '<div class="aj-bts">' + b + '</div></div>'; }, b = function (a, t, c) { return '<button type="button" class="' + c + '" data-ajp="' + a + '">' + t + '</button>'; };
     if (m && (!so || so === 'turmas')) h += cartao('<b>📚 ' + esc(m.nome) + ':</b> você parou no meio das pendências.', b('guiaTurmas', 'Continuar', 'aj-b1'));
@@ -301,7 +301,10 @@
     if (n && (!so || so === 'anual')) h += cartao('<b>📋 O relatório ' + esc(n.ano) + ' e o plano ' + (Number(n.ano) + 1) + ' pararam ' + (PASSOS_ANUAL[n.passo] || 'no meio') + '.</b>', b('guiaAnual', 'Continuar', 'aj-b1'));
     var novo = (m || off('turmas') ? '' : b('guiaTurmas', '📚 Cuidar das minhas turmas', 'aj-b2')) + (!e.prog || g || off('prog') ? '' : b('guia', '📊 Fazer minha progressão', 'aj-b2')) + (!e.prog || n || off('anual') ? '' : b('guiaAnual', '📋 Fazer plano e relatório', 'aj-b2'));
     // 13/12/2026: fechado numa linha (com a seta) para não apertar a conversa; continua aberto se a tela for redesenhada
-    var ab = $('ajFazer'); if (!so && novo) h += '<details id="ajFazer" class="' + classe + ' aj-fazer"' + (ab && ab.open ? ' open' : '') + '><summary><b>Quer que eu faça por você?</b> <span class="aj-seta" aria-hidden="true">▾</span><br><span class="aj-fz-t">Você responde uma pergunta por vez e autoriza; eu preencho e monto os documentos.</span></summary><div class="aj-bts">' + novo + '</div></details>';
+    if (so) return h;
+    var ab = $('ajFazer'), anda = (m ? 1 : 0) + (g ? 1 : 0) + (n ? 1 : 0); if (!novo && !h) return '';
+    return '<details id="ajFazer" class="' + classe + ' aj-fazer"' + (ab && ab.open ? ' open' : '') + '><summary><b>Quer que eu faça por você?</b>' + (anda ? ' <span class="aj-fz-n">' + (anda === 1 ? '1 em andamento' : anda + ' em andamento') + '</span>' : '') + ' <span class="aj-seta" aria-hidden="true">▾</span><br><span class="aj-fz-t">Você responde uma pergunta por vez e autoriza; eu preencho e monto os documentos.</span></summary>' +
+      h + (novo ? '<div class="aj-bts">' + novo + '</div>' : '') + (extra || '') + '</details>';
     return h;
   }
   function telaGuia(q) { return q === 'gestao' ? window.GestaoAssistente : q === 'turmas' ? window.FazerTurmas : q === 'anual' ? window.FazerAnual : window.FazerProgressao; }
