@@ -1438,6 +1438,7 @@ function preencherAuditorMsgs(el){
           (!it._pr && it.sugestao ? '<br><span class="aviso">sugestão: ' + esc(it.sugestao) + '</span>' : '') +
           (!it._pr ? pedidoHTML(r.id, it) : '') +
           (it._pr ? (dec ? '<p class="aviso" style="margin:6px 0 0">' + (dec.decisao === 'aprovada' ? '✅ aprovada' : '❌ recusada') + ' em ' + esc(dec.em) + esc(dec.nota || '') + '</p>'
+            : it.prSituacao ? '<p class="aviso" style="margin:6px 0 0">' + (it.prSituacao === 'publicada' ? '✅ Já publicada (por outro caminho). Não precisa fazer nada.' : '✖ Fechada sem publicar.') + '</p>'
             : '<div class="botoes" style="margin-top:6px"><button type="button" class="mini" data-msgdec="' + esc(r.id + '|' + it._i + '|aprovada') + '">✅ Aprovar e publicar</button><button type="button" class="mini secundario" data-msgdec="' + esc(r.id + '|' + it._i + '|recusada') + '">❌ Recusar</button></div>') : '') +
           '</div>';
       }
@@ -6733,6 +6734,7 @@ function desenharAuditor(res){
           (i.sugestao ? '<details class="aviso"' + (/github\.com/.test(i.sugestao) ? ' open' : '') + '><summary class="link">sugestão de correção</summary><div style="white-space:pre-wrap;font-size:13px">' + esc(i.sugestao).replace(/(https:\/\/github\.com\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') + '</div></details>' : '') +
           (i.sugestao && !/github\.com|auditor\//.test(i.sugestao) ? pedidoHTML(r.id, Object.assign({_i: ix}, i)) : '') +
           (/github\.com|auditor\//.test(i.sugestao || '') ? (i.decisao ? '<div class="aviso">' + (i.decisao.decisao === 'aprovada' ? '✅ Aprovada' : '❌ Recusada') + ' em ' + esc(i.decisao.em) + esc(i.decisao.nota || '') + (i.decisao.decisao === 'aprovada' && !i.decisao.nota ? ' — peça no chat: "publica as correções aprovadas"' : '') + '</div>'
+            : i.prSituacao ? '<div class="aviso">' + (i.prSituacao === 'publicada' ? '✅ Já publicada (por outro caminho).' : '✖ Fechada sem publicar.') + '</div>'
             : '<div class="botoes" style="margin:4px 0"><button type="button" class="mini" data-audec="' + esc(r.id) + '|' + ix + '|aprovada">✅ Aprovar correção</button><button type="button" class="mini secundario" data-audec="' + esc(r.id) + '|' + ix + '|recusada">❌ Recusar</button></div>') : '') + '</div>'; }).join('') +
         (r.correcoes.length ? '<p style="margin:10px 0 2px"><b>Correções feitas na progressão</b></p>' + r.correcoes.map(function(c){
           return '<div style="font-size:13.5px;margin:4px 0">Item ' + esc(c.chave) + ' · <b>' + esc(c.campo) + '</b>: ' + esc(c.antes) + ' → ' + esc(c.depois) + '<br><span class="aviso">' + esc(c.motivo) + '</span> ' +
