@@ -1,6 +1,6 @@
 /* =====================================================================
    "💡 Posso ajudar?" — o assistente do professor (05/12/2026). Substitui o antigo "Chat com IA".
-   Um botão flutuante em todas as páginas do professor; a conversa é CONTÍNUA e fica guardada no servidor por 2 meses.
+   Um botão flutuante em todas as páginas do professor; a conversa é CONTÍNUA e fica guardada no servidor por 6 meses.
    Responde sobre o uso da plataforma (pelo manual), sobre os dados do professor (notas, alunos, provas, documentos)
    e sobre as regras da CPPD. Cada resposta tem 👍/👎. De madrugada o Claude lê as conversas: ideia boa vira sugestão
    para o administrador; quando ela é implantada, o aviso "💡 Sua ideia foi implantada" aparece no topo desta janela.
@@ -146,7 +146,7 @@
     var l = $('ajLista'); if (!l || !S.conv) return;
     if (desenharModo()) return;
     var h = '<div class="aj-intro">Pergunte o que quiser: <b>como fazer algo na plataforma</b>, <b>notas e desempenho dos alunos</b>, provas, documentos, <b>progressão e regras da CPPD</b>. ' +
-      'A conversa fica guardada por 2 meses e a administração da plataforma pode ler para corrigir erros. Use 👍/👎 nas respostas: as erradas e as boas ideias viram melhorias da plataforma. <span style="color:#6b7280">(Enter muda de linha; Ctrl+Enter envia)</span></div>';
+      'A conversa fica guardada por 6 meses e a administração da plataforma pode ler para corrigir erros. Use 👍/👎 nas respostas: as erradas e as boas ideias viram melhorias da plataforma. <span style="color:#6b7280">(Enter muda de linha; Ctrl+Enter envia)</span></div>';
     S.conv.forEach(function (m) {
       h += '<div class="aj-msg aj-eu">' + md(m.pergunta) + '</div>' +
         '<div class="aj-msg aj-ia">' + md(m.resposta) + '<div class="aj-em">' + esc(m.em || '') +
