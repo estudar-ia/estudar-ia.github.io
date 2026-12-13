@@ -490,11 +490,16 @@
     if (a === 'apconv') { if (!window.confirm(k === 'todas' ? 'Apagar TODAS as suas conversas com o Posso ajudar? Não dá para recuperar.' : 'Apagar esta conversa? Não dá para recuperar.')) return;
       t.disabled = true; chamar('ajudaApagar', { id: k }).then(function () { S.conv = (S.conv || []).filter(function (c) { return k !== 'todas' && c.id !== k; }); if (S.busca) S.busca.l = S.busca.l.filter(function (c) { return k !== 'todas' && c.id !== k; }); desenhar(); }).catch(function (e) { t.disabled = false; falhouAvs(e); }); return; }
     if (a === 'chat') { var m = (S.conv || []).filter(function (x) { return x.id === k; })[0]; if (!m || !m.lembrete) return;
-      t.disabled = true; chamar('prazoCriar', { lista: [m.lembrete] }).then(function (r) { m.lembrete.ok = true; receberAvs(r); }).catch(function (e) { t.disabled = false; erro(e.message); }); }
+      var lt = $('ajLt_' + k), ld = $('ajLd_' + k), novo = { texto: lt ? lt.value.trim() : m.lembrete.texto, data: ld ? ld.value : m.lembrete.data };
+      if (novo.texto.length < 3) return erro('Escreva do que você quer ser lembrado.'); if (!novo.data) return erro('Escolha a data do lembrete.');
+      t.disabled = true; chamar('prazoCriar', { lista: [novo] }).then(function (r) { m.lembrete = { ok: true, data: novo.data.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1'), texto: novo.texto }; receberAvs(r); }).catch(function (e) { t.disabled = false; erro(e.message); }); }
   }
   function htmlLembChat(m) {
     var p = m.lembrete; if (!p) return '';
-    return '<div class="aj-cartao">' + (p.ok ? '✓ Lembrete criado para <b>' + esc(p.data) + '</b>. Está na aba 🔔 Avisos.' : '<b>Criar este lembrete?</b><br>' + esc(p.data) + ' · ' + esc(p.texto) + '<div class="aj-bts">' + ba('chat', m.id, '✓ Criar lembrete', 'aj-b1') + '</div>') + '</div>';
+    return '<div class="aj-cartao">' + (p.ok ? '✓ Lembrete criado para <b>' + esc(p.data) + '</b>. Está na aba 🔔 Avisos.' : '<b>Criar este lembrete?</b> <span class="aj-cinza">Confira e corrija se precisar.</span>' +
+      '<div class="aj-campo" style="margin-top:6px"><label for="ajLt_' + esc(m.id) + '">Lembrar de</label><input id="ajLt_' + esc(m.id) + '" maxlength="200" value="' + esc(p.texto) + '"></div>' +
+      '<div class="aj-campo" style="margin-top:6px"><label for="ajLd_' + esc(m.id) + '">Data</label><input id="ajLd_' + esc(m.id) + '" type="date" value="' + esc(String(p.data || '').replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3-$2-$1')) + '"></div>' +
+      '<div class="aj-bts">' + ba('chat', m.id, '✓ Criar lembrete', 'aj-b1') + '</div>') + '</div>';
   }
 
   // ==================== "✓ Feito" (12/12/2026): o que o assistente já fez, com Desfazer ====================
