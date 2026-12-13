@@ -544,13 +544,31 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
         #pCfg .caixa.novidade > h2.cabRec { color: #c62828; }
         #pCfg .caixa.novidade > h2.cabRec::after { content: '  ● novo'; font-size: 12px; font-weight: bold; color: #c62828; }
         .aba.temNovidade::after { content: ' ●'; color: #c62828; }
+        #pCfg h3.cfgGrupo { margin: 26px 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--cinza, #6b7280); }
+        #pCfg h3.cfgGrupo:first-of-type { margin-top: 4px; }
       </style>
+
+      <h3 class="cfgGrupo">👤 Você</h3>
       <div class="caixa" id="cfgConta">
         <h2>👤 Minha conta</h2>
         <p style="margin-top:0">Nome, e-mail, senha, chave do Gemini da conta e "manter conectado".</p>
         <div class="botoes" style="margin-top:0"><a class="link" href="index.html?conta=1">Abrir minha conta</a></div>
       </div>
-      <div class="caixa" id="cfgAudios"></div>
+      <div class="caixa">
+        <h2>Chave do Gemini</h2>
+        <p>Todas as tarefas de IA das suas matérias usam só as suas chaves. Elas ficam guardadas no servidor; aqui aparece só o final de cada uma.</p>
+        <div id="listaChaves"></div>
+        <label class="rot" for="novaChave" style="margin-top:14px">Acrescentar chave</label>
+        <input type="password" id="novaChave" placeholder="Cole a chave aqui (começa com AIza ou AQ.)" autocomplete="off">
+        <div class="botoes">
+          <button type="button" id="btGuardarChave">Guardar chave</button>
+          <button type="button" class="secundario" id="btTestar">Testar chaves</button>
+        </div>
+        <div id="msgChave"></div>
+        <p class="aviso" style="margin-top:12px">A chave é gratuita e sai em aistudio.google.com, em "Get API key". Com mais de uma chave, quando a cota de uma acaba o sistema passa para a próxima.</p>
+      </div>
+      <div class="caixa" id="cxClaude" hidden></div>
+      <h3 class="cfgGrupo">🏫 Sala de aula</h3>
       <div class="caixa">
         <h2>QR code do cadastro</h2>
         <p style="margin-top:0">Abre a tela de entrar ou criar conta e, depois do login, leva o aluno ao Aula por IA. Para projetar em sala ou imprimir no plano de ensino. <b>Quem cria a conta por este QR code (ou pelo QR code da aula e da prova) entra direto</b>, sem esperar autorização. Quem chega pelo site espera o administrador autorizar. Imagens baixadas antes de 12/12/2026 não têm o código: baixe de novo.</p>
@@ -566,27 +584,15 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
           </div>
         </div>
       </div>
+      <div class="caixa" id="cfgAudios"></div>
+      <h3 class="cfgGrupo oculto" id="cfgGrupoAdm">🛡 Administração (só você vê)</h3>
       <div class="caixa oculto" id="cfgCadastros"></div>
       <div class="caixa oculto" id="cfgChavesAlunos"></div>
       <div class="caixa oculto" id="cfgMatProf"></div>
       <div class="caixa oculto" id="cfgAvisos"></div>
-      <div class="caixa">
-        <h2>Chave do Gemini</h2>
-        <p>Todas as tarefas de IA das suas matérias usam só as suas chaves. Elas ficam guardadas no servidor; aqui aparece só o final de cada uma.</p>
-        <div id="listaChaves"></div>
-        <label class="rot" for="novaChave" style="margin-top:14px">Acrescentar chave</label>
-        <input type="password" id="novaChave" placeholder="Cole a chave aqui (começa com AIza ou AQ.)" autocomplete="off">
-        <div class="botoes">
-          <button type="button" id="btGuardarChave">Guardar chave</button>
-          <button type="button" class="secundario" id="btTestar">Testar chaves</button>
-        </div>
-        <div id="msgChave"></div>
-        <p class="aviso" style="margin-top:12px">A chave é gratuita e sai em aistudio.google.com, em "Get API key". Com mais de uma chave, quando a cota de uma acaba o sistema passa para a próxima.</p>
-      </div>
-
-      <div class="caixa" id="cxClaude" hidden></div>
+      <div class="caixa oculto" id="cfgGestaoAssist"><h2>📊 Gestão do assistente</h2><p class="aviso" style="margin-top:0">O mesmo painel do 💡 Posso ajudar?: quem pode usar o "Quer que eu faça por você?", funções ligadas e desligadas, pedidos, respostas que não ajudaram e prazos para todos.</p><div id="cfgGestaoCorpo"></div></div>
       <div class="caixa" id="cxAuditor" hidden></div>
-
+      <h3 class="cfgGrupo">📈 Uso da IA</h3>
       <div class="caixa">
         <h2>Consumo da IA e rotinas automáticas</h2>
         <p style="margin-top:0">A cota grátis do Gemini é <b>por projeto</b> e <b>zera todo dia entre 4h e 5h</b> (horário de Brasília). A gravação, as questões e as correções dependem dela; por isso as tarefas automáticas mais pesadas vêm <b>desligadas</b>. Ligue só o que for usar.</p>
@@ -3014,7 +3020,7 @@ function abrirAba(a){
   if(a === 'notas') abrirNotas();
   if(a === 'hist') abrirHistorico();
   if(a === 'insc') carregarInscricoes();
-  if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); }
+  if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); carregarGestaoCfg(); }
   if(a === 'chat') abrirChat($('pChat'));
   if(a === 'trilha') abrirTrilhaAba();
   if(a === 'msgs') carregarMsgsProf();
@@ -6748,6 +6754,23 @@ function desenharAuditor(res){
     b.disabled = true; api('auditorDesfazer', {id: b.dataset.audesf}).then(desenharAuditor).catch(function(e){ b.disabled = false; $('auditorMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
   }); });
 }
+// ---- Configurações: 📊 Gestão do assistente (só o administrador; o mesmo painel do 💡 Posso ajudar?, gestao-assistente.js) ----
+function carregarGestaoCfg(){
+  var adm = !!(sessao && sessao.admin), cx = $('cfgGestaoAssist'); $('cfgGrupoAdm').classList.toggle('oculto', !adm); if(!cx) return;
+  cx.classList.toggle('oculto', !adm); if(!adm || cx.dataset.ligada) return; cx.dataset.ligada = '1';
+  var h2 = cx.querySelector('h2'); h2.addEventListener('click', function(){ setTimeout(abrirGestaoCfg, 0); });
+  setTimeout(abrirGestaoCfg, 60);   // já estava aberta da última vez
+}
+function abrirGestaoCfg(){
+  var cx = $('cfgGestaoAssist'), corpo = $('cfgGestaoCorpo'); if(!cx || !cx.classList.contains('aberta')) return;
+  var ajuda = { chamar: function(a, d){ return api(a, d); }, esc: esc, md: function(s){ return esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); }, semVoltar: true };
+  if(window.GestaoAssistente){ window.GestaoAssistente.abrir(corpo, function(){}, ajuda); return; }
+  if(corpo.dataset.carregando) return; corpo.dataset.carregando = '1'; corpo.innerHTML = '<p class="aviso">Carregando…</p>';
+  var s = document.createElement('script'); s.src = 'gestao-assistente.js?v=3';
+  s.onload = function(){ delete corpo.dataset.carregando; abrirGestaoCfg(); };
+  s.onerror = function(){ delete corpo.dataset.carregando; s.remove(); corpo.innerHTML = '<div class="erro">Não consegui abrir a gestão agora. Confira a internet e abra de novo.</div>'; };
+  document.head.appendChild(s);
+}
 // ---- Configurações: caixas recolhidas ----
 function recolherCaixasCfg(){
   var pc = $('pCfg'); if(!pc) return;
@@ -6766,8 +6789,7 @@ function recolherCaixasCfg(){
         try { var a = JSON.parse(localStorage.getItem('cfgAbertas') || '{}'); a[chave] = abrir; localStorage.setItem('cfgAbertas', JSON.stringify(a)); } catch(e){}
       });
     }
-    // abertas por padrão: os áudios guardados no computador e a tabela de consumo da IA (dá para fechar e o site lembra)
-    var padrao = cx.id === 'cfgAudios' || /^Consumo da IA/.test(h2.textContent.trim());
+    var padrao = false;   // 13/12/2026: tudo começa fechado (lista curta de títulos); a caixa com ⚠ abre sozinha
     var aberta = alerta || abertas[chave] === true || (abertas[chave] === undefined && padrao);
     cx.classList.toggle('recolhida', !aberta); cx.classList.toggle('aberta', aberta);
     cx.dataset.chaveRec = chave;
@@ -6978,7 +7000,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=12"></script>
 <script src="fazer-turmas.js?v=3"></script>
-<script src="ajudar.js?v=17"></script>
+<script src="ajudar.js?v=18"></script>
 <script src="chat.js?v=7"></script>
 </body>
 </html>

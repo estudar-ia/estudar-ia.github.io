@@ -52,7 +52,7 @@
   }
   function desenhar() {
     if (!caixa) return; var y = caixa.scrollTop;
-    caixa.innerHTML = '<button type="button" class="aj-lk aj-volta" data-gst="sair">← voltar à conversa</button>' + (D ? htmlTudo() : erroG ? '<div class="aj-erro" role="alert">' + esc(erroG) + '</div><div class="aj-bts">' + bt('atualizar', 'Tentar de novo') + '</div>' : '<p class="aj-pensando">Juntando os números…</p>');
+    caixa.innerHTML = (A.semVoltar ? '' : '<button type="button" class="aj-lk aj-volta" data-gst="sair">← voltar à conversa</button>') + (D ? htmlTudo() : erroG ? '<div class="aj-erro" role="alert">' + esc(erroG) + '</div><div class="aj-bts">' + bt('atualizar', 'Tentar de novo') + '</div>' : '<p class="aj-pensando">Juntando os números…</p>');
     caixa.scrollTop = y;
   }
   function lerTela() {

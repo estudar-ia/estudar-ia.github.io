@@ -319,7 +319,7 @@
   }
   function abrirGestao() {
     if (window.GestaoAssistente) { P = null; guardarP(); GUIA = 'gestao'; desenhar(); window.GestaoAssistente.abrir($('ajPrep'), fecharGuia, { chamar: chamar, esc: esc, md: md }); return; }
-    var s = document.createElement('script'); s.src = 'gestao-assistente.js?v=2'; s.onload = function () { if (window.GestaoAssistente) abrirGestao(); }; s.onerror = function () { s.remove(); erro('Não consegui abrir a tela de gestão. Confira a internet e tente de novo.'); }; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = 'gestao-assistente.js?v=3'; s.onload = function () { if (window.GestaoAssistente) abrirGestao(); }; s.onerror = function () { s.remove(); erro('Não consegui abrir a tela de gestão. Confira a internet e tente de novo.'); }; document.head.appendChild(s);
   }
   function fecharGuia() { var q = GUIA; GUIA = ''; PED = null; gravarS('aj_guia', null); telaGuia(q).fechar(); desenhar(); carregarEst().catch(function () {}); }
   function passos() { var e = EST_PREP, l = ['chave']; if (e.prog) l.push('drive', 'perfil'); return l; }
