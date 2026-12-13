@@ -171,7 +171,7 @@
     if (GUIA && PEDIDO_EM[GUIA]) return pedirGuia();
     if (S.modo === 'avisos' || S.modo === 'feito') return;
     var t = $('ajTexto'), txt = String(t && t.value || '').trim();
-    if (S.admin && S.modo === 'claude') { if (txt && !S.pensando) { t.value = ''; t.style.height = 'auto'; falar(txt); } return; }
+    if (S.modo === 'claude') { if (txt && !S.pensando) { t.value = ''; t.style.height = 'auto'; falar(txt); } return; }
     if (!txt || S.enviando) return;
     S.enviando = txt; t.value = ''; t.style.height = 'auto'; $('ajEnviar').disabled = true; desenhar();
     chamar('ajudaEnviar', { texto: txt, pagina: pagina() }).then(function (r) {
@@ -605,22 +605,22 @@
 
   // ==================== "🛠 Criar com o Claude" (12/12/2026, só o administrador) ====================
   // Um chat só: 💡 Perguntar (Gemini) · 🛠 Criar com o Claude · 📋 Ideias. A conversa fica no servidor: começa num aparelho e continua em outro.
-  var ETAPAS = { ideia: '💾 Ideia guardada', conversa: '💬 Em conversa', fila: '⏳ Na fila', programando: '🛠 Programando', aprovar: '🙋 Espera o seu OK', publicando: '🚀 Publicando', no_ar: '✅ No ar', falhou: '⚠ Não deu para programar', falhou_publicar: '⚠ Publicação falhou', desfeito: '↩ Desfeita' };
+  var ETAPAS = { ideia: '💾 Ideia guardada', conversa: '💬 Em conversa', fila: '⏳ Na fila', programando: '🛠 Programando', aprovar: '🙋 Espera o seu OK', publicando: '🚀 Publicando', no_ar: '✅ No ar', falhou: '⚠ Não deu para programar', falhou_publicar: '⚠ Publicação falhou', desfeito: '↩ Desfeita', enviada: '📨 Enviada ao administrador', aceita: '👍 Aceita: vai ser programada', recusada: '✋ Não vai ser programada agora', de_colega: '📨 Ideia de colega' };
   var CAMINHO = ['fila', 'programando', 'publicando', 'no_ar'], relogio = null;
   function mudarModo(m) { S.modo = m; S.avisoProj = ''; guardarProj(); desenhar(); if (m === 'ideias') listarProj(); if (m === 'avisos') { S.avsErro = ''; carregarAvs(true).catch(falhouAvs); } if (m === 'feito') lerFeitos(); }
   function guardarProj() { gravarS('aj_proj', S.modo === 'claude' ? JSON.stringify({ id: S.proj ? S.proj.id : '' }) : null); }
   function htmlAbas() {
     var n = nAvisos(), l = [['perguntar', '💡 Perguntar'], ['avisos', '🔔 Avisos' + (n ? '<span class="aj-ab">' + n + '</span>' : '')]];
-    if (S.admin) l.splice(1, 0, ['claude', '🛠 Criar'], ['ideias', '📋 Ideias']);
+    l.splice(1, 0, ['claude', '🛠 Criar'], ['ideias', '📋 Ideias']);   // 13/12/2026: colegas também (só para ideias; programar é do administrador)
     if (EST_PREP && EST_PREP.liberado) l.push(['feito', '✓ Feito']);
     return l.map(function (a) { return '<button type="button" data-ajm="' + a[0] + '" aria-pressed="' + (S.modo === a[0]) + '">' + a[1] + '</button>'; }).join('');
   }
   function desenharModo() {   // true = a área da conversa já foi desenhada aqui
     var ab = $('ajAbas'), adm = !!S.admin; ab.style.display = 'flex'; ab.innerHTML = htmlAbas();
-    var claude = adm && S.modo === 'claude', ideias = adm && S.modo === 'ideias', avs = S.modo === 'avisos', fei = S.modo === 'feito';
+    var claude = S.modo === 'claude', ideias = S.modo === 'ideias', avs = S.modo === 'avisos', fei = S.modo === 'feito';
     $('ajIdeias').style.display = claude || ideias || avs || fei ? 'none' : '';
     $('ajPe').style.display = ideias || avs || fei || (claude && S.proj && ['ideia', 'conversa', 'falhou'].indexOf(S.proj.etapa) === -1) ? 'none' : '';
-    $('ajTexto').placeholder = claude ? (S.proj ? 'Responda ao Claude…' : 'Conte o que você quer criar ou mudar na plataforma…') : 'Pergunte sobre a plataforma, alunos, notas, documentos, progressão…';
+    $('ajTexto').placeholder = claude ? (S.proj ? (adm ? 'Responda ao Claude…' : 'Responda ao assistente…') : 'Conte o que você quer criar ou mudar na plataforma…') : 'Pergunte sobre a plataforma, alunos, notas, documentos, progressão…';
     $('ajEnviar').disabled = claude ? !!S.pensando : !!S.enviando;
     if (claude) { $('ajLista').innerHTML = htmlProj(); rolar(); return true; }
     if (avs) { desenharAvisos(); return true; }
@@ -631,11 +631,13 @@
   function rolar() { var l = $('ajLista'); l.scrollTop = l.scrollHeight; }
   function htmlProj() {
     var p = S.proj, h = '';
+    if (!p && !S.falando && !S.admin) return '<div class="aj-intro"><b>Tem uma ideia para melhorar a plataforma?</b><br>Conte aqui. O assistente (Gemini) ajuda a deixar a ideia clara e diz se já existe algo parecido. Quando estiver bom, clique em <b>📨 Enviar ao administrador</b>: ele decide se ela vai ser programada, e você recebe um aviso.</div>' + avisoHtml();
     if (!p && !S.falando) return '<div class="aj-intro"><b>Aqui você fala com o Claude, o programador da plataforma.</b><br>Conte a ideia. Ele responde com a proposta, vocês combinam os detalhes e, quando estiver bom, você clica em <b>✅ Implementar</b>: ele programa, testa e publica.' +
       '<br><span class="aj-cinza">Cada resposta leva de meio minuto a alguns minutos e usa a franquia da sua assinatura do Claude.</span></div>' + avisoHtml();
     if (p) {
+      if (p.deColega) h += '<div class="aj-teste">📨 Ideia de <b>' + esc(p.de) + '</b>. Só você decide se ela vai ser programada.</div>';
       h += '<div class="aj-ptopo"><b>' + esc(p.titulo) + '</b><span class="aj-cinza">' + esc(ETAPAS[p.etapa] || p.etapa) + '</span><button type="button" class="aj-lk" data-ajx="nova">+ nova conversa</button></div>';
-      (p.mensagens || []).forEach(function (m) { h += m.papel === 'ia' ? '<div class="aj-msg aj-ia"><span class="aj-cinza">' + (m.ia === 'Gemini' ? 'Gemini (o Claude não respondeu)' : 'Claude') + '</span><br>' + md(m.texto) + '</div>' : '<div class="aj-msg aj-eu">' + md(m.texto) + '</div>'; });
+      (p.mensagens || []).forEach(function (m) { h += m.papel === 'ia' ? '<div class="aj-msg aj-ia"><span class="aj-cinza">' + (m.ia === 'Gemini' ? (p.colega || !S.admin ? 'Assistente (Gemini)' : 'Gemini (o Claude não respondeu)') : 'Claude') + '</span><br>' + md(m.texto) + '</div>' : '<div class="aj-msg aj-eu">' + md(m.texto) + '</div>'; });
     }
     if (S.falando) h += '<div class="aj-msg aj-eu">' + md(S.falando) + '</div>';
     if (S.pensando) h += '<p class="aj-pensando">' + esc(S.pensando) + '</p>';
@@ -646,6 +648,13 @@
   function bx(a, t, c) { return '<button type="button" class="' + (c || 'aj-b1') + '" data-ajx="' + a + '">' + t + '</button>'; }
   function htmlEtapa(p) {
     var ult = (p.mensagens || [])[p.mensagens.length - 1] || {}, r = p.resumo;
+    if (p.deColega) return p.etapa === 'enviada' ? '<div class="aj-cartao"><b>' + esc((r && r.titulo) || p.titulo) + '</b><br>' + md((r && r.texto) || '') + '<div class="aj-bts">' + bx('aceitar', '🛠 Levar ao Claude') + bx('recusar', 'Não agora', 'aj-b2') + '</div></div>' : '<div class="aj-cartao">' + esc(ETAPAS[p.etapa] || p.etapa) + '</div>';
+    if (!S.admin) {   // colega: conversa com o Gemini e envia; não programa
+      if (p.etapa === 'ideia') return '<div class="aj-bts">' + bx('buscar', '💬 Detalhar com o assistente') + bx('enviar', '📨 Enviar ao administrador', 'aj-b2') + bx('tirar', 'Tirar da lista', 'aj-b2') + '</div>';
+      if (p.etapa === 'conversa') return ult.papel !== 'ia' ? '<div class="aj-bts">' + bx('buscar', 'Buscar a resposta') + '</div>' : '<div class="aj-bts">' + bx('enviar', '📨 Enviar ao administrador') + bx('tirar', 'Desistir', 'aj-b2') + '</div>';
+      var tc = { enviada: '<b>📨 Enviada ao administrador.</b> Você recebe um aviso quando ele decidir.', aceita: '<b>👍 O administrador aceitou.</b> A ideia vai para a programação.', no_ar: '<b>✅ A sua ideia já está no ar.</b> Recarregue a página para ver.', recusada: '<b>✋ Não vai ser programada agora.</b>' + (p.nota ? '<br>Motivo: ' + esc(p.nota) : '') }[p.etapa] || esc(ETAPAS[p.etapa] || p.etapa);
+      return '<div class="aj-cartao">' + tc + (p.etapa === 'enviada' ? '' : '<div class="aj-bts">' + bx('tirar', 'Tirar da lista', 'aj-b2') + '</div>') + '</div>';
+    }
     if (p.etapa === 'ideia') return '<div class="aj-bts">' + bx('buscar', '🛠 Discutir com o Claude') + bx('tirar', 'Tirar da lista', 'aj-b2') + '</div>';
     if (p.etapa === 'conversa') {
       if (ult.papel !== 'ia') return '<div class="aj-bts">' + bx('buscar', 'Buscar a resposta do Claude') + '</div>';
@@ -668,8 +677,8 @@
   }
   function htmlIdeias() {
     var l = S.projs; if (!l) return '<p class="aj-pensando">Carregando…</p>' + avisoHtml();
-    if (!l.length) return '<div class="aj-intro">Nenhuma ideia ainda. Elas aparecem aqui quando você guarda uma ideia ou conversa com o Claude.</div>';
-    return l.map(function (p) { return '<button type="button" class="aj-item" data-ajproj="' + esc(p.id) + '"><b>' + esc(p.titulo) + '</b><span class="aj-cinza">' + esc(ETAPAS[p.etapa] || p.etapa) + ' · ' + esc(p.em) + '</span></button>'; }).join('') + avisoHtml();
+    if (!l.length) return '<div class="aj-intro">Nenhuma ideia ainda. Elas aparecem aqui quando você ' + (S.admin ? 'guarda uma ideia ou conversa com o Claude' : 'conta uma ideia na aba 🛠 Criar') + '.</div>';
+    return l.map(function (p) { return '<button type="button" class="aj-item" data-ajproj="' + esc(p.id) + '"><b>' + esc(p.titulo) + '</b><span class="aj-cinza">' + esc(ETAPAS[p.etapa] || p.etapa) + (p.de ? ' de ' + esc(p.de) : '') + ' · ' + esc(p.em) + '</span></button>'; }).join('') + avisoHtml();
   }
   function avisar(t, ok) { S.avisoProj = t ? { t: t, ok: ok } : ''; desenhar(); }
   function listarProj() { chamar('projetosListar', {}).then(function (l) { S.projs = l; if (S.modo === 'ideias') desenhar(); }).catch(function (e) { S.projs = S.projs || []; avisar(e.message); }); }
@@ -689,7 +698,7 @@
   // manda a mensagem (ou, sem texto, só busca a resposta) e pergunta de novo até o Claude responder: o mesmo pedido não dispara duas vezes
   function falar(txt, novo) {
     if (S.pensando) return; if (novo) S.proj = null;
-    var id = S.proj ? S.proj.id : '', ctx = pagina(), tent = 0; S.modo = 'claude'; S.falando = txt || ''; S.pensando = 'O Claude está lendo…'; S.avisoProj = ''; desenhar();
+    var id = S.proj ? S.proj.id : '', ctx = pagina(), tent = 0; S.modo = 'claude'; S.falando = txt || ''; S.pensando = S.admin ? 'O Claude está lendo…' : 'O assistente está lendo…'; S.avisoProj = ''; desenhar();
     var passo = function (t) {
       return chamar('projetoFalar', { id: id, texto: t, contexto: ctx }).then(function (r) {
         id = r.projeto.id; S.proj = r.projeto; S.falando = ''; guardarProj();
@@ -710,6 +719,10 @@
     if (a === 'voltar') { p.resumo = null; desenhar(); return; }
     if (a === 'autorizar') return faz('projetoImplementar', 'Chamando o Claude para programar…');
     if (a === 'rechamar') return faz('projetoRechamar', 'Chamando…');
+    if (a === 'enviar') { if ($('ajTexto').value.trim()) return avisar('Você escreveu uma mensagem que ainda não foi enviada. Envie ou apague antes.'); if (window.confirm('Enviar esta ideia ao administrador? Depois de enviada, ela não muda mais.')) faz('projetoEnviar', 'Resumindo a ideia e enviando…'); return; }
+    if (a === 'aceitar') return faz('projetoAceitar', 'Trazendo a ideia para a sua lista…');
+    if (a === 'recusar') { var mot = window.prompt('Por que não agora? O colega vê o motivo (pode deixar em branco).', ''); if (mot === null) return; S.pensando = 'Guardando…'; desenhar();
+      chamar('projetoRecusar', { id: p.id, motivo: mot }).then(function (l) { S.pensando = ''; S.projs = l; S.proj = null; mudarModo('ideias'); }).catch(function (e) { S.pensando = ''; avisar(e.message); }); return; }
     if (a === 'publicar') { if (window.confirm('Publicar esta mudança agora?')) faz('projetoPublicar', 'Publicando…'); return; }
     if (a === 'desfazer') { if (window.confirm('Desfazer "' + p.titulo + '"? Só esta mudança sai; o resto continua.')) faz('projetoDesfazer', 'Desfazendo…'); return; }
     if (a === 'tirar') { if (!window.confirm('Tirar "' + p.titulo + '" da lista?')) return;
