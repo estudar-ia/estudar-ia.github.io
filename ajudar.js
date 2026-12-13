@@ -114,6 +114,7 @@
       p.addEventListener('click', cliqueProj);
       p.addEventListener('click', cliqueAvs);
       p.addEventListener('click', cliqueFeito);
+      p.addEventListener('click', cliquePed);
       $('ajEnviar').addEventListener('click', function () { enviar(); });
       // Enter muda de linha; Ctrl+Enter (ou o botão) envia — igual ao tutor dos alunos
       $('ajTexto').addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } });
@@ -167,6 +168,7 @@
   }
   function erro(t) { var l = $('ajLista'); if (l) { var p = document.createElement('p'); p.className = 'aj-pensando'; p.style.color = '#b3261e'; p.textContent = t; l.appendChild(p); l.scrollTop = l.scrollHeight; } }
   function enviar() {
+    if (GUIA && PEDIDO_EM[GUIA]) return pedirGuia();
     if (S.modo === 'avisos' || S.modo === 'feito') return;
     var t = $('ajTexto'), txt = String(t && t.value || '').trim();
     if (S.admin && S.modo === 'claude') { if (txt && !S.pensando) { t.value = ''; t.style.height = 'auto'; falar(txt); } return; }
@@ -176,6 +178,69 @@
       (S.conv = S.conv || []).push({ id: r.id, em: r.em, pergunta: txt, resposta: r.resposta, projeto: !!r.projeto, lembrete: r.lembrete || null, voto: '' });
       S.enviando = false; $('ajEnviar').disabled = false; desenhar();
     }).catch(function (e) { S.enviando = false; $('ajEnviar').disabled = false; t.value = txt; desenhar(); erro(e.message); anotar('perguntar', 'erro', '', e.message); });
+  }
+
+  // ==================== pedido escrito dentro de um assistente (13/12/2026; começa pelo plano e relatório) ====================
+  // Junta os botões e campos que estão na tela do passo, manda com o pedido; a IA escolhe um deles e a tela pergunta antes de fazer.
+  var PEDIDO_EM = { anual: 1 }, PED = null;
+  function naTelaPed(x) { return !!(x.offsetWidth || x.offsetHeight || x.getClientRects().length); }
+  function rotuloDe(x) {
+    var l = x.id && document.querySelector('label[for="' + x.id + '"]'), t = l ? l.textContent : x.closest('label') ? x.closest('label').textContent : '';
+    if (!t && x.closest('.aj-campo') && x.closest('.aj-campo').querySelector('label')) t = x.closest('.aj-campo').querySelector('label').textContent;
+    t = t || x.getAttribute('aria-label') || x.placeholder || ''; var bl = x.closest('.aj-av'), b = bl && bl.querySelector('b');
+    return ((b && b.textContent && b.textContent !== t ? b.textContent + ' → ' : '') + t).replace(/\s+/g, ' ').trim();
+  }
+  function telaDoGuia() {
+    var cx = $('ajPrep'), bts = [], cps = [], els = [];
+    [].forEach.call(cx.querySelectorAll('button,[role=button],label,input,select,textarea'), function (x) {
+      if (x.closest('#ajPed') || !naTelaPed(x) && !(x.type === 'file')) return;
+      if (x.matches('button,[role=button]')) { if (x.disabled || x.dataset.g === 'sair') return; bts.push((x.matches('.aj-passos *') ? 'ir para o passo: ' : '') + x.textContent.replace(/\s+/g, ' ').trim()); els.push({ b: bts.length - 1, el: x }); return; }
+      if (x.matches('label')) { var f = x.querySelector('input[type=file]'); if (f) { bts.push('escolher arquivo: ' + x.textContent.replace(/\s+/g, ' ').trim()); els.push({ b: bts.length - 1, el: x, arq: true }); } return; }
+      if (x.type === 'file' || x.type === 'hidden' || x.disabled) return;
+      var ref = 'c' + cps.length, c = { ref: ref, rotulo: rotuloDe(x), tipo: x.matches('select') ? 'escolha' : x.type === 'checkbox' ? 'marcar' : 'texto' };
+      c.valor = c.tipo === 'marcar' ? (x.checked ? 'sim' : 'não') : x.value; if (c.tipo === 'escolha') c.opcoes = [].map.call(x.options, function (o) { return o.textContent.trim(); });
+      cps.push(c); els.push({ ref: ref, el: x });
+    });
+    var cl = cx.cloneNode(true); [].forEach.call(cl.querySelectorAll('#ajPed,button,select,textarea,input,script,style'), function (x) { x.remove(); });
+    return { tela: (cl.innerText || cl.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000), botoes: bts, campos: cps, els: els };
+  }
+  function cartaoPed() {
+    var cx = $('ajPrep'), c = $('ajPed'); if (!cx) return; if (!c) { c = document.createElement('div'); c.id = 'ajPed'; c.className = 'aj-cartao'; } cx.appendChild(c);
+    var p = PED, b = function (a, t, k) { return '<button type="button" class="' + k + '" data-ajped="' + a + '">' + t + '</button>'; }, h = '<div class="aj-cinza">✍ Você pediu: “' + esc(p.pedido) + '”</div>';
+    if (p.indo) h += '<p class="aj-pensando">Entendendo o seu pedido…</p>';
+    else if (p.erro) h += '<div class="aj-erro">' + esc(p.erro) + '</div>';
+    else {
+      var r = p.r, alvo = r.botao >= 0 && p.t.els.filter(function (e) { return e.b === r.botao; })[0];
+      h += '<div style="margin-top:4px">' + md(r.mensagem || '') + '</div>';
+      if (r.acao === 'campos') h += '<ul class="aj-ol" style="margin:6px 0 0 18px">' + r.campos.map(function (c) { var x = p.t.campos.filter(function (y) { return y.ref === c.ref; })[0]; return '<li><b>' + esc(x ? x.rotulo : c.ref) + ':</b> ' + esc(c.valor.length > 160 ? c.valor.slice(0, 160) + '…' : c.valor) + '</li>'; }).join('') + '</ul>';
+      if (alvo && alvo.arq) h += '<div class="aj-bts">' + b('nao', 'Entendi', 'aj-b2') + '</div>';
+      else if (r.acao === 'botao' || r.acao === 'campos') h += (alvo ? '<div class="aj-cinza" style="margin-top:4px">Botão: “' + esc(p.t.botoes[r.botao]) + '”</div>' : '') + '<div class="aj-bts">' + b('sim', '✓ Pode fazer', 'aj-b1') + b('nao', 'Não é isso', 'aj-b2') + '</div>';
+      else h += '<div class="aj-bts">' + b('ok', 'Ok', 'aj-b2') + '</div>';
+    }
+    c.innerHTML = h; c.scrollIntoView({ block: 'nearest' });
+  }
+  function pedirGuia() {
+    var t = $('ajTexto'), txt = String(t && t.value || '').trim(); if (!txt || (PED && PED.indo)) return;
+    var cx = $('ajPrep'), passo = cx.dataset.gtela || '', tela = telaDoGuia(); t.value = ''; t.style.height = 'auto';
+    PED = { pedido: txt, passo: passo, t: tela, indo: true }; cartaoPed(); $('ajEnviar').disabled = true; var eu = PED;
+    chamar('guiaEntender', { funcao: GUIA, passo: passo, pedido: txt, tela: tela.tela, botoes: tela.botoes, campos: tela.campos.map(function (c) { return { ref: c.ref, rotulo: c.rotulo, tipo: c.tipo, valor: c.valor, opcoes: c.opcoes }; }) })
+      .then(function (r) { if (PED !== eu) return; if (!r || !r.acao) throw new Error('Não consegui entender agora. Tente de novo ou use os botões.'); PED.indo = false; PED.r = r; $('ajEnviar').disabled = false; cartaoPed(); })
+      .catch(function (e) { if (PED !== eu) return; PED.indo = false; PED.erro = /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Sem internet agora. Tente de novo ou use os botões.' : e.message; $('ajEnviar').disabled = false; t.value = txt; cartaoPed(); });
+  }
+  function cliquePed(ev) {
+    var t = ev.target.closest ? ev.target.closest('[data-ajped]') : null; if (!t || !PED || PED.indo) return; var a = t.dataset.ajped, p = PED;
+    if (a === 'nao' && p.r && (p.r.acao === 'botao' || p.r.acao === 'campos') && !(p.t.els.filter(function (e) { return e.b === p.r.botao && e.arq; })[0])) anotar(GUIA, 'pedido', p.passo, 'recusou');
+    var tirar = function () { PED = null; if ($('ajPed')) $('ajPed').remove(); };
+    if (a !== 'sim') return tirar();
+    var r = p.r, vivo = function (x) { return x && document.body.contains(x.el); }, alvo = r.botao >= 0 && p.t.els.filter(function (e) { return e.b === r.botao; })[0];
+    var cs = (r.campos || []).map(function (c) { return { c: c, e: p.t.els.filter(function (e) { return e.ref === c.ref; })[0] }; });
+    if ((alvo && !vivo(alvo)) || cs.some(function (x) { return !vivo(x.e); })) { p.erro = 'A tela mudou depois do seu pedido. Escreva de novo, por favor.'; p.r = null; return cartaoPed(); }
+    tirar();
+    cs.forEach(function (x) { var el = x.e.el;
+      if (el.type === 'checkbox') { var q = x.c.valor === 'sim'; if (el.checked !== q) { el.checked = q; el.dispatchEvent(new Event('change', { bubbles: true })); } return; }
+      if (el.matches('select')) { var o = [].filter.call(el.options, function (o) { return o.textContent.trim() === x.c.valor; })[0]; if (o) el.value = o.value; } else el.value = x.c.valor;
+      el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+    if (alvo) alvo.el.click(); else if (cs.length && cs[0].e.el.focus) cs[0].e.el.focus();
   }
 
   // ==================== "🧰 Preparar minha conta" (12/12/2026) ====================
@@ -251,9 +316,9 @@
   }
   function abrirGestao() {
     if (window.GestaoAssistente) { P = null; guardarP(); GUIA = 'gestao'; desenhar(); window.GestaoAssistente.abrir($('ajPrep'), fecharGuia, { chamar: chamar, esc: esc, md: md }); return; }
-    var s = document.createElement('script'); s.src = 'gestao-assistente.js?v=1'; s.onload = function () { if (window.GestaoAssistente) abrirGestao(); }; s.onerror = function () { s.remove(); erro('Não consegui abrir a tela de gestão. Confira a internet e tente de novo.'); }; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = 'gestao-assistente.js?v=2'; s.onload = function () { if (window.GestaoAssistente) abrirGestao(); }; s.onerror = function () { s.remove(); erro('Não consegui abrir a tela de gestão. Confira a internet e tente de novo.'); }; document.head.appendChild(s);
   }
-  function fecharGuia() { var q = GUIA; GUIA = ''; gravarS('aj_guia', null); telaGuia(q).fechar(); desenhar(); carregarEst().catch(function () {}); }
+  function fecharGuia() { var q = GUIA; GUIA = ''; PED = null; gravarS('aj_guia', null); telaGuia(q).fechar(); desenhar(); carregarEst().catch(function () {}); }
   function passos() { var e = EST_PREP, l = ['chave']; if (e.prog) l.push('drive', 'perfil'); return l; }
   function pronto(p) { return P.teste ? !!P.feito[p] : EST_PREP.faltam.indexOf(p) === -1; }
   function comecar(teste) {
@@ -335,7 +400,9 @@
     var b = $('ajPrep'), on = GUIA || !!(P && EST_PREP);
     if (!b) return false;
     b.style.display = on ? 'flex' : 'none';
-    ['ajLista', 'ajPe', 'ajIdeias', 'ajAbas'].forEach(function (i) { $(i).style.display = on ? 'none' : i === 'ajAbas' ? 'flex' : ''; });
+    var ped = !!(GUIA && PEDIDO_EM[GUIA]);   // no assistente com pedido escrito, a caixa de baixo continua, para ele escrever o que quer
+    ['ajLista', 'ajPe', 'ajIdeias', 'ajAbas'].forEach(function (i) { $(i).style.display = on && !(ped && i === 'ajPe') ? 'none' : i === 'ajAbas' ? 'flex' : ''; });
+    $('ajTexto').placeholder = ped ? 'Ou escreva o que você precisa…' : 'Pergunte sobre a plataforma, alunos, notas, documentos, progressão…';
     if (!on) return false;
     if (GUIA) return true;   // o conteúdo é do fazer-turmas.js, do fazer-progressao.js, do fazer-anual.js ou do gestao-assistente.js
     b.innerHTML = '<button type="button" class="aj-lk aj-volta" data-ajp="sair">← voltar à conversa</button>' + htmlPrep();

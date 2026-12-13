@@ -21,6 +21,7 @@
       l.push(n1(x.usam, 'professor começou', 'professores começaram') + ' · ' + n1(x.terminaram, 'terminou', 'terminaram') + (x.andando ? ' · ' + x.andando + ' em andamento' : ''));
       if (x.pararam.length) l.push('<b>Onde pararam:</b> ' + x.pararam.map(function (p) { return esc(p.passo) + ' (' + p.n + ')'; }).join(', '));
     }
+    if (x.pedidos) l.push('✍ ' + n1(x.pedidos.n - x.pedidos.recusou, 'pedido escrito', 'pedidos escritos') + ' em 30 dias: ' + (x.pedidos.naoEntendeu ? 'não entendeu ' + x.pedidos.naoEntendeu : 'entendeu todos') + (x.pedidos.recusou ? '; o professor disse "não é isso" ' + x.pedidos.recusou + (x.pedidos.recusou === 1 ? ' vez' : ' vezes') : ''));
     if (x.erros) l.push(n1(x.erros, 'erro', 'erros') + ' em 30 dias');
     return '<div class="aj-av ' + (x.desligada ? 'aj-av3' : x.erros ? 'aj-av2' : 'aj-av1') + '"><b>' + NOMES[x.f] + '</b>' + (x.desligada ? ' <span class="aj-avq">desligada</span>' : '') + l.map(function (t) { return '<div>' + t + '</div>'; }).join('') +
       '<div class="aj-bts">' + (x.desligada ? bt('ligar', 'Ligar de novo', 'aj-b1', x.f) : bt('desligar', 'Desligar', 'aj-lk', x.f)) + '</div></div>';
