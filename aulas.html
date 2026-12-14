@@ -2892,7 +2892,7 @@ function tabelaNotaAluno(c){
         if(v.provisoria) prov = true;
         if(v.abaixo) abaixo = true;
         if(t === 'aulas') sub.push(v.nota === null ? (v.situacao || 'sem questões ainda') : 'média ' + nota10(v.nota) + (v.situacao ? ' · ' + v.situacao : ''));
-        else sub.push(v.nota === null ? (v.situacao && v.situacao !== 'nota lançada pelo professor' ? v.situacao : 'sem nota ainda') : 'nota ' + nota10(v.nota));
+        else sub.push(v.nota === null ? (it.entrega ? '📅 entrega ' + it.entrega : (v.situacao && v.situacao !== 'nota lançada pelo professor' ? v.situacao : 'sem nota ainda')) : 'nota ' + nota10(v.nota));
       });
       h += '<td><span class="ptsCel' + (falta ? ' vazio' : '') + '"><b>' + (falta && !pts ? '—' : nota10(pts)) + '</b> de ' + nota10(vale) + (prov ? '*' : '') + (abaixo ? ' <span style="color:#B3261E">!</span>' : '') + '</span>' +
         '<br><span class="aviso">' + esc(sub.join(' · ')) + '</span></td>';
@@ -5031,7 +5031,7 @@ function abrirNotas(){
         (et.aulasNumeros.length ? ' · exercícios das aulas ' + esc(et.aulasNumeros.join(', ')) : '') + '</p>';
       if(!itens.length) return t + '<p class="aviso">Nenhum item com valor nesta etapa. Ajuste em Disciplinas → Editar.</p></div>';
       t += '<div class="tabelaBox"><table class="tabNotas"><thead><tr><th>Aluno</th>' + itens.map(function(x){
-        return '<th>' + esc(x.it.nome) + '<br><span style="font-weight:normal;text-transform:none">vale ' + nota10(x.it.valor) + ' · pontos de 0 a ' + nota10(x.it.valor) + '</span></th>';
+        return '<th>' + esc(x.it.nome) + '<br><span style="font-weight:normal;text-transform:none">vale ' + nota10(x.it.valor) + ' · pontos de 0 a ' + nota10(x.it.valor) + (x.it.entrega ? '<br>📅 entrega ' + esc(x.it.entrega) : '') + '</span></th>';
       }).join('') + '<th>' + esc(et.nome) + '</th></tr></thead><tbody>' +
         r.alunos.map(function(al){
           var n = cp.porAluno[al.id].etapas[k];
