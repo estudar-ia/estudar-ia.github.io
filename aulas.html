@@ -3044,7 +3044,7 @@ function carregarAgendaJs(el, acoes){
   var abrir = function(){ AgendaProf.abrir(el, {api: api, esc: esc, backend: BACKEND_AULAS, acoes: acoes}); };
   if(window.AgendaProf){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a agenda…</p>';
-  var sc = document.createElement('script'); sc.src = 'agenda.js?v=10'; sc.onload = abrir;
+  var sc = document.createElement('script'); sc.src = 'agenda.js?v=11'; sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a agenda. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
 }
@@ -6441,7 +6441,9 @@ function desenharEtapas(){
       '<div style="margin:2px 0 6px;font-size:14px"><label>Ou escreva o que cai <span class="aviso">(vale também para os temas que ainda vão surgir)</span><input type="text" data-c="assuntos" value="' + esc(e.assuntos || '') + '" placeholder="ex.: água, pH e acidez, carboidratos" style="width:100%;margin-top:3px"></label></div>' +
       '<table class="itensEd"><tbody>' + e.itens.map(function(it, j){
         return '<tr data-it="' + j + '"><td><select data-t="tipo" aria-label="Tipo">' + ['prova', 'trabalho', 'aulas'].map(function(t){ return '<option value="' + t + '"' + (it.tipo === t ? ' selected' : '') + '>' + NOMES_TIPO[t] + '</option>'; }).join('') + '</select></td>' +
-          '<td><input type="text" data-t="nome" value="' + esc(it.nome) + '" aria-label="Título do item" title="título que aparece na tela de notas (ex.: Trabalho de embutidos)" placeholder="título, ex.: Trabalho de embutidos" style="min-width:190px"></td>' +
+          '<td><input type="text" data-t="nome" value="' + esc(it.nome) + '" aria-label="Título do item" title="título que aparece na tela de notas (ex.: Trabalho de embutidos)" placeholder="título, ex.: Trabalho de embutidos" style="min-width:190px">' +
+          (it.tipo === 'trabalho' ? '<div style="margin-top:4px;font-size:14px;width:0;min-width:100%"><label style="font-weight:normal;display:block">📅 Entrega <input type="datetime-local" data-t="entrega" value="' + esc(it.entrega || '') + '" style="max-width:100%;box-sizing:border-box"></label><span class="aviso" style="display:block">(opcional: vai para a agenda sua e dos alunos)</span>' +
+            '<textarea data-t="descricao" rows="2" placeholder="Descrição para os alunos: o que fazer, formato, individual ou em grupo…" aria-label="Descrição do trabalho" style="display:block;width:100%;box-sizing:border-box;margin-top:4px">' + esc(it.descricao || '') + '</textarea></div>' : '') + '</td>' +
           '<td style="white-space:nowrap"><input type="number" min="0" max="10" step="0.5" data-t="valor" value="' + esc(it.valor) + '" aria-label="Valor" style="width:70px"> <span class="aviso">pontos</span></td>' +
           '<td><button type="button" class="secundario mini" data-tirarit="' + i + '|' + j + '" aria-label="Remover item">×</button></td></tr>';
       }).join('') + '</tbody></table>' +

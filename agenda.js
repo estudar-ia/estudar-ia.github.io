@@ -3,7 +3,7 @@
  * Carregado pelo aulas.html só quando a aba abre. Nomes globais: só window.AgendaProf; classes com o prefixo agd-. */
 (function () {
   var C = null, el = null, D = null, mes = null, sel = '', mesTodo = false, cfgAberta = false, ocupado = false, recado = '', tSalvar = null;
-  var AC = { aberto: false, lido: null, msg: '', lendo: false }, AE = null;   // AE: data do calendário sendo corrigida (administrador)   // 🏫 calendário acadêmico (só o administrador)
+  var AC = { aberto: false, lido: null, msg: '', lendo: false }, AE = null, NT = null;   // NT: ➕ Trabalho neste dia   // AE: data do calendário sendo corrigida (administrador)   // 🏫 calendário acadêmico (só o administrador)
   var TIPOS_AC = { inicio_semestre: 'Início do semestre', fim_semestre: 'Fim do semestre', ferias: 'Férias', feriado: 'Feriado', provas: 'Provas', notas: 'Lançamento de notas', evento: 'Evento', colacao: 'Colação / formatura', matricula: 'Secretaria', reuniao: 'Reunião', outro: 'Outro' };
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -66,9 +66,13 @@
     var caixa = function (tit, corpo, bts) { return '<div class="agd-cfg" style="margin:8px 0 0"><b>' + tit + '</b>' + corpo + erro + '<div class="agd-bts">' + (bts || '') + '<button type="button" class="secundario" data-ag="acedcancelar">Fechar</button></div></div>'; };
     var nota = function (s) { return '<p style="margin:6px 0 0;font-size:14px">' + s + '</p>'; };
     if (k === 'ac') return D.admin && !D.aluno ? htmlCorrigir() : caixa('🗓️ Data do calendário acadêmico', nota('Só o administrador corrige as datas do calendário. Se não quiser vê-la, use 🙈 Esconder esta data.'));
-    if (D.aluno) return caixa('ℹ️ Quem muda esta data', nota(k === 'pv' ? 'A prova é marcada pelo professor da disciplina.' : k === 'vs' ? 'O prazo da vista vem da prova corrigida; quem muda é o professor.' : /^pf/.test(k) ? 'Prazo do projeto final pelas normas do TCC; a defesa é a que o seu grupo marcou no formulário.' : 'Esta data vem da plataforma.'));
+    if (D.aluno) return caixa('ℹ️ Quem muda esta data', nota(k === 'tb' ? 'O trabalho e a data de entrega são do professor da disciplina; a descrição está acima.' : k === 'pv' ? 'A prova é marcada pelo professor da disciplina.' : k === 'vs' ? 'O prazo da vista vem da prova corrigida; quem muda é o professor.' : /^pf/.test(k) ? 'Prazo do projeto final pelas normas do TCC; a defesa é a que o seu grupo marcou no formulário.' : 'Esta data vem da plataforma.'));
     if (e.edita === 'lembrete') return caixa('✏️ Mudar este lembrete', '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><input data-aed="titulo" value="' + esc(AE.titulo) + '" aria-label="Do que lembrar"><input type="date" data-aed="dia" value="' + esc(AE.dia) + '" style="width:170px" aria-label="Data"></div>',
       '<button type="button" data-ag="lbsalvar"' + dis + '>✓ Salvar</button><button type="button" class="secundario" data-ag="lbapagar"' + dis + '>🗑 Excluir</button>');
+    if (k === 'tb') return caixa('📎 Trabalho', '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><label style="font-size:14px">Entrega <input type="datetime-local" data-aed="hora" value="' + esc(AE.hora) + '"></label>' +
+      '<textarea data-aed="desc" rows="3" placeholder="Descrição para os alunos" aria-label="Descrição do trabalho">' + esc(AE.desc) + '</textarea></div>' +
+      nota('Os alunos da disciplina veem a data e a descrição na agenda deles. Para excluir o trabalho ou mudar o título e o valor, vá em <b>Disciplinas › composição da nota</b> (ele vale nota).'),
+      '<button type="button" data-ag="tbsalvar"' + dis + '>✓ Salvar</button>');
     if (k === 'pv') return caixa('📝 Prova', (e.mudaData ? '<div style="margin-top:6px"><input type="datetime-local" data-aed="hora" value="' + esc(AE.hora) + '" aria-label="Nova data e hora"></div>' : '') +
       nota((e.mudaData ? 'Aqui muda só a data e a hora; os alunos veem a nova data na hora. ' : 'A data não muda mais por aqui: a prova já começou ou já tem respostas. ') + 'Para excluir a prova ou mudar o resto (questões, duração, valor), use <b>Abrir</b>: ela abre na página de provas.'),
       e.mudaData ? '<button type="button" data-ag="pvsalvar"' + dis + '>✓ Salvar nova data</button>' : '');
@@ -79,12 +83,12 @@
     var e = D.eventos.filter(function (q) { return q.id === id; })[0]; if (!e) return;
     if (AE && AE.id === id) { AE = null; desenhar(); return; }
     var x = new Date(e.ini), dia = x.getFullYear() + '-' + dois(x.getMonth() + 1) + '-' + dois(x.getDate());
-    AE = { id: e.id, titulo: e.titulo, inicio: dataTxt(e.ini), fim: e.ate ? dataTxt(e.ate) : '', nivel: e.nivel || 'todos', tipo: e.tipo || 'outro', dia: dia, hora: dia + 'T' + dois(x.getHours()) + ':' + dois(x.getMinutes()), msg: '' };
+    AE = { id: e.id, titulo: e.titulo, inicio: dataTxt(e.ini), fim: e.ate ? dataTxt(e.ate) : '', nivel: e.nivel || 'todos', tipo: e.tipo || 'outro', desc: e.descricao || '', dia: dia, hora: dia + 'T' + dois(x.getHours()) + ':' + dois(x.getMinutes()), msg: '' };
     desenhar();
   }
   function mandar(acao, dados) {
     ocupado = true; desenhar();
-    C.api(acao, dados).then(function (r) { ocupado = false; D = r; AE = null; desenhar(); }).catch(function (e) { ocupado = false; if (AE) AE.msg = e.message; desenhar(); });
+    C.api(acao, dados).then(function (r) { ocupado = false; D = r; AE = null; NT = null; desenhar(); }).catch(function (e) { ocupado = false; if (AE) AE.msg = e.message; else if (NT) NT.msg = e.message; desenhar(); });
   }
   function htmlEv(e) {
     var g = grupo(e.grupo);
@@ -135,6 +139,19 @@
     }
     return '<div class="agd-grade">' + h + '</div>';
   }
+  function htmlNovoTrab() {
+    var L = D.trabalhos || [], p = sel.split('-'), dis = ocupado ? ' disabled' : '';
+    var h = '<div class="agd-cfg" style="margin:0 0 10px"><b>📎 Entrega de trabalho em ' + Number(p[2]) + '/' + Number(p[1]) + '</b>';
+    if (!L.length) return h + '<p style="margin:6px 0 0;font-size:14px">Nenhuma disciplina ativa tem item <b>Trabalho</b> na composição da nota. Crie em <b>Disciplinas › composição da nota</b> (botão + Item) e volte aqui.</p><div class="agd-bts"><button type="button" class="secundario" data-ag="ntfechar">Fechar</button></div></div>';
+    var tr = L[NT.i] || L[0];
+    return h + '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><select data-agnt="i" aria-label="Qual trabalho">' + L.map(function (x, i) { return '<option value="' + i + '"' + (i === NT.i ? ' selected' : '') + '>' + esc(x.discNome + ' · ' + x.etapa + ' · ' + x.nome + ' (' + String(x.valor).replace('.', ',') + ' pts)' + (x.entrega ? ' · já entrega ' + x.entrega.slice(8, 10) + '/' + x.entrega.slice(5, 7) : '')) + '</option>'; }).join('') + '</select>' +
+      '<label style="font-size:14px">Até as <input type="time" data-agnt="hora" value="' + esc(NT.hora) + '"></label>' +
+      '<textarea data-agnt="desc" rows="3" placeholder="Descrição para os alunos: o que fazer, formato, individual ou em grupo…" aria-label="Descrição do trabalho">' + esc(NT.desc) + '</textarea></div>' +
+      (tr.entrega ? '<p style="margin:6px 0 0;font-size:14px">Este trabalho já tem entrega marcada; salvar muda a data.</p>' : '') +
+      '<p style="margin:6px 0 0;font-size:14px">Aparece na sua agenda e na dos alunos da disciplina (com aviso no celular na véspera). Título e valor mudam em Disciplinas › composição da nota.</p>' +
+      (NT.msg ? '<div class="erro">' + esc(NT.msg) + '</div>' : '') +
+      '<div class="agd-bts"><button type="button" data-ag="ntsalvar"' + dis + '>✓ Salvar</button><button type="button" class="secundario" data-ag="ntfechar">Cancelar</button></div></div>';
+  }
   function htmlLista() {
     var l, tit, atual = false, escondidasCal = 0;
     if (sel) { var p = sel.split('-'); l = doDia(sel); tit = Number(p[2]) + ' de ' + MESES[Number(p[1]) - 1]; }
@@ -143,9 +160,9 @@
       var acaoTipos = D.aluno ? ['matricula'] : ['notas', 'fim_semestre', 'inicio_semestre', 'provas', 'reuniao'];   // o que pede ação do docente (lista combinada com o Miguel, 14/12/2026)
       l = visiveis().filter(function (e) { return e.ini <= m1 && (e.ate || e.ini) >= (corta ? hj : m0); });
       var antes = l.length; l = l.filter(function (e) { return !/^ac:/.test(e.id) || acaoTipos.indexOf(e.tipo) !== -1; }); var escondidasCal = antes - l.length; tit = corta ? 'De hoje em diante, em ' + MESES[mes.getMonth()] : 'Em ' + MESES[mes.getMonth()]; }
-    var bt = sel ? ' <button type="button" class="link" data-ag="mes" style="font-size:13px">ver o mês todo</button>'
+    var bt = sel ? ' <button type="button" class="link" data-ag="mes" style="font-size:13px">ver o mês todo</button>' + (D.aluno || !D.trabalhos ? '' : ' <button type="button" class="link" data-ag="ntabrir" style="font-size:13px">➕ Trabalho neste dia</button>')
       : atual ? ' <button type="button" class="link" data-ag="mestodo" style="font-size:13px">' + (mesTodo ? 'só de hoje em diante' : 'ver o mês todo (com o que já passou)') + '</button>' : '';
-    return '<div class="agd-lista"><h3>' + esc(tit) + bt + '</h3>' +
+    return '<div class="agd-lista"><h3>' + esc(tit) + bt + '</h3>' + (NT && sel ? htmlNovoTrab() : '') +
       (l.length ? l.map(htmlEv).join('') : '<p class="aviso">Nada marcado' + (sel ? ' neste dia' : ' neste mês') + '.</p>') +
       (escondidasCal ? '<p class="agd-q" style="margin:4px 0 0">🗓️ Do calendário acadêmico, aqui só aparece o que pede ação ' + (D.aluno ? 'sua (matrícula, trancamento…)' : 'do docente (notas, início e fim do semestre, prova final, reuniões)') + '. As outras ' + escondidasCal + ' datas estão no quadro acima: toque no dia para ver.</p>' : '') + '</div>';
   }
@@ -245,7 +262,7 @@
     var c = ev.target.closest ? ev.target.closest('[data-agc]') : null;
     if (c) { var p = c.dataset.agc.split('|'); D.cfg[p[0]][p[1]] = c.checked; salvarCfg(); return; }
     var dia = ev.target.closest ? ev.target.closest('[data-agdia]') : null;
-    if (dia) { var k = dia.dataset.agdia; sel = sel === k ? '' : k; var q = k.split('-'); if (Number(q[1]) - 1 !== mes.getMonth()) mes = new Date(Number(q[0]), Number(q[1]) - 1, 1); desenhar(); return; }
+    if (dia) { var k = dia.dataset.agdia; sel = sel === k ? '' : k; NT = null; var q = k.split('-'); if (Number(q[1]) - 1 !== mes.getMonth()) mes = new Date(Number(q[0]), Number(q[1]) - 1, 1); desenhar(); return; }
     var b = ev.target.closest ? ev.target.closest('[data-ag]') : null; if (!b || b.disabled) return; var a = b.dataset.ag;
     if (a === 'ant' || a === 'prox') { mes = new Date(mes.getFullYear(), mes.getMonth() + (a === 'ant' ? -1 : 1), 1); sel = ''; desenhar(); }
     else if (a === 'hoje') { var h = new Date(); mes = new Date(h.getFullYear(), h.getMonth(), 1); sel = chaveDia(h); desenhar(); }
@@ -262,6 +279,10 @@
       C.api('agendaCalEditar', { id: AE.id, apagar: apagar, campos: { titulo: AE.titulo, inicio: AE.inicio, fim: AE.fim, nivel: AE.nivel, tipo: AE.tipo } })
         .then(function (r) { ocupado = false; D = r; AE = null; desenhar(); }).catch(function (e) { ocupado = false; AE.msg = e.message; desenhar(); });
     }
+    else if (a === 'tbsalvar') { var et = D.eventos.filter(function (q) { return q.id === AE.id; })[0]; if (et && window.confirm('Salvar a entrega de "' + et.titulo.replace(/^Entrega: /, '') + '"? Os alunos da disciplina veem a mudança.')) mandar('agendaTrabalho', { disc: et.disc, item: et.item, entrega: AE.hora, descricao: AE.desc }); }
+    else if (a === 'ntabrir') { var L0 = D.trabalhos || []; NT = { i: 0, hora: '23:59', desc: L0[0] ? L0[0].descricao : '', msg: '' }; AE = null; desenhar(); }
+    else if (a === 'ntfechar') { NT = null; desenhar(); }
+    else if (a === 'ntsalvar') { var tz = (D.trabalhos || [])[NT.i]; if (!tz) return; if (!/^\d{2}:\d{2}$/.test(NT.hora)) { NT.msg = 'Escolha a hora.'; desenhar(); return; } mandar('agendaTrabalho', { disc: tz.disc, item: tz.item, entrega: sel + 'T' + NT.hora, descricao: NT.desc }); }
     else if (a === 'lbsalvar') mandar('agendaLembrete', { id: AE.id, campos: { texto: AE.titulo, data: AE.dia } });
     else if (a === 'lbapagar') { if (window.confirm('Excluir o lembrete "' + AE.titulo + '"?')) mandar('agendaLembrete', { id: AE.id, apagar: true }); }
     else if (a === 'pvsalvar') { var tp = new Date(AE.hora).getTime(); if (!(tp > 0)) { AE.msg = 'Escolha a data e a hora.'; desenhar(); } else if (window.confirm('Mudar a prova para ' + dataTxt(tp) + ' às ' + AE.hora.slice(11) + '? Os alunos veem a nova data.')) mandar('agendaProvaData', { id: AE.id, inicio: tp }); }
@@ -291,7 +312,8 @@
   // campos do painel acadêmico: guardam o que foi digitado (sem redesenhar a cada tecla)
   function digitou(ev) {
     var t = ev.target, d = t.dataset || {};
-    if (d.aed && AE) { AE[d.aed] = t.value.trim(); return; }
+    if (d.aed && AE) { AE[d.aed] = d.aed === 'desc' ? t.value : t.value.trim(); return; }
+    if (d.agnt && NT) { if (d.agnt === 'i') { NT.i = Number(t.value) || 0; NT.desc = ((D.trabalhos || [])[NT.i] || {}).descricao || ''; desenhar(); } else NT[d.agnt] = t.value; return; }
     if (d.acd) { var p = d.acd.split('|'); AC.lido.datas[Number(p[0])][p[1]] = t.value.trim(); }
     else if (d.acs) { var q = d.acs.split('|'); AC.lido.semestres[Number(q[0])][q[1]] = q[1] === 'semanas' ? Number(t.value) || 0 : t.value.trim(); }
   }
