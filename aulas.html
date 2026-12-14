@@ -3039,7 +3039,7 @@ function abrirAgendaAba(){
   var el = $('pAgenda'), abrir = function(){ AgendaProf.abrir(el, {api: api, esc: esc, backend: BACKEND_AULAS}); };
   if(window.AgendaProf){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a agenda…</p>';
-  var sc = document.createElement('script'); sc.src = 'agenda.js?v=1'; sc.onload = abrir;
+  var sc = document.createElement('script'); sc.src = 'agenda.js?v=3'; sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a agenda. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
 }
