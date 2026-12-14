@@ -2366,7 +2366,8 @@ function envioPeloProfessor(aluno, provaId){
   cont.appendChild(box);
   box.scrollIntoView({behavior: 'smooth', block: 'center'});
   var bt = box.querySelector('[data-ok]'), msg = box.querySelector('[data-msg]');
-  var sel = seletorFotos(box.querySelector('[data-sel]'), true, function(pg){ bt.disabled = !pg.length; });
+  var armado = 0, desarmar = function(){ clearTimeout(armado); armado = 0; bt.textContent = 'Enviar e corrigir'; if(msg.querySelector('[data-confenvio]')) msg.innerHTML = ''; };
+  var sel = seletorFotos(box.querySelector('[data-sel]'), true, function(pg){ bt.disabled = !pg.length; desarmar(); });
   box.querySelector('[data-canc]').addEventListener('click', function(){ box.remove(); });
   var fim = function(html, id){
     box.querySelector('[data-sel]').innerHTML = ''; box.querySelector('[data-bts]').innerHTML = '';
@@ -2382,6 +2383,9 @@ function envioPeloProfessor(aluno, provaId){
     if(provaAtual && provaAtual.id === provaId && $('areaEntrega') && !$('areaEntrega').innerHTML.trim()) abrirEntregas(provaId);
   };
   bt.addEventListener('click', function(){
+    // dupla confirmação (pedido do Miguel, 14/12/2026): o 1º toque só pergunta; o envio sai no 2º, em até 8 s
+    if(!armado){ var n = sel.paginas().length; armado = setTimeout(desarmar, 8000); bt.textContent = '✔ Confirmar: enviar ' + n + ' página' + (n === 1 ? '' : 's') + '?'; msg.innerHTML = '<p class="aviso" data-confenvio>Já fotografou todas as folhas? Toque de novo para enviar e corrigir.</p>'; return; }
+    clearTimeout(armado); armado = 0;
     bt.disabled = true; box.querySelector('[data-canc]').disabled = true; msg.innerHTML = '<p class="carregando">Enviando…</p>';
     api('enviarProvaProfessor', {provaId: provaId, alunoId: aluno.alunoId, fotos: sel.paginas().map(function(p){ return {mime:p.mime, dados:p.dados}; })})
       .then(function(id){
