@@ -104,7 +104,8 @@
     }
     var L = AC.lido;
     h += '<p style="margin:0 0 6px;font-size:14px">Confira o que a IA leu do calendário de <b>' + esc(L.ano) + '</b>. Desmarque o que estiver errado ou sobrando e corrija títulos e datas (dd/mm/aaaa).</p>';
-    if ((L.semestres || []).length) h += '<table class="agd-tab"><tr><th>Semestre</th><th class="agd-c">Semanas</th><th>Início</th><th>Fim</th></tr>' + L.semestres.map(function (s, i) {
+    if ((L.semestres || []).length) h += '<label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 6px;font-size:14px"><input type="checkbox" data-acsem="1"' + (L.trocarSem ? ' checked' : '') + '> <span>Trocar também os semestres da progressão e do projeto final' + (L.semJa ? ' <span class="agd-q">(' + esc(L.ano) + ' já tem semestres salvos; deixe desmarcado para manter)</span>' : '') + '</span></label>' +
+      '<table class="agd-tab"' + (L.trocarSem ? '' : ' style="opacity:.5"') + '><tr><th>Semestre</th><th class="agd-c">Semanas</th><th>Início</th><th>Fim</th></tr>' + L.semestres.map(function (s, i) {
       return '<tr><td>' + s.semestre + 'º ' + (s.nivel === 'T' ? 'técnico' : 'graduação') + '</td><td class="agd-c"><input data-acs="' + i + '|semanas" value="' + esc(s.semanas) + '" style="width:44px"></td><td><input data-acs="' + i + '|inicio" value="' + esc(s.inicio || '') + '" style="width:100%"></td><td><input data-acs="' + i + '|fim" value="' + esc(s.fim || '') + '" style="width:100%"></td></tr>'; }).join('') + '</table>';
     h += '<div style="margin-top:8px">' + L.datas.map(function (x, i) {
       var g = grupo(x.grupo || 'academico');
@@ -120,7 +121,9 @@
       var tent = 0; AC.lendo = true; AC.msg = 'A IA está lendo o calendário (pode levar 1 ou 2 minutos)…'; desenhar();
       var vai = function () {
         C.api('agendaCalLer', { nome: f.name, dados: rd.result, mime: f.type || 'application/pdf' }).then(function (r) {
-          AC.lendo = false; AC.msg = ''; AC.lido = r.lido; AC.lido.datas.forEach(function (x) { x.grupo = grupoAcad(x); x.fora = x.grupo === 'secretaria' || x.grupo === 'tecnico'; }); desenhar();
+          AC.lendo = false; AC.msg = ''; AC.lido = r.lido; var h0 = new Date(), mes0 = new Date(h0.getFullYear(), h0.getMonth(), 1).getTime(); AC.lido.trocarSem = !AC.lido.semJa;
+          AC.lido.datas.forEach(function (x) { x.grupo = grupoAcad(x); var u = (x.fim || x.inicio).split('/'), fimX = new Date(Number(u[2]), Number(u[1]) - 1, Number(u[0])).getTime();
+            x.fora = x.grupo === 'secretaria' || x.grupo === 'tecnico' || fimX < mes0; }); desenhar();
         }).catch(function (e) {
           if (/Claude ainda está trabalhando/.test(e.message) && ++tent <= 6) { AC.msg = 'O Claude está lendo o calendário… (tentativa ' + tent + ' de 6, a cada minuto)'; desenhar(); setTimeout(vai, 60000); return; }
           AC.lendo = false; AC.msg = e.message; desenhar();
@@ -158,6 +161,8 @@
       .catch(function (e) { ocupado = false; desenhar(); window.alert(e.message); });
   }
   function clique(ev) {
+    var sx = ev.target.closest ? ev.target.closest('[data-acsem]') : null;
+    if (sx) { AC.lido.trocarSem = sx.checked; desenhar(); return; }
     var x = ev.target.closest ? ev.target.closest('[data-acx]') : null;
     if (x) { AC.lido.datas[Number(x.dataset.acx)].fora = !x.checked; desenhar(); return; }
     var c = ev.target.closest ? ev.target.closest('[data-agc]') : null;
@@ -180,7 +185,7 @@
       if (ruim.length) { AC.msg = 'Data fora do formato dd/mm/aaaa em: ' + ruim.slice(0, 3).map(function (q) { return q.titulo; }).join('; '); desenhar(); return; }
       if (!window.confirm('Salvar ' + ds.length + ' datas de ' + L.ano + ' para todos? Se já havia um calendário de ' + L.ano + ', ele é trocado por este.')) return;
       ocupado = true; AC.msg = ''; desenhar();
-      C.api('agendaCalSalvar', { lido: { ano: L.ano, arquivoId: L.arquivoId, semestres: L.semestres, datas: ds.map(function (q) { return { titulo: q.titulo, tipo: q.tipo, inicio: q.inicio, fim: q.fim, nivel: q.nivel }; }) } })
+      C.api('agendaCalSalvar', { lido: { ano: L.ano, arquivoId: L.arquivoId, semestres: L.trocarSem ? L.semestres : [], datas: ds.map(function (q) { return { titulo: q.titulo, tipo: q.tipo, inicio: q.inicio, fim: q.fim, nivel: q.nivel }; }) } })
         .then(function (r) { ocupado = false; D = r; AC.lido = null; AC.msg = ''; AC.aberto = false; desenhar(); window.alert('✓ Calendário de ' + L.ano + ' salvo: ' + ds.length + ' datas.'); })
         .catch(function (e) { ocupado = false; AC.msg = e.message; desenhar(); });
     }
