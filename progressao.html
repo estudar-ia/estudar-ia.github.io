@@ -448,7 +448,7 @@ function repetidosProg(){
     if(it.origem === 'plataforma') return;
     var d = it.dados || {};
     var k = it.aba + '|' + it.chave + '|' + nm(d.disciplina || d.nome || d.descricao || it.documento) + '|' + nm(d.semestre || d.inicio || d.data || d.ano || '') + '|' + nm(d.fim || '');
-    var k2 = d._md5 ? it.aba + '|' + it.chave + '|md5|' + d._md5 + '|' + nm(d.disciplina || d.nome || d.descricao) : '';
+    var k2 = d._md5 ? it.aba + '|' + it.chave + '|md5|' + d._md5 + '|' + nm(d.disciplina || d.nome || d.descricao) + '|' + nm(d.semestre || d.inicio || d.data || d.ano || '') : '';   // um arquivo com vários semestres (relatório do Portal): a mesma disciplina em outro semestre NÃO é repetida
     var primeiro = vistos[k] || (k2 && vistos[k2]);
     if(primeiro) dup[it.id] = primeiro; else { vistos[k] = it.id; if(k2) vistos[k2] = it.id; }
   });
