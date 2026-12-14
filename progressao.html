@@ -178,10 +178,10 @@ function carregarCertificados(){
         d.itens.some(function(it){ return it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2; }) ? ['semPapel'] : [], d._anos.map(function(a){ return 'a' + a; }));
       var busca = semAcentoMC([d.documento, d.arquivoNome].concat(d.itens.map(function(it){ var dd = it.dados || {}; return Object.keys(dd).filter(function(k){ return k.charAt(0) !== '_'; }).map(function(k){ return dd[k]; }).join(' ') + ' ' + (it.chave || ''); }), d._anos).join(' '));
       if(d.anexoDe){ MC_DOCS['ANX:' + d.arquivoId] = d;
-        return '<div class="item" style="display:block" data-busca="' + esc(semAcentoMC(d.documento + ' ' + (d.arquivoNome || '') + ' ' + d.anexoDe.documento)) + '" data-tags="' + (d.noCiclo ? 'ciclo' : 'foraciclo') + '"><button type="button" class="link" data-certdel="ANX:' + esc(d.arquivoId) + '" title="Tirar este comprovante extra" style="float:right;color:#8a1c1c">🗑️ excluir</button><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
+        return '<div class="item" style="display:block" data-busca="' + esc(semAcentoMC(d.documento + ' ' + (d.arquivoNome || '') + ' ' + d.anexoDe.documento)) + '" data-tags="' + (d.noCiclo ? 'ciclo' : 'foraciclo') + '"><button type="button" class="link" data-certdel="ANX:' + esc(d.arquivoId) + '" title="Tirar este comprovante extra" style="float:right;color:#8a1c1c">🗑️ excluir</button><b>' + esc(d.documento) + '</b>' + arqMC(d) +
           '<div class="aviso" style="margin-top:4px">📎 Comprovante extra de: <b>' + esc(d.anexoDe.documento) + '</b> (mesma atividade, não soma pontos de novo)</div></div>'; }
       MC_DOCS[d.itens.map(function(it){ return it.id; }).join(',')] = d;
-      return '<div class="item" style="display:block" data-busca="' + esc(busca) + '" data-tags="' + esc(tags.join(' ')) + '"><button type="button" class="link" data-certdel="' + esc(d.itens.map(function(it){ return it.id; }).join(',')) + '" title="Excluir este documento (carregou errado)" style="float:right;color:#8a1c1c">🗑️ excluir</button><b>' + esc(d.documento) + '</b>' + (d.arquivoNome ? ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>' : '') +
+      return '<div class="item" style="display:block" data-busca="' + esc(busca) + '" data-tags="' + esc(tags.join(' ')) + '"><button type="button" class="link" data-certdel="' + esc(d.itens.map(function(it){ return it.id; }).join(',')) + '" title="Excluir este documento (carregou errado)" style="float:right;color:#8a1c1c">🗑️ excluir</button><b>' + esc(d.documento) + '</b>' + arqMC(d) +
         '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">' + (d.noCiclo ? etq('📊 Progressão: ciclo atual', '#1a7a3c') : etq('📊 Progressão: fora do ciclo atual', '#5b6b86')) +
         (d.anos.length ? etq('📋 Relatório ' + d.anos.join(', '), '#17389C') : '') + lat + '</div>' +
         '<details style="margin-top:4px"' + (d.itens.some(function(it){ return it.aba === 'ori' && !(it.dados || {}).papel && Number((it.dados || {}).orientadores) >= 2; }) ? ' open' : '') + '><summary class="aviso" style="cursor:pointer">' + d.itens.length + ' item(ns) da RAD · conferir ou corrigir</summary>' + d.itens.map(function(it){ MC_ITENS[it.id] = it; return '<div class="aviso" data-certrow="' + esc(it.id) + '" style="margin:2px 0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">· ' + descricaoItem(it) + etiquetaContestacao(it) + '</span>' + (typeof botaoPapel === 'function' ? botaoPapel(it) : '') + '<button type="button" class="link" data-certedit="' + esc(it.id) + '">✏️ corrigir</button><button type="button" class="link" data-certcont="' + esc(it.id) + '" title="' + esc(TXT_CONTESTAR) + '">⚖️ contestar</button></div>'; }).join('') + '</details></div>';
@@ -217,7 +217,24 @@ function aplicarFiltroMC(box){
   var lp = box.querySelector('[data-flimpa]'); if(lp) lp.addEventListener('click', function(){ FILTRO_MC = {q: '', f: '', ano: ''}; ['[data-fq]', '[data-ff]', '[data-fa]'].forEach(function(s){ var x = box.querySelector(s); if(x) x.value = ''; }); aplicarFiltroMC(box); });
   var nada = box.querySelector('[data-fnada]'); if(nada) nada.style.display = filtrando && !n ? '' : 'none';
 }
+// 📄 nome do arquivo: abre o documento numa aba nova para conferir (vem do Drive do docente ou do servidor, com a mesma checagem de sempre)
+function arqMC(d){
+  if(!d.arquivoNome && !d.arquivoId) return '';
+  if(!d.arquivoId || /^tmp-/.test(d.arquivoId)) return ' <span class="aviso">📄 ' + esc(d.arquivoNome) + '</span>';
+  return ' <button type="button" class="link" data-mcabrir="' + esc(d.arquivoId) + '" title="Abrir o documento para conferir" style="font-size:14px">📄 ' + esc(d.arquivoNome || 'abrir o documento') + '</button>';
+}
+function abrirArquivoMC(b){
+  var nome = b.textContent.replace(/^📄\s*/, ''), w = window.open('', '_blank');
+  if(w) w.document.write('<p style="font-family:sans-serif">Abrindo ' + esc(nome) + '…</p>');
+  b.disabled = true;
+  baixarArquivo(b.dataset.mcabrir).then(function(a){
+    var url = URL.createObjectURL(new Blob([b64ParaBytes(a.dados)], {type: a.mime || 'application/pdf'}));
+    if(w) w.location.href = url; else window.open(url, '_blank');
+    b.disabled = false;
+  }).catch(function(e){ b.disabled = false; if(w) w.close(); alert('Não consegui abrir o documento: ' + e.message); });
+}
 function ligarFiltroMC(box){
+  if(!box._mcAbrir){ box._mcAbrir = true; box.addEventListener('click', function(ev){ var b = ev.target.closest && ev.target.closest('[data-mcabrir]'); if(b && !b.disabled) abrirArquivoMC(b); }); }
   var q = box.querySelector('[data-fq]'), f = box.querySelector('[data-ff]'), a = box.querySelector('[data-fa]');
   if(q) q.addEventListener('input', function(){ FILTRO_MC.q = q.value; aplicarFiltroMC(box); });
   if(f) f.addEventListener('change', function(){ FILTRO_MC.f = f.value; aplicarFiltroMC(box); });
