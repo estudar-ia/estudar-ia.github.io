@@ -3,7 +3,7 @@
  * Carregado pelo aulas.html só quando a aba abre. Nomes globais: só window.AgendaProf; classes com o prefixo agd-. */
 (function () {
   var C = null, el = null, D = null, mes = null, sel = '', mesTodo = false, cfgAberta = false, ocupado = false, recado = '', tSalvar = null;
-  var AC = { aberto: false, lido: null, msg: '', lendo: false };   // 🏫 calendário acadêmico (só o administrador)
+  var AC = { aberto: false, lido: null, msg: '', lendo: false }, AE = null;   // AE: data do calendário sendo corrigida (administrador)   // 🏫 calendário acadêmico (só o administrador)
   var TIPOS_AC = { inicio_semestre: 'Início do semestre', fim_semestre: 'Fim do semestre', ferias: 'Férias', feriado: 'Feriado', provas: 'Provas', notas: 'Lançamento de notas', evento: 'Evento', colacao: 'Colação / formatura', matricula: 'Secretaria', reuniao: 'Reunião', outro: 'Outro' };
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -49,6 +49,17 @@
     var det = [e.texto, e.link ? 'https://estudar-ia.github.io/' + e.link : ''].filter(Boolean).join('\n');
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.titulo) + '&dates=' + datas + '&details=' + encodeURIComponent(det);
   }
+  function dataTxt(ms) { var x = new Date(ms); return dois(x.getDate()) + '/' + dois(x.getMonth() + 1) + '/' + x.getFullYear(); }
+  function htmlCorrigir() {
+    var op = function (lista, v) { return lista.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
+    return '<div class="agd-cfg" style="margin:8px 0 0"><b>✏️ Corrigir esta data (vale para todos)</b>' +
+      '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><input data-aed="titulo" value="' + esc(AE.titulo) + '" aria-label="Título">' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input data-aed="inicio" value="' + esc(AE.inicio) + '" style="width:110px" aria-label="Início"> a <input data-aed="fim" value="' + esc(AE.fim) + '" placeholder="(um dia)" style="width:110px" aria-label="Fim"></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap"><select data-aed="nivel" aria-label="Nível">' + op([['G', 'Graduação'], ['T', 'Ensino técnico'], ['todos', 'Todos']], AE.nivel) + '</select>' +
+      '<select data-aed="tipo" aria-label="Tipo">' + op(Object.keys(TIPOS_AC).map(function (k) { return [k, TIPOS_AC[k]]; }), AE.tipo) + '</select></div></div>' +
+      (AE.msg ? '<div class="erro">' + esc(AE.msg) + '</div>' : '') +
+      '<div class="agd-bts"><button type="button" data-ag="acedsalvar"' + (ocupado ? ' disabled' : '') + '>✓ Salvar</button><button type="button" class="secundario" data-ag="acedapagar"' + (ocupado ? ' disabled' : '') + '>🗑 Apagar esta data</button><button type="button" class="secundario" data-ag="acedcancelar">Cancelar</button></div></div>';
+  }
   function htmlEv(e) {
     var g = grupo(e.grupo);
     var ac = /^ac:/.test(e.id);
@@ -56,7 +67,8 @@
       '<b>' + esc(e.titulo) + '</b>' + (e.texto ? '<div class="agd-tx">' + esc(e.texto) + '</div>' : '') +
       '<div class="agd-bts">' + (e.link ? '<a class="link" href="' + esc(e.link) + '">Abrir</a>' : '') +
       '<a class="link" target="_blank" rel="noopener" href="' + esc(linkGoogle(e)) + '">➕ Google Agenda</a>' +
-      (/^ac:/.test(e.id) ? '<button type="button" class="link" data-ag="ocultar" data-id="' + esc(e.id) + '">🙈 Esconder esta data</button>' : '') + '</div></div>';
+      (/^ac:/.test(e.id) ? '<button type="button" class="link" data-ag="ocultar" data-id="' + esc(e.id) + '">🙈 Esconder esta data</button>' : '') +
+      (ac && D.admin ? '<button type="button" class="link" data-ag="acedit" data-id="' + esc(e.id) + '">✏️ Corrigir</button>' : '') + '</div>' + (AE && AE.id === e.id ? htmlCorrigir() : '') + '</div>';
   }
   // períodos (várias datas) viram uma faixa só por semana, como no Google; datas do calendário acadêmico têm fundo claro
   // (pano de fundo) e as da plataforma, listra à esquerda (as suas tarefas). Feriado pinta o dia.
@@ -211,6 +223,14 @@
     else if (a === 'mestodo') { mesTodo = !mesTodo; desenhar(); }
     else if (a === 'cfg') { cfgAberta = !cfgAberta; recado = ''; desenhar(); }
     else if (a === 'acad') { AC.aberto = !AC.aberto; if (!AC.lendo) AC.msg = ''; desenhar(); }
+    else if (a === 'acedit') { var ev0 = D.eventos.filter(function (q) { return q.id === b.dataset.id; })[0]; if (ev0) AE = { id: ev0.id, titulo: ev0.titulo, inicio: dataTxt(ev0.ini), fim: ev0.ate ? dataTxt(ev0.ate) : '', nivel: ev0.nivel || 'todos', tipo: ev0.tipo || 'outro', msg: '' }; desenhar(); }
+    else if (a === 'acedcancelar') { AE = null; desenhar(); }
+    else if (a === 'acedsalvar' || a === 'acedapagar') {
+      var apagar = a === 'acedapagar'; if (apagar && !window.confirm('Apagar "' + AE.titulo + '" da agenda de todos?')) return;
+      ocupado = true; desenhar();
+      C.api('agendaCalEditar', { id: AE.id, apagar: apagar, campos: { titulo: AE.titulo, inicio: AE.inicio, fim: AE.fim, nivel: AE.nivel, tipo: AE.tipo } })
+        .then(function (r) { ocupado = false; D = r; AE = null; desenhar(); }).catch(function (e) { ocupado = false; AE.msg = e.message; desenhar(); });
+    }
     else if (a === 'ocultar') { D.cfg.ocultos = (D.cfg.ocultos || []).concat([b.dataset.id]); salvarCfg(); }
     else if (a === 'desocultar') { D.cfg.ocultos = []; salvarCfg(); }
     else if (a === 'accancelar') { AC.lido = null; AC.msg = ''; desenhar(); }
@@ -237,6 +257,7 @@
   // campos do painel acadêmico: guardam o que foi digitado (sem redesenhar a cada tecla)
   function digitou(ev) {
     var t = ev.target, d = t.dataset || {};
+    if (d.aed && AE) { AE[d.aed] = t.value.trim(); return; }
     if (d.acd) { var p = d.acd.split('|'); AC.lido.datas[Number(p[0])][p[1]] = t.value.trim(); }
     else if (d.acs) { var q = d.acs.split('|'); AC.lido.semestres[Number(q[0])][q[1]] = q[1] === 'semanas' ? Number(t.value) || 0 : t.value.trim(); }
   }

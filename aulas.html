@@ -3044,7 +3044,7 @@ function carregarAgendaJs(el, acoes){
   var abrir = function(){ AgendaProf.abrir(el, {api: api, esc: esc, backend: BACKEND_AULAS, acoes: acoes}); };
   if(window.AgendaProf){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a agenda…</p>';
-  var sc = document.createElement('script'); sc.src = 'agenda.js?v=8'; sc.onload = abrir;
+  var sc = document.createElement('script'); sc.src = 'agenda.js?v=9'; sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a agenda. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
 }
