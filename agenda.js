@@ -93,7 +93,7 @@
   function htmlEv(e) {
     var g = grupo(e.grupo);
     var ac = /^ac:/.test(e.id);
-    return '<div class="agd-ev' + (ac ? ' agd-eac' : '') + '" data-agev="' + esc(e.id) + '" style="cursor:pointer;border-left-color:' + g.cor + '"><div class="agd-q">' + (ac ? '<span class="agd-chip">🗓️ Calendário</span>' : '') + esc(quando(e)) + '<span class="agd-tp" style="color:' + g.cor + '">' + esc(g.nome) + '</span></div>' +
+    return '<div class="agd-ev' + (ac ? ' agd-eac' : '') + '" data-agev="' + esc(e.id) + '" style="border-left-color:' + g.cor + '"><div class="agd-q">' + (ac ? '<span class="agd-chip">🗓️ Calendário</span>' : '') + esc(quando(e)) + '<span class="agd-tp" style="color:' + g.cor + '">' + esc(g.nome) + '</span></div>' +
       '<b>' + esc(e.titulo) + '</b>' + (e.texto ? '<div class="agd-tx">' + esc(e.texto) + '</div>' : '') +
       '<div class="agd-bts">' + (e.link ? '<a class="link" href="' + esc(e.link) + '">Abrir</a>' : '') +
       '<a class="link" target="_blank" rel="noopener" href="' + esc(linkGoogle(e)) + '">➕ Google Agenda</a>' +
@@ -252,9 +252,7 @@
   }
   function clique(ev) {
     var mi = ev.target.closest ? ev.target.closest('[data-agmini]') : null;
-    if (mi) { var pm = mi.dataset.agmini.split('|'), q0 = pm[1].split('-'); sel = pm[1]; if (Number(q0[1]) - 1 !== mes.getMonth()) mes = new Date(Number(q0[0]), Number(q0[1]) - 1, 1); AE = null; abrirFicha(pm[0]); return; }
-    var ce = ev.target.closest ? ev.target.closest('[data-agev]') : null;
-    if (ce && !ev.target.closest('a,button,input,select,textarea,.agd-cfg')) { abrirFicha(ce.dataset.agev); return; }
+    if (mi) { var pm = mi.dataset.agmini.split('|'), q0 = pm[1].split('-'); sel = pm[1]; if (Number(q0[1]) - 1 !== mes.getMonth()) mes = new Date(Number(q0[0]), Number(q0[1]) - 1, 1); AE = null; NT = null; desenhar(); return; }   // no quadro, o evento só escolhe o dia; a ficha abre pelo ✏️ Mudar ou excluir
     var sx = ev.target.closest ? ev.target.closest('[data-acsem]') : null;
     if (sx) { AC.lido.trocarSem = sx.checked; desenhar(); return; }
     var x = ev.target.closest ? ev.target.closest('[data-acx]') : null;
