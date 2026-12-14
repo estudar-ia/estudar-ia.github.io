@@ -143,18 +143,18 @@
   function erro(m) { el.innerHTML = '<div class="caixa"><div class="erro">' + C.esc(m) + '</div><button type="button" data-ag="recarregar">Tentar de novo</button></div>'; }
   function carregar() {
     el.innerHTML = '<div class="caixa"><p class="carregando">Juntando as datas…</p></div>';
-    C.api('agendaAbrir', {}).then(function (r) { D = r; desenhar(); }).catch(function (e) { erro(e.message); });
+    C.api(C.acoes.abrir, {}).then(function (r) { D = r; desenhar(); }).catch(function (e) { erro(e.message); });
   }
   function salvarCfg() {
     clearTimeout(tSalvar); recado = 'Salvando…'; desenhar();
     tSalvar = setTimeout(function () {
-      C.api('agendaSalvar', { cfg: D.cfg }).then(function (r) { D.cfg = r.cfg; recado = '✓ Salvo'; desenhar(); })
+      C.api(C.acoes.salvar, { cfg: D.cfg }).then(function (r) { D.cfg = r.cfg; recado = '✓ Salvo'; desenhar(); })
         .catch(function (e) { recado = ''; desenhar(); window.alert(e.message); });
     }, 500);
   }
   function sync(acao) {
     ocupado = true; desenhar();
-    C.api('agendaSync', { acao: acao }).then(function (r) { ocupado = false; D.segredo = r.segredo; desenhar(); })
+    C.api(C.acoes.sync, { acao: acao }).then(function (r) { ocupado = false; D.segredo = r.segredo; desenhar(); })
       .catch(function (e) { ocupado = false; desenhar(); window.alert(e.message); });
   }
   function clique(ev) {
@@ -202,7 +202,7 @@
   function escolheu(ev) { if (ev.target.id === 'agdArq' && ev.target.files && ev.target.files[0]) lerArquivo(ev.target.files[0]); }
   window.AgendaProf = {
     abrir: function (caixa, ctx) {
-      C = ctx; estilo();
+      C = ctx; C.acoes = ctx.acoes || { abrir: 'agendaAbrir', salvar: 'agendaSalvar', sync: 'agendaSync' }; estilo();
       if (el !== caixa) { el = caixa; caixa.addEventListener('click', clique); caixa.addEventListener('input', digitou); caixa.addEventListener('change', escolheu); }
       if (!mes) { var h = new Date(); mes = new Date(h.getFullYear(), h.getMonth(), 1); }
       carregar();

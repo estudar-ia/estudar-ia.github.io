@@ -447,6 +447,7 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
       <button type="button" class="aba" data-abaal="provas" aria-pressed="false">Minhas provas</button>
       <button type="button" class="aba" data-abaal="desemp" aria-pressed="false">🎯 Estudar para a prova</button>
       <button type="button" class="aba oculto" data-abaal="trilha" id="abaAlTrilha" aria-pressed="false">📚 Biblioteca de aulas</button>
+      <button type="button" class="aba" data-abaal="agenda" aria-pressed="false">📅 Agenda</button>
       <button type="button" class="aba" data-abaal="insc" aria-pressed="false">Inscrever-se numa matéria</button>
     </div>
     <div id="alunoLista">
@@ -464,6 +465,7 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
         <h2>📝 Minhas provas</h2>
         <div id="listaProvasAluno"><p class="carregando">Carregando…</p></div>
       </div>
+      <div id="caixaAgendaAl" data-painelal="agenda" style="margin-bottom:12px"><div id="agendaAl"><p class="carregando">Carregando…</p></div></div>
       <div class="caixa" data-painelal="insc">
         <h2>Inscrever-se em uma matéria</h2>
         <label class="rot" for="selProf">Professor</label>
@@ -736,7 +738,7 @@ window.chatPermitido = function(){ return VISAO === 'aluno' && !$('tAluno').clas
 window.ajudaPermitido = function(){ return VISAO !== 'aluno'; };   // 💡 Posso ajudar? só na visão do professor
 window.contextoChatPagina = function(){
   var aba = ''; try{ aba = localStorage.getItem('aulas_abaal') || 'mat'; }catch(e){ aba = 'mat'; }
-  var nomes = {mat: 'Minhas matérias', provas: 'Minhas provas', desemp: 'Meu desempenho', trilha: 'Aulas em trilha', insc: 'Inscrever-se'};
+  var nomes = {mat: 'Minhas matérias', provas: 'Minhas provas', desemp: 'Meu desempenho', trilha: 'Aulas em trilha', agenda: 'Minha agenda', insc: 'Inscrever-se'};
   var c = {tela: 'aluno: ' + (nomes[aba] || aba)};
   try{ if(aba === 'mat' && EST && EST.m && !$('alunoDetalhe').classList.contains('oculto')){
     c.materia = EST.m.nome || ''; c.profId = EST.m.professorId; c.discId = EST.m.disciplinaId; c.tela = 'aluno: estudando a matéria ' + (EST.m.nome || '');
@@ -810,7 +812,7 @@ function iniciar(){
     if(!r.logado){ mostrarLogin(); return; }
     sessao = r;
     if(r.admin){ $('abaTrilha').classList.remove('oculto'); if(/[?&]aba=trilha/.test(location.search)) abaAtual = 'trilha'; }
-    if(r.admin && r.professor){ $('abaAgenda').classList.remove('oculto'); if(/[?&]aba=agenda/.test(location.search)) abaAtual = 'agenda'; }   // 📅 agenda: em teste, só o administrador
+    if(r.professor){ $('abaAgenda').classList.remove('oculto'); if(/[?&]aba=agenda/.test(location.search)) abaAtual = 'agenda'; }   // 📅 agenda: todos os professores (14/12/2026)
     if(r.professor && /[?&]aba=cfg/.test(location.search)) abaAtual = 'cfg';   // vindo do Prova por IA (botão Configurações)
     // cabeçalho único (cabecalho.js): igual em todas as páginas
     (function cab(n){ if(window.CabUnico){ CabUnico.montar($('quem'), r); ligarCabecalhoAulas(); } else if(n < 50) setTimeout(function(){ cab(n + 1); }, 100); })(0);
@@ -970,7 +972,8 @@ function abrirAluno(){
   abaAluno('mat');   // ao entrar, sempre Minhas matérias
   try{
     var qp = new URLSearchParams(location.search);
-    if(qp.get('aba') === 'desemp'){ abaAluno('desemp'); history.replaceState(null, '', location.pathname); }   // volta do "explicar para um colega"
+    if(qp.get('aba') === 'desemp'){ abaAluno('desemp'); history.replaceState(null, '', location.pathname); }
+    if(qp.get('aba') === 'provas' || qp.get('aba') === 'agenda'){ abaAluno(qp.get('aba')); history.replaceState(null, '', location.pathname); }   // vindo da agenda (ou do Google Agenda)   // volta do "explicar para um colega"
     if(qp.get('trilha')){ var idTr = qp.get('trilha'); history.replaceState(null, '', location.pathname); abrirAulaTrilha(idTr); }   // o tutor (chat) sugeriu uma aula em trilha
     if(qp.get('recado') && qp.get('p')){
       var recAbrir = qp.get('recado');
@@ -1738,7 +1741,7 @@ function carregarMaterias(){
 
 // abas da visão de aluno: Minhas matérias, Minhas provas, Aulas em trilha, Inscrever-se
 function abaAluno(a, abrirId, questoes){
-  if(['mat', 'provas', 'desemp', 'trilha', 'insc'].indexOf(a) === -1) a = 'mat';
+  if(['mat', 'provas', 'desemp', 'trilha', 'agenda', 'insc'].indexOf(a) === -1) a = 'mat';
   marcarHist('aluno', a);
   if(a !== 'trilha' && window.Trilha) try{ Trilha.parar(); }catch(e){}
   try{ localStorage.setItem('aulas_abaal', a); }catch(e){}
@@ -1748,6 +1751,7 @@ function abaAluno(a, abrirId, questoes){
   desenharVolta();
   if(a === 'trilha') abrirTrilhaAluno(abrirId, questoes);   // abrirId: vindo do plano/revisão, abre direto a aula
   if(a === 'desemp') carregarDesempenho(false);
+  if(a === 'agenda') carregarAgendaJs($('agendaAl'), {abrir: 'agendaAlunoAbrir', salvar: 'agendaAlunoSalvar', sync: 'agendaAlunoSync'});
 }
 document.querySelectorAll('[data-abaal]').forEach(function(b){ b.addEventListener('click', function(){ VOLTA = null; voltarListaAluno(); abaAluno(b.dataset.abaal); }); });
 // Vindo do estudo para a Biblioteca: guarda de onde veio e mostra "← voltar" no topo da Biblioteca
@@ -3035,11 +3039,12 @@ function abrirAba(a){
 // professor: monta as trilhas (aba); aluno: só assiste e interage (caixa na visão de aluno)
 function abrirTrilhaAba(){ carregarTrilha($('pTrilha'), 'prof'); }
 // 📅 Agenda (agenda.js, carregado só quando a aba abre)
-function abrirAgendaAba(){
-  var el = $('pAgenda'), abrir = function(){ AgendaProf.abrir(el, {api: api, esc: esc, backend: BACKEND_AULAS}); };
+function abrirAgendaAba(){ carregarAgendaJs($('pAgenda')); }
+function carregarAgendaJs(el, acoes){
+  var abrir = function(){ AgendaProf.abrir(el, {api: api, esc: esc, backend: BACKEND_AULAS, acoes: acoes}); };
   if(window.AgendaProf){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a agenda…</p>';
-  var sc = document.createElement('script'); sc.src = 'agenda.js?v=3'; sc.onload = abrir;
+  var sc = document.createElement('script'); sc.src = 'agenda.js?v=4'; sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a agenda. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
 }
