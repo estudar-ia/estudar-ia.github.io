@@ -2,7 +2,7 @@
  * a configuração do que aparece (aqui e no Google Agenda) e a assinatura no Google Agenda (endereço secreto .ics).
  * Carregado pelo aulas.html só quando a aba abre. Nomes globais: só window.AgendaProf; classes com o prefixo agd-. */
 (function () {
-  var C = null, el = null, D = null, mes = null, sel = '', cfgAberta = false, ocupado = false, recado = '', tSalvar = null;
+  var C = null, el = null, D = null, mes = null, sel = '', mesTodo = false, cfgAberta = false, ocupado = false, recado = '', tSalvar = null;
   var AC = { aberto: false, lido: null, msg: '', lendo: false };   // 🏫 calendário acadêmico (só o administrador)
   var TIPOS_AC = { inicio_semestre: 'Início do semestre', fim_semestre: 'Fim do semestre', ferias: 'Férias', feriado: 'Feriado', provas: 'Provas', notas: 'Lançamento de notas', evento: 'Evento', colacao: 'Colação / formatura', matricula: 'Secretaria', reuniao: 'Reunião', outro: 'Outro' };
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -98,12 +98,18 @@
     return '<div class="agd-grade">' + h + '</div>';
   }
   function htmlLista() {
-    var l, tit;
+    var l, tit, atual = false, escondidasCal = 0;
     if (sel) { var p = sel.split('-'); l = doDia(sel); tit = Number(p[2]) + ' de ' + MESES[Number(p[1]) - 1]; }
     else { var m0 = new Date(mes.getFullYear(), mes.getMonth(), 1).getTime(), m1 = new Date(mes.getFullYear(), mes.getMonth() + 1, 1).getTime() - 1;
-      l = visiveis().filter(function (e) { return e.ini <= m1 && (e.ate || e.ini) >= m0; }); tit = 'Em ' + MESES[mes.getMonth()]; }
-    return '<div class="agd-lista"><h3>' + esc(tit) + (sel ? ' <button type="button" class="link" data-ag="mes" style="font-size:13px">ver o mês todo</button>' : '') + '</h3>' +
-      (l.length ? l.map(htmlEv).join('') : '<p class="aviso">Nada marcado' + (sel ? ' neste dia' : ' neste mês') + '.</p>') + '</div>';
+      var h0 = new Date(), hj = new Date(h0.getFullYear(), h0.getMonth(), h0.getDate()).getTime(), atual = hj >= m0 && hj <= m1, corta = atual && !mesTodo;
+      var acaoTipos = D.aluno ? ['matricula'] : ['notas', 'fim_semestre', 'inicio_semestre', 'provas', 'reuniao'];   // o que pede ação do docente (lista combinada com o Miguel, 14/12/2026)
+      l = visiveis().filter(function (e) { return e.ini <= m1 && (e.ate || e.ini) >= (corta ? hj : m0); });
+      var antes = l.length; l = l.filter(function (e) { return !/^ac:/.test(e.id) || acaoTipos.indexOf(e.tipo) !== -1; }); var escondidasCal = antes - l.length; tit = corta ? 'De hoje em diante, em ' + MESES[mes.getMonth()] : 'Em ' + MESES[mes.getMonth()]; }
+    var bt = sel ? ' <button type="button" class="link" data-ag="mes" style="font-size:13px">ver o mês todo</button>'
+      : atual ? ' <button type="button" class="link" data-ag="mestodo" style="font-size:13px">' + (mesTodo ? 'só de hoje em diante' : 'ver o mês todo (com o que já passou)') + '</button>' : '';
+    return '<div class="agd-lista"><h3>' + esc(tit) + bt + '</h3>' +
+      (l.length ? l.map(htmlEv).join('') : '<p class="aviso">Nada marcado' + (sel ? ' neste dia' : ' neste mês') + '.</p>') +
+      (escondidasCal ? '<p class="agd-q" style="margin:4px 0 0">🗓️ Do calendário acadêmico, aqui só aparece o que pede ação ' + (D.aluno ? 'sua (matrícula, trancamento…)' : 'do docente (notas, início e fim do semestre, prova final, reuniões)') + '. As outras ' + escondidasCal + ' datas estão no quadro acima: toque no dia para ver.</p>' : '') + '</div>';
   }
   function urlAssinatura() { return C.backend + '?agenda=' + D.segredo; }
   function htmlCfg() {
@@ -202,6 +208,7 @@
     if (a === 'ant' || a === 'prox') { mes = new Date(mes.getFullYear(), mes.getMonth() + (a === 'ant' ? -1 : 1), 1); sel = ''; desenhar(); }
     else if (a === 'hoje') { var h = new Date(); mes = new Date(h.getFullYear(), h.getMonth(), 1); sel = chaveDia(h); desenhar(); }
     else if (a === 'mes') { sel = ''; desenhar(); }
+    else if (a === 'mestodo') { mesTodo = !mesTodo; desenhar(); }
     else if (a === 'cfg') { cfgAberta = !cfgAberta; recado = ''; desenhar(); }
     else if (a === 'acad') { AC.aberto = !AC.aberto; if (!AC.lendo) AC.msg = ''; desenhar(); }
     else if (a === 'ocultar') { D.cfg.ocultos = (D.cfg.ocultos || []).concat([b.dataset.id]); salvarCfg(); }
