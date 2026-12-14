@@ -978,7 +978,7 @@ function desenharAnual(){
   // ---- 4 · documentos ----
   var arq = function(re){ return r.arquivos.filter(function(a){ return re.test(a.nome); }).map(function(a){ return '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">✓ ' + esc(a.nome) + '</a> <span class="aviso">' + esc(a.em) + '</span>'; }).join('<br>') || '<span class="aviso">ainda não gerado</span>'; };
   var passo = function(tit, conteudo, bt){ return '<div class="item"><div><b>' + tit + '</b><div style="margin-top:3px">' + conteudo + '</div></div><div class="botoes" style="margin:0">' + bt + '</div></div>'; };
-  h += '<div class="caixa"><h2>4 · Documentos</h2><p class="aviso" style="margin-top:0">Tudo vai para a <a href="' + esc(r.pasta) + '" target="_blank" rel="noopener">pasta ' + r.ano + '</a>. Depois: assinar pelo gov.br (você e a chefia) e enviar no formulário da DIREN.</p>' +
+  h += '<div class="caixa"><h2>4 · Documentos</h2><p class="aviso" style="margin-top:0">Tudo vai para a <a href="' + esc(r.pasta) + '" target="_blank" rel="noopener">pasta ' + r.ano + '</a>. Depois: siga o passo 6 (assinar, chefia validar e enviar no formulário da DIREN).</p>' +
     passo('Folha de rosto do relatório ' + r.ano, arq(/^Folha de Rosto-Relat/), '<button type="button" data-anfolha="ra">Gerar (Word)</button>') +
     passo('RAD do relatório ' + r.ano, arq(/^RAD relat/), '<button type="button" data-anrad="ra">Gerar</button>') +
     passo('Comprovantes do relatório (um PDF, na ordem da tabela)', arq(/^Comprovantes relat/) + '<div class="aviso">Disciplinas: ' + (discAnexado(r) ? '✓ entra o comprovante anexado (só ' + r.ano + ')' : 'o relatório do portal entra cortado (só ' + r.ano + ') — ou anexe o de ' + r.ano + ' lá em cima, no relatório') + '</div>',
@@ -993,8 +993,22 @@ function desenharAnual(){
     '<div><label>Assunto</label><input id="anAssunto" value="' + esc(r.email.assunto) + '"></div><div><label>Texto</label><textarea id="anCorpo" rows="11">' + esc(r.email.corpo) + '</textarea></div></div>' +
     '<p class="aviso">Anexos: ' + (r.arquivos.length ? r.arquivos.filter(function(a){ return !/^(Comprovante de disciplinas|Conferência)/.test(a.nome); }).map(function(a){ return esc(a.nome); }).join(' · ') : 'nenhum ainda') + '. Você recebe uma cópia.</p>' + (r.envios.length ? '<p class="ok">✓ Enviado em ' + r.envios.map(esc).join(', ') + '</p>' : '') +
     '<div class="botoes"><button type="button" class="sec" id="anSalvarEmail">Salvar</button><button type="button" id="anEnviar"' + (r.arquivos.length ? '' : ' disabled') + '>✉ ' + (r.envios.length ? 'Enviar de novo' : 'Enviar à chefia') + '</button></div><div id="anEmailMsg" class="aviso"></div></div>';
+  h += htmlEnvioDiren(r);
   $('corpo').innerHTML = h;
   ligarAnual();
+}
+function htmlEnvioDiren(r){   // passo 6: assinar, validar e enviar (regras do ofício da DIREN do ano)
+  var e = r.envioDiren, docs = ['Folha de rosto do relatório ' + r.ano, 'Folha de rosto do plano ' + r.anoPlano, 'RAD do relatório ' + r.ano, 'RAD do plano ' + r.anoPlano];
+  var falta = docs.filter(function(d, i){ var re = [/^Folha de Rosto-Relat/, /^Folha de Rosto-PPA/, /^RAD relat/, /^RAD Plano/][i]; return !r.arquivos.some(function(a){ return re.test(a.nome); }); });
+  var li = function(ok, txt){ return '<li style="margin:6px 0">' + (ok ? '✓ ' : '') + txt + '</li>'; };
+  return '<div class="caixa"><h2>6 · Assinar e enviar à DIREN</h2>' +
+    (e ? '<p class="warn" style="margin-top:0">' + (e.chefia ? '📅 Entregar à chefia até <b>' + esc(e.chefia) + '</b> (pedido da coordenação, para conferir a tempo) · ' : '') + '📅 Prazo final na DIREN: <b>' + esc(e.prazo) + '</b> <span class="aviso">(' + esc(e.oficio) + ')</span></p>' : '<p class="aviso" style="margin-top:0">O prazo e o link do formulário saem no ofício da DIREN de cada ano.</p>') +
+    '<ol style="padding-left:20px;margin:6px 0">' +
+    li(!falta.length, '<b>Gere os documentos</b> no passo 4' + (falta.length ? ' — falta: ' + falta.map(esc).join(', ') : '') + '. Abra cada arquivo (Word ou Excel) e salve como <b>PDF</b> (o assinador do gov.br só assina PDF).') +
+    li(false, '<b>Assine você</b> os 4 documentos (2 folhas de rosto e 2 planilhas RAD): pelo <b>SouGov</b> / <a href="https://www.gov.br/pt-br/servicos/assinatura-eletronica" target="_blank" rel="noopener">assinador do gov.br</a> ou com certificado digital.') +
+    li(r.envios.length > 0, '<b>Mande à chefia</b>' + (e && e.chefia ? ' até ' + esc(e.chefia) : '') + ' no passo 5, com o PDF dos comprovantes' + (r.envios.length ? ' (enviado em ' + r.envios.map(esc).join(', ') + ')' : '') + '. A <b>chefia imediata valida</b> (assina) todos os documentos e devolve.') +
+    li(false, '<b>Envie no Forms da DIREN</b>, entrando com a sua <b>conta Microsoft institucional</b> do CEFET/RJ (o envio é só por lá)' + (e ? ': <a href="' + esc(e.forms) + '" target="_blank" rel="noopener">abrir o formulário</a>' : '') + '.') +
+    '</ol><p class="aviso">Tudo precisa ter comprovante (a DIREN pode pedir para verificação) e, depois do prazo, as respostas do formulário ficam públicas no site do CEFET/RJ. Se não atingir o mínimo de ' + r.minimo + ' pontos, converse com a coordenação sobre outras atividades.</p></div>';
 }
 function anoPelaIAAnual(sem){   // até 12 itens sem data por vez; no Drive próprio, o navegador baixa e manda
   var r = AN, arqs = {}; sem.forEach(function(it){ arqs[it.arquivoId] = it.arquivoNome || it.documento || 'documento'; });
@@ -2161,7 +2175,7 @@ abrir();
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=12"></script>
 <script src="fazer-progressao.js?v=4"></script>
-<script src="fazer-anual.js?v=3"></script>
+<script src="fazer-anual.js?v=4"></script>
 <script src="ajudar.js?v=19"></script>
 </body>
 </html>

@@ -76,6 +76,7 @@
     if (k === 'pv') return caixa('📝 Prova', (e.mudaData ? '<div style="margin-top:6px"><input type="datetime-local" data-aed="hora" value="' + esc(AE.hora) + '" aria-label="Nova data e hora"></div>' : '') +
       nota((e.mudaData ? 'Aqui muda só a data e a hora; os alunos veem a nova data na hora. ' : 'A data não muda mais por aqui: a prova já começou ou já tem respostas. ') + 'Para excluir a prova ou mudar o resto (questões, duração, valor), use <b>Abrir</b>: ela abre na página de provas.'),
       e.mudaData ? '<button type="button" data-ag="pvsalvar"' + dis + '>✓ Salvar nova data</button>' : '');
+    if (k === 'dr') return caixa('📋 Prazo da DIREN', nota('Vem do ofício da DIREN sobre o plano de trabalho e o relatório (e do pedido da coordenação): a plataforma atualiza quando chega o ofício do ano. Para não ver, desmarque <b>Progressão e documentos</b> em ⚙️ O que aparece.'));
     if (/^pf/.test(k)) return caixa('🎤 Prazo do projeto final', nota('Calculado pelas normas do TCC e pelo fim do semestre (calendário acadêmico): não se exclui. Para não ver, desmarque <b>Projeto final</b> em ⚙️ O que aparece.'));
     return caixa('ℹ️ Prazo da plataforma', nota('Vem de ' + esc(e.fonte || 'outra tela da plataforma') + ' e some sozinho quando a tarefa é feita. Para mudar ou excluir, ' + (e.link ? 'use <b>Abrir</b>' : 'vá à tela de origem') + '. No 🔔 Avisos você pode marcar como resolvido ou adiar.'));
   }
