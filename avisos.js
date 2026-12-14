@@ -40,7 +40,11 @@
       lista.forEach(function (m) { (m.addedNodes || []).forEach(function (n) {
         if (n.nodeType !== 1) return;
         var el = n.classList && n.classList.contains('erro') ? n : (n.querySelector && n.querySelector('.erro'));
-        if (el && el.textContent && el.textContent.trim().length > 3 && !el.closest('#avisoFundo')) window.ULTIMO_ERRO = { msg: el.textContent.trim().slice(0, 200), em: new Date().toLocaleTimeString() };
+        if (el && el.textContent && el.textContent.trim().length > 3 && !el.closest('#avisoFundo')) {
+          window.ULTIMO_ERRO = { msg: el.textContent.trim().slice(0, 200), em: new Date().toLocaleTimeString() };
+          // erro de programa que a página mostrou em vermelho (não estourou no navegador): também vai para o servidor
+          if (/Cannot (read|set) propert|is not a function|is not defined|is not iterable/.test(el.textContent)) window.reportarErroTela('erro de programa na página', el.textContent.trim().slice(0, 200));
+        }
       }); });
     }).observe(document.documentElement, { childList: true, subtree: true });
   } catch (e) { /* navegador antigo */ }
