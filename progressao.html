@@ -252,7 +252,7 @@ function excluirCertificado(b, d){
   b.disabled = true; b.textContent = 'Excluindo…';
   var lix = (proprio() && d.arquivoId) ? drvLixeira(d.arquivoId).catch(function(){}) : Promise.resolve();
   lix.then(function(){ return api('progExcluirDocumento', {ids: d.itens.map(function(it){ return it.id; }), arquivoId: d.arquivoId || ''}); })
-    .then(function(){ R = null; api('progAbrir').then(function(r){ R = r; }).catch(function(){}); carregarCertificados(); })
+    .then(function(){ return api('progAbrir').then(function(r){ R = r; }).catch(function(){}); }).then(function(){ carregarCertificados(); })   // R (catálogo) recarregado ANTES de redesenhar
     .catch(function(e){ b.disabled = false; b.textContent = '🗑️ excluir'; alert(e.message); });
 }
 // ⚖️ Contestar: o mesmo sistema da avaliação da CCO (a IA confere nas regras; se procede, corrige e aprende; se não, você pode manter)
