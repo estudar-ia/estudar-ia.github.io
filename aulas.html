@@ -6042,6 +6042,9 @@ function lerSemestre(s){
 
 var etapasEdit = [], GRUPOS_FORM = null;
 function abrirForm(d){
+  // clique em "+ Nova disciplina" antes de as disciplinas chegarem do servidor: espera chegar e abre
+  // (antes dava erro na tela "Cannot read properties of null (reading 'padrao')" e nada abria; registro de 13/12/2026)
+  if(!resumo){ carregarResumo().then(function(){ if(resumo) abrirForm(d); }); return; }
   var p = resumo.padrao, v = d || {nome:'', semestre:'', tempos:p.tempos, prazo_padrao:p.prazo_padrao,
     presenca_min:p.presenca_min, tempo_resposta:p.tempo_resposta, tempo_aberta:p.tempo_aberta, descartar_piores:p.descartar_piores !== false, apostila_auto:false,
     rigor:3, rev_fechadas:0, rev_abertas:0, rev_janela:0, explicar_alts:true, qtd_fechadas:p.qtd_fechadas, qtd_abertas:p.qtd_abertas, peso_fechadas:p.peso_fechadas, orientacoes:'', glossario:[],
