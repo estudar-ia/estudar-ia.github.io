@@ -486,6 +486,7 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
       <button type="button" class="aba" data-aba="insc" aria-pressed="false">Inscrições<span class="badge oculto" id="badgeInsc"></span></button>
       <button type="button" class="aba oculto" data-aba="cfg" aria-pressed="false">Configurações</button>
       <button type="button" class="aba oculto" data-aba="trilha" id="abaTrilha" aria-pressed="false">🎓 Aula em trilha</button>
+      <button type="button" class="aba oculto" data-aba="agenda" id="abaAgenda" aria-pressed="false">📅 Agenda</button>
       <button type="button" class="aba abaChat" data-aba="chat" aria-pressed="false" style="display:none">🤖 Chat com IA</button><!-- substituído pelo 💡 Posso ajudar? (ajudar.js), 05/12/2026 -->
     </div>
     <div id="discBarra" class="caixa oculto"></div>
@@ -530,6 +531,7 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
 
     <div id="pChat" class="oculto"></div>
     <div id="pTrilha" class="oculto"></div>
+    <div id="pAgenda" class="oculto"></div>
     <div id="pMsgs" class="oculto"><div id="painelMsgsDentro"></div></div>
 
     <div id="pCfg" class="oculto">
@@ -808,6 +810,7 @@ function iniciar(){
     if(!r.logado){ mostrarLogin(); return; }
     sessao = r;
     if(r.admin){ $('abaTrilha').classList.remove('oculto'); if(/[?&]aba=trilha/.test(location.search)) abaAtual = 'trilha'; }
+    if(r.admin && r.professor){ $('abaAgenda').classList.remove('oculto'); if(/[?&]aba=agenda/.test(location.search)) abaAtual = 'agenda'; }   // 📅 agenda: em teste, só o administrador
     if(r.professor && /[?&]aba=cfg/.test(location.search)) abaAtual = 'cfg';   // vindo do Prova por IA (botão Configurações)
     // cabeçalho único (cabecalho.js): igual em todas as páginas
     (function cab(n){ if(window.CabUnico){ CabUnico.montar($('quem'), r); ligarCabecalhoAulas(); } else if(n < 50) setTimeout(function(){ cab(n + 1); }, 100); })(0);
@@ -3010,7 +3013,7 @@ function abrirAba(a){
   abaAtual = a;
   marcarHist('prof', a);
   document.querySelectorAll('[data-aba]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.aba === a)); });
-  ['aula', 'quest', 'notas', 'hist', 'estudo', 'disc', 'insc', 'cfg', 'chat', 'msgs', 'trilha'].forEach(function(x){
+  ['aula', 'quest', 'notas', 'hist', 'estudo', 'disc', 'insc', 'cfg', 'chat', 'msgs', 'trilha', 'agenda'].forEach(function(x){
     $('p' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('oculto', x !== a);
   });
   if(!resumo) return;
@@ -3024,12 +3027,22 @@ function abrirAba(a){
   if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); carregarGestaoCfg(); }
   if(a === 'chat') abrirChat($('pChat'));
   if(a === 'trilha') abrirTrilhaAba();
+  if(a === 'agenda') abrirAgendaAba();
   if(a === 'msgs') carregarMsgsProf();
 }
 
 // Aula em trilha (aberta a todos os alunos): o código só é carregado quando a aba abre
 // professor: monta as trilhas (aba); aluno: só assiste e interage (caixa na visão de aluno)
 function abrirTrilhaAba(){ carregarTrilha($('pTrilha'), 'prof'); }
+// 📅 Agenda (agenda.js, carregado só quando a aba abre)
+function abrirAgendaAba(){
+  var el = $('pAgenda'), abrir = function(){ AgendaProf.abrir(el, {api: api, esc: esc, backend: BACKEND_AULAS}); };
+  if(window.AgendaProf){ abrir(); return; }
+  el.innerHTML = '<p class="carregando">Carregando a agenda…</p>';
+  var sc = document.createElement('script'); sc.src = 'agenda.js?v=1'; sc.onload = abrir;
+  sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a agenda. Verifique a internet e abra a aba de novo.</div>'; };
+  document.head.appendChild(sc);
+}
 function abrirTrilhaAluno(abrirId, questoes){ var el = $('caixaTrilhaAluno'); el.classList.remove('oculto'); carregarTrilha(el, 'aluno', abrirId, questoes); }
 function carregarTrilha(el, modo, abrirId, questoes){
   var abrir = function(){ Trilha.abrir(el, {api: api, token: function(){ return token; }, backend: BACKEND_AULAS}, {modo: modo, abrirId: abrirId || '', abrirQuestoes: !!questoes}); };
