@@ -20,7 +20,7 @@
     s.textContent = '.agd-topo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.agd-topo b{font-size:18px;min-width:150px;text-align:center}' +
       '.agd-nav{min-width:40px}.agd-dir{margin-left:auto;display:flex;gap:6px}' +
       '.agd-grade{--agd-fx:18px;display:flex;flex-direction:column;gap:3px}.agd-cab,.agd-semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:3px}' +
-      '.agd-fx{z-index:1;pointer-events:none;margin:1px 4px;border-radius:5px;font-size:11px;line-height:16px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}' +
+      '.agd-fx{z-index:1;cursor:pointer;margin:1px 4px;border-radius:5px;font-size:11px;line-height:16px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}' +
       '.agd-esp{display:block;flex:none}.agd-mini.agd-mac{border-left:0;border-radius:4px;padding:0 4px}.agd-dia.agd-fer{background:#fff4f0}' +
       '.agd-ev.agd-eac{background:#f8fafc}.agd-chip{display:inline-block;font-size:11px;border:1px solid #cbd5e1;border-radius:9px;padding:0 6px;margin-right:6px;color:#475569;background:#fff;vertical-align:1px}' +
       '.agd-sem{font-size:12px;color:var(--cinza,#6b7280);text-align:center;text-transform:uppercase;padding:2px 0}' +
@@ -60,24 +60,50 @@
       (AE.msg ? '<div class="erro">' + esc(AE.msg) + '</div>' : '') +
       '<div class="agd-bts"><button type="button" data-ag="acedsalvar"' + (ocupado ? ' disabled' : '') + '>✓ Salvar</button><button type="button" class="secundario" data-ag="acedapagar"' + (ocupado ? ' disabled' : '') + '>🗑 Apagar esta data</button><button type="button" class="secundario" data-ag="acedcancelar">Cancelar</button></div></div>';
   }
+  // ficha do evento (clicar no evento): o que dá para mudar ou excluir, e onde muda o que não é daqui
+  function htmlFicha(e) {
+    var k = e.id.split(':')[0], dis = ocupado ? ' disabled' : '', erro = AE.msg ? '<div class="erro">' + esc(AE.msg) + '</div>' : '';
+    var caixa = function (tit, corpo, bts) { return '<div class="agd-cfg" style="margin:8px 0 0"><b>' + tit + '</b>' + corpo + erro + '<div class="agd-bts">' + (bts || '') + '<button type="button" class="secundario" data-ag="acedcancelar">Fechar</button></div></div>'; };
+    var nota = function (s) { return '<p style="margin:6px 0 0;font-size:14px">' + s + '</p>'; };
+    if (k === 'ac') return D.admin && !D.aluno ? htmlCorrigir() : caixa('🗓️ Data do calendário acadêmico', nota('Só o administrador corrige as datas do calendário. Se não quiser vê-la, use 🙈 Esconder esta data.'));
+    if (D.aluno) return caixa('ℹ️ Quem muda esta data', nota(k === 'pv' ? 'A prova é marcada pelo professor da disciplina.' : k === 'vs' ? 'O prazo da vista vem da prova corrigida; quem muda é o professor.' : /^pf/.test(k) ? 'Prazo do projeto final pelas normas do TCC; a defesa é a que o seu grupo marcou no formulário.' : 'Esta data vem da plataforma.'));
+    if (e.edita === 'lembrete') return caixa('✏️ Mudar este lembrete', '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><input data-aed="titulo" value="' + esc(AE.titulo) + '" aria-label="Do que lembrar"><input type="date" data-aed="dia" value="' + esc(AE.dia) + '" style="width:170px" aria-label="Data"></div>',
+      '<button type="button" data-ag="lbsalvar"' + dis + '>✓ Salvar</button><button type="button" class="secundario" data-ag="lbapagar"' + dis + '>🗑 Excluir</button>');
+    if (k === 'pv') return caixa('📝 Prova', (e.mudaData ? '<div style="margin-top:6px"><input type="datetime-local" data-aed="hora" value="' + esc(AE.hora) + '" aria-label="Nova data e hora"></div>' : '') +
+      nota((e.mudaData ? 'Aqui muda só a data e a hora; os alunos veem a nova data na hora. ' : 'A data não muda mais por aqui: a prova já começou ou já tem respostas. ') + 'Para excluir a prova ou mudar o resto (questões, duração, valor), use <b>Abrir</b>: ela abre na página de provas.'),
+      e.mudaData ? '<button type="button" data-ag="pvsalvar"' + dis + '>✓ Salvar nova data</button>' : '');
+    if (/^pf/.test(k)) return caixa('🎤 Prazo do projeto final', nota('Calculado pelas normas do TCC e pelo fim do semestre (calendário acadêmico): não se exclui. Para não ver, desmarque <b>Projeto final</b> em ⚙️ O que aparece.'));
+    return caixa('ℹ️ Prazo da plataforma', nota('Vem de ' + esc(e.fonte || 'outra tela da plataforma') + ' e some sozinho quando a tarefa é feita. Para mudar ou excluir, ' + (e.link ? 'use <b>Abrir</b>' : 'vá à tela de origem') + '. No 🔔 Avisos você pode marcar como resolvido ou adiar.'));
+  }
+  function abrirFicha(id) {
+    var e = D.eventos.filter(function (q) { return q.id === id; })[0]; if (!e) return;
+    if (AE && AE.id === id) { AE = null; desenhar(); return; }
+    var x = new Date(e.ini), dia = x.getFullYear() + '-' + dois(x.getMonth() + 1) + '-' + dois(x.getDate());
+    AE = { id: e.id, titulo: e.titulo, inicio: dataTxt(e.ini), fim: e.ate ? dataTxt(e.ate) : '', nivel: e.nivel || 'todos', tipo: e.tipo || 'outro', dia: dia, hora: dia + 'T' + dois(x.getHours()) + ':' + dois(x.getMinutes()), msg: '' };
+    desenhar();
+  }
+  function mandar(acao, dados) {
+    ocupado = true; desenhar();
+    C.api(acao, dados).then(function (r) { ocupado = false; D = r; AE = null; desenhar(); }).catch(function (e) { ocupado = false; if (AE) AE.msg = e.message; desenhar(); });
+  }
   function htmlEv(e) {
     var g = grupo(e.grupo);
     var ac = /^ac:/.test(e.id);
-    return '<div class="agd-ev' + (ac ? ' agd-eac' : '') + '" style="border-left-color:' + g.cor + '"><div class="agd-q">' + (ac ? '<span class="agd-chip">🗓️ Calendário</span>' : '') + esc(quando(e)) + '<span class="agd-tp" style="color:' + g.cor + '">' + esc(g.nome) + '</span></div>' +
+    return '<div class="agd-ev' + (ac ? ' agd-eac' : '') + '" data-agev="' + esc(e.id) + '" style="cursor:pointer;border-left-color:' + g.cor + '"><div class="agd-q">' + (ac ? '<span class="agd-chip">🗓️ Calendário</span>' : '') + esc(quando(e)) + '<span class="agd-tp" style="color:' + g.cor + '">' + esc(g.nome) + '</span></div>' +
       '<b>' + esc(e.titulo) + '</b>' + (e.texto ? '<div class="agd-tx">' + esc(e.texto) + '</div>' : '') +
       '<div class="agd-bts">' + (e.link ? '<a class="link" href="' + esc(e.link) + '">Abrir</a>' : '') +
       '<a class="link" target="_blank" rel="noopener" href="' + esc(linkGoogle(e)) + '">➕ Google Agenda</a>' +
       (/^ac:/.test(e.id) ? '<button type="button" class="link" data-ag="ocultar" data-id="' + esc(e.id) + '">🙈 Esconder esta data</button>' : '') +
-      (ac && D.admin ? '<button type="button" class="link" data-ag="acedit" data-id="' + esc(e.id) + '">✏️ Corrigir</button>' : '') + '</div>' + (AE && AE.id === e.id ? htmlCorrigir() : '') + '</div>';
+      '<button type="button" class="link" data-ag="evabrir" data-id="' + esc(e.id) + '">' + (D.aluno ? 'ℹ️ Quem muda esta data' : '✏️ Mudar ou excluir') + '</button></div>' + (AE && AE.id === e.id ? htmlFicha(e) : '') + '</div>';
   }
   // períodos (várias datas) viram uma faixa só por semana, como no Google; datas do calendário acadêmico têm fundo claro
   // (pano de fundo) e as da plataforma, listra à esquerda (as suas tarefas). Feriado pinta o dia.
   var FAIXAS = 3;   // no máximo 3 faixas por semana; o que passar aparece como data comum em cada dia
   function acad(e) { return /^ac:/.test(e.id); }
   function claro(cor) { return /^#[0-9a-f]{6}$/i.test(cor) ? cor + '26' : '#eef2f7'; }
-  function htmlMini(e) { var c = grupo(e.grupo).cor;
-    return acad(e) ? '<span class="agd-mini agd-mac" style="background:' + claro(c) + ';color:' + c + '">' + esc(e.titulo) + '</span>'
-      : '<span class="agd-mini" style="border-left-color:' + c + '">' + esc(e.titulo) + '</span>'; }
+  function htmlMini(e, k) { var c = grupo(e.grupo).cor, m = ' data-agmini="' + esc(e.id) + '|' + k + '"';
+    return acad(e) ? '<span class="agd-mini agd-mac"' + m + ' style="background:' + claro(c) + ';color:' + c + '">' + esc(e.titulo) + '</span>'
+      : '<span class="agd-mini"' + m + ' style="border-left-color:' + c + '">' + esc(e.titulo) + '</span>'; }
   function htmlGrade() {
     var ini = new Date(mes.getFullYear(), mes.getMonth(), 1), d = new Date(ini.getTime()); d.setDate(1 - ini.getDay());
     var hoje = chaveDia(new Date()), vis = visiveis(), h = '<div class="agd-cab">' + SEM.map(function (s) { return '<div class="agd-sem">' + s + '</div>'; }).join('') + '</div>';
@@ -98,12 +124,12 @@
         var feriado = evs.some(function (e) { return e.grupo === 'feriados'; });
         h += '<button type="button" class="agd-dia' + (fora ? ' agd-fora' : '') + (feriado ? ' agd-fer' : '') + (k === hoje ? ' agd-hoje' : '') + (k === sel ? ' agd-sel' : '') + '" style="grid-column:' + (i + 1) + ';grid-row:1 / span ' + (nL + 2) + '" data-agdia="' + k + '" aria-label="' + x.getDate() + ' de ' + MESES[x.getMonth()] + ', ' + evs.length + ' compromisso(s)">' +
           '<span class="agd-n">' + x.getDate() + '</span>' + (nL ? '<span class="agd-esp" style="height:calc(' + nL + ' * var(--agd-fx))"></span>' : '') +
-          soltos.slice(0, 2).map(htmlMini).join('') +
+          soltos.slice(0, 2).map(function (e) { return htmlMini(e, k); }).join('') +
           '<span class="agd-pts">' + soltos.slice(0, 4).map(function (e) { return '<span class="agd-pt" style="background:' + grupo(e.grupo).cor + '"></span>'; }).join('') + '</span>' +
           (soltos.length > 2 ? '<span class="agd-mais">+' + (soltos.length - 2) + '</span>' : '') + '</button>';
       });
       faixas.forEach(function (f) { var c = grupo(f.e.grupo).cor, corta0 = f.e.ini < a, corta1 = f.e.ate > b;
-        h += '<span class="agd-fx' + (acad(f.e) ? '' : ' agd-fxp') + '" aria-hidden="true" style="grid-column:' + (f.c0 + 1) + ' / ' + (f.c1 + 2) + ';grid-row:' + (f.L + 2) + ';background:' + (acad(f.e) ? claro(c) : c) + ';color:' + (acad(f.e) ? c : '#fff') +
+        h += '<span class="agd-fx' + (acad(f.e) ? '' : ' agd-fxp') + '" aria-hidden="true" data-agmini="' + esc(f.e.id) + '|' + chaveDia(dias[f.c0]) + '" style="grid-column:' + (f.c0 + 1) + ' / ' + (f.c1 + 2) + ';grid-row:' + (f.L + 2) + ';background:' + (acad(f.e) ? claro(c) : c) + ';color:' + (acad(f.e) ? c : '#fff') +
           (corta0 ? ';border-top-left-radius:0;border-bottom-left-radius:0;margin-left:0' : '') + (corta1 ? ';border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0' : '') + '">' + esc(f.e.titulo) + '</span>'; });
       h += '</div>';
     }
@@ -208,6 +234,10 @@
       .catch(function (e) { ocupado = false; desenhar(); window.alert(e.message); });
   }
   function clique(ev) {
+    var mi = ev.target.closest ? ev.target.closest('[data-agmini]') : null;
+    if (mi) { var pm = mi.dataset.agmini.split('|'), q0 = pm[1].split('-'); sel = pm[1]; if (Number(q0[1]) - 1 !== mes.getMonth()) mes = new Date(Number(q0[0]), Number(q0[1]) - 1, 1); AE = null; abrirFicha(pm[0]); return; }
+    var ce = ev.target.closest ? ev.target.closest('[data-agev]') : null;
+    if (ce && !ev.target.closest('a,button,input,select,textarea,.agd-cfg')) { abrirFicha(ce.dataset.agev); return; }
     var sx = ev.target.closest ? ev.target.closest('[data-acsem]') : null;
     if (sx) { AC.lido.trocarSem = sx.checked; desenhar(); return; }
     var x = ev.target.closest ? ev.target.closest('[data-acx]') : null;
@@ -223,14 +253,18 @@
     else if (a === 'mestodo') { mesTodo = !mesTodo; desenhar(); }
     else if (a === 'cfg') { cfgAberta = !cfgAberta; recado = ''; desenhar(); }
     else if (a === 'acad') { AC.aberto = !AC.aberto; if (!AC.lendo) AC.msg = ''; desenhar(); }
-    else if (a === 'acedit') { var ev0 = D.eventos.filter(function (q) { return q.id === b.dataset.id; })[0]; if (ev0) AE = { id: ev0.id, titulo: ev0.titulo, inicio: dataTxt(ev0.ini), fim: ev0.ate ? dataTxt(ev0.ate) : '', nivel: ev0.nivel || 'todos', tipo: ev0.tipo || 'outro', msg: '' }; desenhar(); }
+    else if (a === 'evabrir') abrirFicha(b.dataset.id);
     else if (a === 'acedcancelar') { AE = null; desenhar(); }
     else if (a === 'acedsalvar' || a === 'acedapagar') {
-      var apagar = a === 'acedapagar'; if (apagar && !window.confirm('Apagar "' + AE.titulo + '" da agenda de todos?')) return;
+      var apagar = a === 'acedapagar';
+      if (!window.confirm(apagar ? 'Esta data é do calendário acadêmico. Excluir "' + AE.titulo + '" da agenda de todos os docentes e alunos?' : 'Esta data é do calendário acadêmico: a correção vale para a agenda de todos os docentes e alunos. Salvar?')) return;
       ocupado = true; desenhar();
       C.api('agendaCalEditar', { id: AE.id, apagar: apagar, campos: { titulo: AE.titulo, inicio: AE.inicio, fim: AE.fim, nivel: AE.nivel, tipo: AE.tipo } })
         .then(function (r) { ocupado = false; D = r; AE = null; desenhar(); }).catch(function (e) { ocupado = false; AE.msg = e.message; desenhar(); });
     }
+    else if (a === 'lbsalvar') mandar('agendaLembrete', { id: AE.id, campos: { texto: AE.titulo, data: AE.dia } });
+    else if (a === 'lbapagar') { if (window.confirm('Excluir o lembrete "' + AE.titulo + '"?')) mandar('agendaLembrete', { id: AE.id, apagar: true }); }
+    else if (a === 'pvsalvar') { var tp = new Date(AE.hora).getTime(); if (!(tp > 0)) { AE.msg = 'Escolha a data e a hora.'; desenhar(); } else if (window.confirm('Mudar a prova para ' + dataTxt(tp) + ' às ' + AE.hora.slice(11) + '? Os alunos veem a nova data.')) mandar('agendaProvaData', { id: AE.id, inicio: tp }); }
     else if (a === 'ocultar') { D.cfg.ocultos = (D.cfg.ocultos || []).concat([b.dataset.id]); salvarCfg(); }
     else if (a === 'desocultar') { D.cfg.ocultos = []; salvarCfg(); }
     else if (a === 'accancelar') { AC.lido = null; AC.msg = ''; desenhar(); }
