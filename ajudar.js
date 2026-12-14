@@ -492,17 +492,20 @@
   function ba(a, k, t, c) { return '<button type="button" class="' + (c || 'aj-lk') + '" data-aja="' + a + '" data-ajk="' + esc(k) + '">' + t + '</button>'; }
   function htmlAv(i, tipo) {
     var cor = tipo !== 'agora' ? '' : i.dias !== null && i.dias <= 1 ? ' aj-av3' : i.dias === null || i.dias <= 7 ? ' aj-av2' : ' aj-av1', bt = '';
-    if (tipo === 'agora' && S.adiar === i.chave) bt = '<span class="aj-cinza">Lembrar de novo:</span> ' + ba('ad1', i.chave, 'amanhã', 'aj-b2') + ba('ad3', i.chave, 'em 3 dias', 'aj-b2') + ba('ad7', i.chave, 'em 1 semana', 'aj-b2');
+    if (tipo === 'agora' && S.adiar === i.chave && S.adiarData) bt = '<label for="ajAdt" class="aj-cinza">Lembrar de novo no dia:</label> <input id="ajAdt" type="date" min="' + diaISO(1) + '" max="' + diaISO(adiarMax(i)) + '"> ' + ba('addt', i.chave, 'Adiar', 'aj-b1') + ba('adiar', i.chave, 'Voltar', 'aj-lk');
+    else if (tipo === 'agora' && S.adiar === i.chave) bt = '<span class="aj-cinza">Lembrar de novo:</span> ' + ba('ad1', i.chave, 'amanhã', 'aj-b2') + ba('ad3', i.chave, 'em 3 dias', 'aj-b2') + ba('ad7', i.chave, 'em 1 semana', 'aj-b2') + ba('adcal', i.chave, '📅 Escolher data', 'aj-b2');
     else {
       if (i.link) bt += '<a class="aj-b1" href="' + esc(i.link) + '">Abrir</a>';
       if (tipo === 'agora') bt += ba('adiar', i.chave, 'Lembrar depois', 'aj-b2');
-      if (tipo === 'adiados') bt += ba('voltar', i.chave, 'Mostrar agora', 'aj-b2');
       if (tipo !== 'futuros' || !i.apagar) bt += ba('resolver', i.chave, '✓ Já resolvi', 'aj-b2');
       if (i.apagar) bt += ba('apagar', i.chave, 'Apagar' + (i.tipo === 'geral' ? ' para todos' : ''));
     }
     return '<div class="aj-av' + cor + '"><b>' + esc(i.titulo) + '</b>' + (i.data ? '<div><span class="aj-avq">' + esc(i.data) + ' · ' + esc(i.quando) + '</span></div>' : '') + (i.texto ? '<div>' + esc(i.texto) + '</div>' : '') +
-      '<div class="aj-cinza">' + esc(i.fonte) + (i.ate ? ' · adiado até ' + esc(i.ate) : '') + '</div><div class="aj-bts">' + bt + '</div></div>';
+      '<div class="aj-cinza">' + esc(i.fonte) + '</div>' + (tipo === 'adiados' && i.ate ? '<div class="aj-cinza">Adiado até ' + esc(i.ate.slice(0, 5)) + ' — ' + ba('voltar', i.chave, 'desfazer') + '</div>' : '') + '<div class="aj-bts">' + bt + '</div></div>';
   }
+  // 📅 Escolher data: o calendário do aparelho só deixa de amanhã até a véspera do prazo (o servidor confere de novo)
+  function diaISO(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function adiarMax(i) { return i.dias > 0 ? Math.max(1, i.dias - 1) : 365; }
   function htmlLemb() {
     var L = LEMB; if (!L) return '<div class="aj-bts" style="margin-top:0">' + ba('novo', '', '+ Novo lembrete', 'aj-b1') + '<label class="aj-b2" style="cursor:pointer">📄 Ler datas de um documento<input type="file" id="ajLarq" accept="application/pdf,image/jpeg,image/png,image/webp" style="display:none"></label></div>';
     if (L.espera) return '<p class="aj-pensando">' + esc(L.espera) + '</p>';
@@ -550,7 +553,11 @@
     var faz = function (acao, d) { lerForm(); t.disabled = true; S.avsErro = ''; return chamar(acao, d).then(function (r) { S.adiar = ''; receberAvs(r); }).catch(function (e) { t.disabled = false; falhouAvs(e); throw e; }); }, nada = function () {};
     if (a === 'novo') { LEMB = { modo: 'novo' }; S.avsErro = ''; desenhar(); $('ajLtxt').focus(); return; }
     if (a === 'cancelar') { LEMB = null; S.avsErro = ''; desenhar(); return; }
-    if (a === 'adiar') { S.adiar = k; desenhar(); return; }
+    if (a === 'adiar') { S.adiar = k; S.adiarData = false; desenhar(); return; }
+    if (a === 'adcal') { S.adiarData = true; desenhar(); var c = $('ajAdt'); if (c) { c.focus(); try { if (c.showPicker) c.showPicker(); } catch (e) { /* o navegador abre ao tocar */ } } return; }
+    if (a === 'addt') { var dt = $('ajAdt') ? $('ajAdt').value : ''; if (!dt) return falhouAvs(new Error('Escolha o dia no calendário.'));
+      if (dt < $('ajAdt').min || dt > $('ajAdt').max) return falhouAvs(new Error('Escolha um dia entre amanhã e a véspera do prazo.'));
+      return faz('prazoMarcar', { chave: k, marcar: 'adiado', ate: dt }).then(function () { S.adiarData = false; }).catch(nada); }
     if (/^ad\d$/.test(a)) return faz('prazoMarcar', { chave: k, marcar: 'adiado', dias: Number(a.slice(2)) }).catch(nada);
     if (a === 'resolver' || a === 'voltar') return faz('prazoMarcar', { chave: k, marcar: a === 'resolver' ? 'resolvido' : 'voltar' }).catch(nada);
     if (a === 'apagar') { if (window.confirm('Apagar este lembrete?')) faz('prazoApagar', { id: k }).catch(nada); return; }
