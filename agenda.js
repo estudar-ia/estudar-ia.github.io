@@ -19,12 +19,16 @@
     var s = document.createElement('style'); s.id = 'agdEstilo';
     s.textContent = '.agd-topo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.agd-topo b{font-size:18px;min-width:150px;text-align:center}' +
       '.agd-nav{min-width:40px}.agd-dir{margin-left:auto;display:flex;gap:6px}' +
-      '.agd-grade{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.agd-sem{font-size:12px;color:var(--cinza,#6b7280);text-align:center;text-transform:uppercase;padding:2px 0}' +
+      '.agd-grade{--agd-fx:18px;display:flex;flex-direction:column;gap:3px}.agd-cab,.agd-semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:3px}' +
+      '.agd-fx{z-index:1;pointer-events:none;margin:1px 4px;border-radius:5px;font-size:11px;line-height:16px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}' +
+      '.agd-esp{display:block;flex:none}.agd-mini.agd-mac{border-left:0;border-radius:4px;padding:0 4px}.agd-dia.agd-fer{background:#fff4f0}' +
+      '.agd-ev.agd-eac{background:#f8fafc}.agd-chip{display:inline-block;font-size:11px;border:1px solid #cbd5e1;border-radius:9px;padding:0 6px;margin-right:6px;color:#475569;background:#fff;vertical-align:1px}' +
+      '.agd-sem{font-size:12px;color:var(--cinza,#6b7280);text-align:center;text-transform:uppercase;padding:2px 0}' +
       '.agd-dia{min-height:64px;border:1px solid #e5e7eb;border-radius:8px;padding:4px;background:#fff;cursor:pointer;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:2px;overflow:hidden}' +
       '.agd-dia:hover{border-color:#94a3b8}.agd-fora{opacity:.45}.agd-hoje .agd-n{background:#17389C;color:#fff;border-radius:10px;padding:0 6px}.agd-sel{outline:2px solid #17389C}' +
       '.agd-n{font-size:13px;font-weight:bold;align-self:flex-start}.agd-mini{font-size:11px;line-height:1.25;border-left:3px solid;padding-left:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '.agd-pts{display:none;gap:3px;flex-wrap:wrap}.agd-pt{width:8px;height:8px;border-radius:50%}.agd-mais{font-size:11px;color:var(--cinza,#6b7280)}' +
-      '@media (max-width:600px){.agd-dia{min-height:46px}.agd-mini,.agd-mais{display:none}.agd-pts{display:flex}.agd-topo b{min-width:0;font-size:16px}}' +
+      '@media (max-width:600px){.agd-grade{--agd-fx:7px}.agd-fx{font-size:0;padding:0;margin:1px 2px;line-height:5px}.agd-dia{min-height:46px}.agd-mini,.agd-mais{display:none}.agd-pts{display:flex}.agd-topo b{min-width:0;font-size:16px}}' +
       '.agd-lista{margin-top:14px}.agd-lista h3{margin:0 0 8px;font-size:16px}.agd-ev{border:1px solid #e5e7eb;border-left:5px solid;border-radius:10px;padding:8px 11px;margin:0 0 8px;background:#fff}' +
       '.agd-q{font-size:13px;color:var(--cinza,#6b7280)}.agd-tp{font-size:12px;margin-left:6px}.agd-tx{font-size:14px;margin-top:2px}.agd-bts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}' +
       '.agd-cfg{border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin:0 0 12px;background:#f8fafc}.agd-cfg h3{margin:4px 0 8px;font-size:15px}' +
@@ -47,24 +51,49 @@
   }
   function htmlEv(e) {
     var g = grupo(e.grupo);
-    return '<div class="agd-ev" style="border-left-color:' + g.cor + '"><div class="agd-q">' + esc(quando(e)) + '<span class="agd-tp" style="color:' + g.cor + '">' + esc(g.nome) + '</span></div>' +
+    var ac = /^ac:/.test(e.id);
+    return '<div class="agd-ev' + (ac ? ' agd-eac' : '') + '" style="border-left-color:' + g.cor + '"><div class="agd-q">' + (ac ? '<span class="agd-chip">🗓️ Calendário</span>' : '') + esc(quando(e)) + '<span class="agd-tp" style="color:' + g.cor + '">' + esc(g.nome) + '</span></div>' +
       '<b>' + esc(e.titulo) + '</b>' + (e.texto ? '<div class="agd-tx">' + esc(e.texto) + '</div>' : '') +
       '<div class="agd-bts">' + (e.link ? '<a class="link" href="' + esc(e.link) + '">Abrir</a>' : '') +
       '<a class="link" target="_blank" rel="noopener" href="' + esc(linkGoogle(e)) + '">➕ Google Agenda</a>' +
       (/^ac:/.test(e.id) ? '<button type="button" class="link" data-ag="ocultar" data-id="' + esc(e.id) + '">🙈 Esconder esta data</button>' : '') + '</div></div>';
   }
+  // períodos (várias datas) viram uma faixa só por semana, como no Google; datas do calendário acadêmico têm fundo claro
+  // (pano de fundo) e as da plataforma, listra à esquerda (as suas tarefas). Feriado pinta o dia.
+  var FAIXAS = 3;   // no máximo 3 faixas por semana; o que passar aparece como data comum em cada dia
+  function acad(e) { return /^ac:/.test(e.id); }
+  function claro(cor) { return /^#[0-9a-f]{6}$/i.test(cor) ? cor + '26' : '#eef2f7'; }
+  function htmlMini(e) { var c = grupo(e.grupo).cor;
+    return acad(e) ? '<span class="agd-mini agd-mac" style="background:' + claro(c) + ';color:' + c + '">' + esc(e.titulo) + '</span>'
+      : '<span class="agd-mini" style="border-left-color:' + c + '">' + esc(e.titulo) + '</span>'; }
   function htmlGrade() {
     var ini = new Date(mes.getFullYear(), mes.getMonth(), 1), d = new Date(ini.getTime()); d.setDate(1 - ini.getDay());
-    var hoje = chaveDia(new Date()), h = SEM.map(function (s) { return '<div class="agd-sem">' + s + '</div>'; }).join('');
-    for (var i = 0; i < 42; i++) {
-      var k = chaveDia(d), evs = doDia(k), fora = d.getMonth() !== mes.getMonth();
-      if (i === 35 && fora) break;   // 5 semanas bastam
-      h += '<button type="button" class="agd-dia' + (fora ? ' agd-fora' : '') + (k === hoje ? ' agd-hoje' : '') + (k === sel ? ' agd-sel' : '') + '" data-agdia="' + k + '" aria-label="' + d.getDate() + ' de ' + MESES[d.getMonth()] + ', ' + evs.length + ' compromisso(s)">' +
-        '<span class="agd-n">' + d.getDate() + '</span>' +
-        evs.slice(0, 2).map(function (e) { return '<span class="agd-mini" style="border-left-color:' + grupo(e.grupo).cor + '">' + esc(e.titulo) + '</span>'; }).join('') +
-        '<span class="agd-pts">' + evs.slice(0, 4).map(function (e) { return '<span class="agd-pt" style="background:' + grupo(e.grupo).cor + '"></span>'; }).join('') + '</span>' +
-        (evs.length > 2 ? '<span class="agd-mais">+' + (evs.length - 2) + '</span>' : '') + '</button>';
-      d.setDate(d.getDate() + 1);
+    var hoje = chaveDia(new Date()), vis = visiveis(), h = '<div class="agd-cab">' + SEM.map(function (s) { return '<div class="agd-sem">' + s + '</div>'; }).join('') + '</div>';
+    for (var w = 0; w < 6; w++) {
+      if (w === 5 && d.getMonth() !== mes.getMonth()) break;   // 5 semanas bastam
+      var a = d.getTime(), b = a + 7 * 86400000 - 1, dias = [];
+      for (var i = 0; i < 7; i++) { dias.push(new Date(d.getTime())); d.setDate(d.getDate() + 1); }
+      // faixas da semana: períodos que tocam a semana, pela ordem de início; cada um na primeira linha livre
+      var lin = [], faixas = [], emFaixa = {};
+      vis.filter(function (e) { return e.ate && e.ate > e.ini && e.ini <= b && e.ate >= a; }).sort(function (x, y) { return x.ini - y.ini || y.ate - x.ate; }).forEach(function (e) {
+        var c0 = Math.max(0, Math.floor((Math.max(e.ini, a) - a) / 86400000 + 0.01)), c1 = Math.min(6, Math.floor((Math.min(e.ate, b) - a) / 86400000 + 0.01));
+        for (var L = 0; L < FAIXAS; L++) { if (!lin[L] || lin[L] < c0) { lin[L] = c1; faixas.push({ e: e, L: L, c0: c0, c1: c1 }); emFaixa[e.id] = 1; return; } }
+      });
+      var nL = lin.length;
+      h += '<div class="agd-semana" style="grid-template-rows:22px' + (nL ? ' repeat(' + nL + ',var(--agd-fx))' : '') + ' auto">';
+      dias.forEach(function (x, i) {
+        var k = chaveDia(x), evs = doDia(k), soltos = evs.filter(function (e) { return !emFaixa[e.id]; }), fora = x.getMonth() !== mes.getMonth();
+        var feriado = evs.some(function (e) { return e.grupo === 'feriados'; });
+        h += '<button type="button" class="agd-dia' + (fora ? ' agd-fora' : '') + (feriado ? ' agd-fer' : '') + (k === hoje ? ' agd-hoje' : '') + (k === sel ? ' agd-sel' : '') + '" style="grid-column:' + (i + 1) + ';grid-row:1 / span ' + (nL + 2) + '" data-agdia="' + k + '" aria-label="' + x.getDate() + ' de ' + MESES[x.getMonth()] + ', ' + evs.length + ' compromisso(s)">' +
+          '<span class="agd-n">' + x.getDate() + '</span>' + (nL ? '<span class="agd-esp" style="height:calc(' + nL + ' * var(--agd-fx))"></span>' : '') +
+          soltos.slice(0, 2).map(htmlMini).join('') +
+          '<span class="agd-pts">' + soltos.slice(0, 4).map(function (e) { return '<span class="agd-pt" style="background:' + grupo(e.grupo).cor + '"></span>'; }).join('') + '</span>' +
+          (soltos.length > 2 ? '<span class="agd-mais">+' + (soltos.length - 2) + '</span>' : '') + '</button>';
+      });
+      faixas.forEach(function (f) { var c = grupo(f.e.grupo).cor, corta0 = f.e.ini < a, corta1 = f.e.ate > b;
+        h += '<span class="agd-fx' + (acad(f.e) ? '' : ' agd-fxp') + '" aria-hidden="true" style="grid-column:' + (f.c0 + 1) + ' / ' + (f.c1 + 2) + ';grid-row:' + (f.L + 2) + ';background:' + (acad(f.e) ? claro(c) : c) + ';color:' + (acad(f.e) ? c : '#fff') +
+          (corta0 ? ';border-top-left-radius:0;border-bottom-left-radius:0;margin-left:0' : '') + (corta1 ? ';border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0' : '') + '">' + esc(f.e.titulo) + '</span>'; });
+      h += '</div>';
     }
     return '<div class="agd-grade">' + h + '</div>';
   }
@@ -94,7 +123,7 @@
       '<div class="agd-bts"><button type="button" class="mini secundario" data-ag="trocar"' + (ocupado ? ' disabled' : '') + '>Trocar o endereço</button><button type="button" class="mini secundario" data-ag="desligar"' + (ocupado ? ' disabled' : '') + '>Desligar a sincronização</button></div></div>';
   }
   function htmlAcad() {
-    var h = '<div class="agd-cfg"><h3>🏫 Calendário acadêmico <span class="agd-q">(só você envia; as datas aparecem para todos)</span></h3>';
+    var h = '<div class="agd-cfg"><h3>🗓️ Calendário acadêmico <span class="agd-q">(só você envia; as datas aparecem para todos)</span></h3>';
     if (AC.lendo) return h + '<p class="carregando">' + esc(AC.msg || 'Lendo o calendário…') + '</p></div>';
     if (!AC.lido) {
       h += (D.anosAcad && D.anosAcad.length ? '<p style="margin:0 0 8px;font-size:14px">Na agenda: ' + D.anosAcad.map(function (a) { return '<b>' + a.ano + '</b> (' + a.datas + ' datas) <button type="button" class="link" data-ag="acapagar" data-ano="' + a.ano + '">tirar</button>'; }).join(' · ') + '</p>' : '<p style="margin:0 0 8px;font-size:14px">Nenhum calendário enviado ainda.</p>') +
@@ -138,7 +167,7 @@
     if (!D) return;
     el.innerHTML = '<div class="caixa"><div class="agd-topo"><button type="button" class="secundario mini agd-nav" data-ag="ant" aria-label="Mês anterior">◀</button><b>' + MESES[mes.getMonth()].charAt(0).toUpperCase() + MESES[mes.getMonth()].slice(1) + ' de ' + mes.getFullYear() + '</b>' +
       '<button type="button" class="secundario mini agd-nav" data-ag="prox" aria-label="Próximo mês">▶</button><span class="agd-dir"><button type="button" class="secundario mini" data-ag="hoje">Hoje</button>' +
-      (D.admin ? '<button type="button" class="secundario mini" data-ag="acad" aria-expanded="' + AC.aberto + '">🏫 Calendário acadêmico</button>' : '') +
+      (D.admin ? '<button type="button" class="secundario mini" data-ag="acad" aria-expanded="' + AC.aberto + '">🗓️ Calendário acadêmico</button>' : '') +
       '<button type="button" class="secundario mini" data-ag="cfg" aria-expanded="' + cfgAberta + '">⚙ Configurar</button></span></div>' +
       (AC.aberto && D.admin ? htmlAcad() : '') + (cfgAberta ? htmlCfg() : '') +
       ((D.anosAcad || []).some(function (a) { return a.url; }) ? '<p class="aviso" style="margin:0 0 8px">' + D.anosAcad.filter(function (a) { return a.url; }).map(function (a) { return '<a class="link" target="_blank" rel="noopener" href="' + esc(a.url) + '">📄 Calendário acadêmico ' + a.ano + '</a>'; }).join(' · ') + '</p>' : '') + htmlGrade() + htmlLista() + '</div>';
