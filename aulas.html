@@ -3076,7 +3076,9 @@ function discPorId(id){ return (resumo ? resumo.disciplinas : []).filter(functio
 /* ---- disciplina escolhida no quadro de cima: vale para todas as abas ---- */
 var DISC = '';
 try{ DISC = sessionStorage.getItem('disc_sel') || ''; }catch(e){}
+var DISC_GUARDADO = !!DISC;   // ao abrir a página, disciplina encerrada guardada não vale: começa numa ativa (encerradas fechadas)
 function discAtual(){
+  if(DISC_GUARDADO){ DISC_GUARDADO = false; var dg = discPorId(DISC); if(dg && !dg.ativa && ativas().length) DISC = ''; }
   if(!DISC || !discPorId(DISC)) DISC = (ativas()[0] || resumo.disciplinas[0] || {}).id || '';
   return DISC;
 }
