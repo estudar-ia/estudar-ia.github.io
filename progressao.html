@@ -1526,7 +1526,8 @@ function htmlFluxoCCO(){
     (arqA.length ? '<div style="margin-top:6px;line-height:1.9">' + arqA.map(function(a){ return '<div>' + esc(a.nome) + ' <span class="aviso">' + (a.tam ? (a.tam / 1048576).toFixed(1).replace('.', ',') + ' MB' : '') + '</span> · <a href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">⬇ baixar</a> · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">abrir</a></div>'; }).join('') + '</div>' : '<div class="aviso">A pasta dos aprovados ainda está vazia.</div>') +
     '<div class="botoes" style="margin-top:6px"><button type="button" id="btSuapOk">' + (f.suapOk ? '↩ Desmarcar' : '✓ Já enviei pelo SUAP') + '</button></div>';
   return '<h3 style="margin:14px 0 4px">🧭 Andamento com a CCO</h3>' + htmlForaCCO() +
-    etapa(0, 'Enviar à CCO', f.enviadoEm, emailCCO('envio') + (f.enviadoEm ? '' : '<div class="aviso" style="margin-top:6px">Mandou por outro caminho? <a href="#" id="lnkJaEnviei">Marcar como enviado</a></div>')) +
+    etapa(0, 'Enviar à CCO', f.enviadoEm, (atual === 2 && !f.semCorrecoes ? '<div class="aviso">O e-mail com os documentos corrigidos está no passo 3.</div>' : emailCCO('envio')) +   // um e-mail só na tela: dois repetiam os ids e o botão do passo 3 não respondia (15/12/2026)
+ (f.enviadoEm ? '' : '<div class="aviso" style="margin-top:6px">Mandou por outro caminho? <a href="#" id="lnkJaEnviei">Marcar como enviado</a></div>')) +
     etapa(1, 'Correções da CCO', f.semCorrecoes || f.lidoEm, c2) +
     etapa(2, 'Responder à banca (se precisar)', f.respondidoEm || f.pulouResposta || (f.semCorrecoes ? 'sem correções' : ''), c3) +
     etapa(3, 'Aprovado pela CCO', f.aprovadoOk, c4) +
