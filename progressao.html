@@ -626,11 +626,11 @@ function desenharLido(proximo){
     b.disabled = true; $('msgLido').innerHTML = '<span class="giro"></span>Guardando junto da atividade…';
     var sobe = (proprio() && l.arq) ? pastaCompDrv().then(function(p){ return drvSalvar(p.id, l.arq.name, l.arq, l.arq.type || 'application/pdf', '', true); }).then(function(f){ return f.id; }) : Promise.resolve(l.arquivoId);
     sobe.then(function(arqId){ return api('progAnexarComprovante', {itemId: b.dataset.anexar, arquivoId: arqId, arquivoNome: l.arquivoNome || (l.arq && l.arq.name) || '', documento: l.documento || ''}); })
-      .then(function(){ LIDO = null; box.innerHTML = '<p class="ok">📎 Guardado como comprovante da mesma atividade (sem somar pontos de novo).</p>'; if(typeof carregarCertificados === 'function' && MODO_CERT) carregarCertificados(); if(proximo) setTimeout(proximo, 800); })
+      .then(function(){ LIDO = null; box.innerHTML = '<p class="ok">📎 Guardado como comprovante da mesma atividade (sem somar pontos de novo).</p>'; voltarVarredura(); if(typeof carregarCertificados === 'function' && MODO_CERT) carregarCertificados(); if(proximo) setTimeout(proximo, 800); })
       .catch(function(e){ b.disabled = false; $('msgLido').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   }); });
   var ct = $('lnkCancTroca'); if(ct) ct.addEventListener('click', function(ev){ ev.preventDefault(); TROCA = null; var bn = ct.closest('div'); if(bn) bn.remove(); });
-  $('btDescLido').addEventListener('click', function(){ api('progDescartar', {arquivoId: l.arquivoId}).catch(function(){}); LIDO = null; TROCA = null; box.innerHTML = ''; if(proximo) proximo(); });
+  $('btDescLido').addEventListener('click', function(){ api('progDescartar', {arquivoId: l.arquivoId}).catch(function(){}); LIDO = null; TROCA = null; box.innerHTML = ''; if(proximo) proximo(); voltarVarredura(); });
   $('btSalvarLido').addEventListener('click', function(){
     var b = this, itens = coletar(); if(!itens.length){ $('msgLido').innerHTML = '<span class="warn">Marque pelo menos um item.</span>'; return; }
     b.disabled = true; $('msgLido').textContent = 'Salvando…';
@@ -639,7 +639,7 @@ function desenharLido(proximo){
         if((l.outrosDocentes || []).length && confirm('Este documento cita também: ' + l.outrosDocentes.join(', ') + '.\n\nGuardar uma cópia na pasta compartilhada da plataforma (por 3 anos) para eles usarem na progressão deles?'))
           lerArquivo(l.arq).then(function(b64){ return api('progCompartilharBytes', {tmpId: tmp, nome: l.arq.name, dados: b64, mime: l.arq.type || 'application/pdf', documento: l.documento, itens: itens}); }).catch(function(){});
         return r; }); })
-    : api('progSalvarItens', {arquivoId: l.arquivoId, documento: l.documento, itens: itens, todos: MODO_CERT})).then(function(r){ var resto = LIDO && LIDO.fila, trocaAgora = TROCA; LIDO = null; TROCA = null; if(trocaAgora) setTimeout(function(){ concluirTroca(trocaAgora, l); }, 0); box.innerHTML = '<p class="ok" style="margin:8px 0 0">✓ Salvo: ' + itens.length + ' item(ns) de "' + esc(l.documento || l.arquivoNome) + '" entraram na sua RAD.</p>'; atualizarParcial(r); if(resto && resto.length) enviarComprovantes(resto); })
+    : api('progSalvarItens', {arquivoId: l.arquivoId, documento: l.documento, itens: itens, todos: MODO_CERT})).then(function(r){ var resto = LIDO && LIDO.fila, trocaAgora = TROCA; LIDO = null; TROCA = null; if(trocaAgora) setTimeout(function(){ concluirTroca(trocaAgora, l); }, 0); box.innerHTML = '<p class="ok" style="margin:8px 0 0">✓ Salvo: ' + itens.length + ' item(ns) de "' + esc(l.documento || l.arquivoNome) + '" entraram na sua RAD.</p>'; atualizarParcial(r); if(resto && resto.length) enviarComprovantes(resto); else voltarVarredura(); })
       .catch(function(e){ b.disabled = false; $('msgLido').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   });
 }
@@ -1912,6 +1912,16 @@ function ligarV197(){
   if($('btVarredura')) $('btVarredura').addEventListener('click', varredura);
 }
 // ---------- documentos compartilhados por outros docentes ----------
+// 15/12/2026: depois de salvar (ou descartar) o que veio de "Trazer para mim", a página volta à lista com os próximos
+var VOLTAR_VAR = false;
+function voltarVarredura(){
+  if(!VOLTAR_VAR) return;
+  setTimeout(function(){
+    if(LIDO || ($('lidoBox') && $('lidoBox').querySelector('.carregando, .giro'))) return;   // ainda há documento sendo lido/conferido: volta depois do último
+    var b = $('varBox'); if(!b) return;
+    VOLTAR_VAR = false; varredura(); b.scrollIntoView({behavior: 'smooth', block: 'start'});
+  }, 400);
+}
 function varredura(){
   var box = $('varBox'); box.innerHTML = '<p class="carregando">Procurando documentos de outros docentes em que você aparece…</p>';
   api('progVarredura').then(function(r){
@@ -1927,7 +1937,7 @@ function varredura(){
     ligarOcultos();
     var receber = function(ids){
       var arqs = [], seq = Promise.resolve();
-      box.innerHTML = '<p class="carregando">Trazendo ' + ids.length + ' documento(s) para a sua pasta…</p>';
+      VOLTAR_VAR = true; box.innerHTML = '<p class="carregando">Trazendo ' + ids.length + ' documento(s) para a sua pasta…</p>';
       ids.forEach(function(id){ seq = seq.then(function(){ return api('progCompartilhadoReceber', {id: id}).then(function(a){ if(a.driveId) return drvBaixar(a.driveId).then(function(x){ arqs.push(new File([x.bytes], x.nome || a.nome, {type: x.mime})); }); arqs.push(new File([b64ParaBytes(a.dados)], a.nome, {type: a.mime})); }); }); });
       seq.then(function(){ box.innerHTML = '<p class="ok" style="margin:8px 0 0">✓ ' + arqs.length + ' documento(s) trazido(s). A IA lê cada um abaixo, como se você tivesse enviado: confira e salve.</p>'; enviarComprovantes(arqs); })
         .catch(function(e){ box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
