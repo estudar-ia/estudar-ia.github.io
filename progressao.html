@@ -1758,6 +1758,14 @@ function gerarProtocolo(msg){
     .then(function(b){ return JSZip.loadAsync(b); }).then(function(z){ return z.file('word/document.xml').async('string').then(function(x){ z.file('word/document.xml', preencherProtocoloXml(x, textos, caixas, campus, CAMPUS_NOME[pf.campus || 'VA'])); return z.generateAsync({type: 'base64'}); }); })
     .then(function(b64){ return salvarGerado({nome: '1 - Folha de protocolo.docx', dados: b64, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}); });
 }
+// só as páginas pedidas (ex.: a ata, sem as planilhas de notas dos avaliadores); números a partir de 1
+function recortarPaginasPdf(bytes, paginas){
+  return carregarPdfLib().then(function(){ return Promise.all([PDFLib.PDFDocument.load(bytes, {ignoreEncryption: true}), PDFLib.PDFDocument.create()]); }).then(function(d){
+    var ix = paginas.map(function(n){ return n - 1; }).filter(function(i){ return i >= 0 && i < d[0].getPageCount(); });
+    if(!ix.length) return bytes;
+    return d[1].copyPages(d[0], ix).then(function(pgs){ pgs.forEach(function(p){ d[1].addPage(p); }); return d[1].save(); });
+  }).catch(function(){ return bytes; });
+}
 function carregarPdfLib(){
   if(window.PDFLib) return Promise.resolve();
   return new Promise(function(ok, falha){ var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'; s.onload = ok; s.onerror = function(){ falha(new Error('Não deu para carregar o montador de PDF. Verifique a internet.')); }; document.head.appendChild(s); });
@@ -1938,7 +1946,7 @@ function varredura(){
     var receber = function(ids){
       var arqs = [], seq = Promise.resolve();
       VOLTAR_VAR = true; box.innerHTML = '<p class="carregando">Trazendo ' + ids.length + ' documento(s) para a sua pasta…</p>';
-      ids.forEach(function(id){ seq = seq.then(function(){ return api('progCompartilhadoReceber', {id: id}).then(function(a){ if(a.driveId) return drvBaixar(a.driveId).then(function(x){ arqs.push(new File([x.bytes], x.nome || a.nome, {type: x.mime})); }); arqs.push(new File([b64ParaBytes(a.dados)], a.nome, {type: a.mime})); }); }); });
+      ids.forEach(function(id){ seq = seq.then(function(){ return api('progCompartilhadoReceber', {id: id}).then(function(a){ if(a.driveId) return drvBaixar(a.driveId).then(function(x){ arqs.push(new File([x.bytes], x.nome || a.nome, {type: x.mime})); }); return (a.paginas && a.paginas.length ? recortarPaginasPdf(b64ParaBytes(a.dados), a.paginas) : Promise.resolve(b64ParaBytes(a.dados))).then(function(bb){ arqs.push(new File([bb], a.nome, {type: a.mime})); }); }); }); });
       seq.then(function(){ box.innerHTML = '<p class="ok" style="margin:8px 0 0">✓ ' + arqs.length + ' documento(s) trazido(s). A IA lê cada um abaixo, como se você tivesse enviado: confira e salve.</p>'; enviarComprovantes(arqs); })
         .catch(function(e){ box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
     };
