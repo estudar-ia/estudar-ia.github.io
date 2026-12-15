@@ -1295,7 +1295,7 @@ function htmlJustRad(){
     (RAD_DIVERGE ? ' <span style="color:#8a4b00">A RAD assinada não bate com a plataforma: explique a mudança.</span>' + caixa : '<details style="margin-top:2px"><summary class="link" style="font-size:13.5px">explicar uma mudança</summary>' + caixa + '</details>') + res + '</div>';
 }
 function qualAssinado(nome){
-  var s = String(nome || '');
+  var s = String(nome || '').replace(/[_.]+/g, ' ');   // o Drive/gov.br troca espaços por _ (ASSINAR_3_-_RAD_29_assinado.pdf)
   if(/ASSINAR\s*1\b|protocolo/i.test(s)) return 1;
   if(/ASSINAR\s*4\b|comprovant/i.test(s)) return 4;
   if(/ASSINAR\s*3\b|\bRAD\b/i.test(s)) return 3;
