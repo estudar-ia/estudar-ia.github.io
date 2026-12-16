@@ -1694,22 +1694,42 @@ function preencherProtocoloXml(xml, textos, caixas, campusIdx, campusNome) {
 // escolhe o campus na lista suspensa do Word. Antes só trocava a opção se o modelo já tivesse uma marcada (<w:result>);
 // no modelo em branco não tem, e o campus saía vazio (aviso de 27/11). Agora: acha a opção pelo nome do campus (se der),
 // escreve o <w:result> mesmo quando ele não existe e põe o nome do campus no texto que o Word mostra.
+// 16/12: o campo ainda saiu vazio no Word e no PDF. Agora também escreve o texto quando o modelo não tem o trecho
+// "separate" (o campo vai direto do FORMDROPDOWN ao fim) ou não tem texto nele, e procura a lista que tem o campus.
 function escolherCampusXml(xml, idx, nome){
-  var m = xml.match(/<w:ddList\b[^>]*>([\s\S]*?)<\/w:ddList>/); if(!m) return xml;
   var limpa = function(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
-  var opcoes = (m[1].match(/<w:listEntry\b[^>]*w:val="[^"]*"/g) || []).map(function(e){ return e.match(/w:val="([^"]*)"/)[1]; });
-  if(nome){ var achou = opcoes.map(limpa).findIndex(function(o){ return o.indexOf(limpa(nome)) !== -1; }); if(achou >= 0) idx = achou; }
+  var re = /<w:ddList\b[^>]*>([\s\S]*?)<\/w:ddList>/g, m = null, a1, achou = -1, opcoes = [];
+  while((a1 = re.exec(xml))){
+    var op = (a1[1].match(/<w:listEntry\b[^>]*w:val="[^"]*"/g) || []).map(function(e){ return e.match(/w:val="([^"]*)"/)[1]; });
+    var ix = nome ? op.map(limpa).findIndex(function(o){ return o.indexOf(limpa(nome)) !== -1; }) : -1;
+    if(!m || (achou < 0 && ix >= 0)){ m = a1; opcoes = op; achou = ix; }
+    if(ix >= 0) break;
+  }
+  if(!m) return xml;
+  if(achou >= 0) idx = achou;
   var dentro = m[1].replace(/<w:result\b[^>]*\/>|<w:result\b[^>]*>[\s\S]*?<\/w:result>/g, '');
   var bloco = '<w:ddList><w:result w:val="' + idx + '"/>' + dentro + '</w:ddList>', ini = m.index;
   xml = xml.slice(0, ini) + bloco + xml.slice(ini + m[0].length);
-  // texto mostrado do campo (entre o "separate" e o "end" que vêm depois do FORMDROPDOWN), se o modelo tiver
+  // texto mostrado do campo (entre o "separate" e o "end" que vêm depois do FORMDROPDOWN)
   var txt = opcoes[idx]; if(txt === undefined) return xml;
+  var v = txt.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   var k = xml.indexOf('FORMDROPDOWN', ini); if(k < 0) return xml;
   var sep = xml.slice(k).search(/w:fldCharType="(separate|end)"/); if(sep < 0) return xml;
-  var tipo = xml.slice(k + sep).match(/w:fldCharType="(separate|end)"/)[1]; if(tipo !== 'separate') return xml;
-  var a = k + sep, fim = xml.indexOf('w:fldCharType="end"', a); if(fim < 0) return xml;
+  var tipo = xml.slice(k + sep).match(/w:fldCharType="(separate|end)"/)[1], a = k + sep;
+  var iniRun = function(p){ return Math.max(xml.lastIndexOf('<w:r>', p), xml.lastIndexOf('<w:r ', p)); };
+  var rpr = (xml.slice(iniRun(k), k).match(/<w:rPr>[\s\S]*?<\/w:rPr>/) || [''])[0];
+  var runTxt = '<w:r>' + rpr + '<w:t xml:space="preserve">' + v + '</w:t></w:r>';
+  if(tipo === 'end'){   // sem "separate": cria o separate e o texto antes da run do "end"
+    var eI = iniRun(a); if(eI <= k) return xml;   // instrução e fim na mesma run: deixa como está
+    return xml.slice(0, eI) + '<w:r>' + rpr + '<w:fldChar w:fldCharType="separate"/></w:r>' + runTxt + xml.slice(eI);
+  }
+  var fim = xml.indexOf('w:fldCharType="end"', a); if(fim < 0) return xml;
   var meio = xml.slice(a, fim), primeiro = true;
-  meio = meio.replace(/(<w:t\b[^>]*>)[\s\S]*?(<\/w:t>)/g, function(t, i1, i2){ var v = primeiro ? txt.replace(/&/g, '&amp;').replace(/</g, '&lt;') : ''; primeiro = false; return i1 + v + i2; });
+  meio = meio.replace(/(<w:t\b[^>]*>)[\s\S]*?(<\/w:t>)/g, function(t, i1, i2){ var r = primeiro ? v : ''; primeiro = false; return i1 + r + i2; });
+  if(primeiro){   // "separate" sem texto: põe a run com o nome logo depois da run do separate
+    var sF = xml.indexOf('</w:r>', a); if(sF < 0 || sF > fim) return xml;
+    return xml.slice(0, sF + 6) + runTxt + xml.slice(sF + 6);
+  }
   return xml.slice(0, a) + meio + xml.slice(fim);
 }
 
