@@ -339,7 +339,7 @@ function desenhar(){
   h += '<details class="caixa"' + (incompleto ? ' open' : '') + '><summary style="cursor:pointer"><b>👤 Seu perfil</b> <span class="aviso">' + (incompleto ? '— complete para começar' : '— dados que mudam pouco') + '</span></summary>' +
     '<div class="grade" style="margin-top:10px">' + campo('nome', 'Nome completo', p.nome) + campo('siape', 'SIAPE (matrícula)', p.siape) + campo('email', 'E-mail institucional', p.email) + campo('celular', 'Celular, ex.: (24) 98183-9748', p.celular) + campo('telefone', 'Telefone (opcional)', p.telefone) + campo('admissao', 'Data de admissão (dd/mm/aaaa)' + (p.admissao && !/\d{4}/.test(p.admissao) ? ' — falta o ano' : ''), p.admissao) +
     sel('regime', 'Regime', p.regime || '40h / DE', ['40h / DE', '40h', '20h']) + sel('carreira', 'Carreira', p.carreira || 'EBTT', ['EBTT', 'MS']) + sel('campus', 'Unidade', p.campus || 'VA', ['MA', 'MG', 'NI', 'NF', 'PE', 'IT', 'AR', 'VA']) +
-    campo('colegiado', 'Colegiado / lotação (ex.: CCEAL-VA)', p.colegiado) + campo('titulacao', 'Titulação', p.titulacao) + campoNivel('nivelAtual', 'Nível atual (antigo D 401 / D4.1 ou novo C1)', p.nivelAtual) +
+    campo('colegiado', 'Colegiado / lotação (ex.: CCEAL-VA)', p.colegiado) + campo('titulacao', 'Titulação', p.titulacao) + sel('genero', 'Na ata: "o docente" ou "a docente"', p.genero || 'o docente', ['o docente', 'a docente']) + campoNivel('nivelAtual', 'Nível atual (antigo D 401 / D4.1 ou novo C1)', p.nivelAtual) +
     campoNivel('nivelPretendido', 'Nível pretendido (vazio = o próximo)', p.nivelPretendido || proximoNivel(p.nivelAtual)) + campo('anoProgressao', 'Ano da progressão (vazio = o próximo)', p.anoProgressao) + '</div>' +
     (R.proprio || !(R.admin || R.podePasta) ? '' : '<div style="margin-top:8px">' + campo('pastaLink', 'Link da sua pasta de progressão no Google Drive' + (R.admin ? ' (opcional)' : ''), p.pastaLink) + '<p class="aviso" style="margin:4px 0 0">' + (R.admin ? 'Opcional: se ficar em branco, a plataforma cria a pasta "Progressão docente (Aula por IA)" no seu Drive. Se colar a sua pasta de progressões, ela usa a do ciclo que já existe lá (ex.: "D4.1 para D4.2") — escreva os níveis do mesmo jeito do nome da pasta.' : 'A pasta é sua, no seu Drive: compartilhe-a com <b>miguelmeirelles@gmail.com</b> como <b>editor</b> antes de colar o link. A plataforma cria dentro dela a pasta do ciclo (ex.: "D4.1 para D4.2") e guarda os comprovantes. Com a pasta compartilhada, a revisão da madrugada lê os seus documentos inteiros.') + '</p></div>') +
     '<div class="botoes"><button type="button" id="btPerfil">Salvar perfil</button><label class="btn sec" style="margin:0;color:var(--navy);font-size:14px">📥 Importar minha RAD anterior (.xlsx)<input type="file" id="impRad" accept=".xlsx" class="oculto"></label></div><div id="msgPerfil" class="aviso"></div></details>';
@@ -1760,13 +1760,13 @@ function gerarAta(data){
     .then(function(b64){ return salvarGerado({nome: r.nome, dados: b64, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}); });
 }
 // ata da CCO quando EU sou membro: mesmo modelo e mesmo texto da ata da própria progressão; a pessoa avaliada nunca assina como membro
-function gerarAtaCCO(id, data, outros, periodo){
-  return apiCCO('progCCOAta', {id: id, data: data, membros: outros || [], periodo: periodo || ''}).then(function(x){
+function gerarAtaCCO(id, data, outros, periodo, genero){
+  return apiCCO('progCCOAta', {id: id, data: data, membros: outros || [], periodo: periodo || '', genero: genero || ''}).then(function(x){
     if(x.faltam){
       var t = prompt('A ata precisa dos 3 membros da CCO (' + x.avaliado + ', que está sendo avaliada, não entra).\nJá tenho: ' + (x.membros.join('; ') || 'nenhum') +
         '.\n\nEscreva o nome completo do(s) outro(s) ' + x.faltam + ' membro(s), separados por ponto e vírgula:');
       if(!t || !t.trim()) throw new Error('Ata não gerada: faltam ' + x.faltam + ' membro(s) da CCO.');
-      return gerarAtaCCO(id, data, x.membros.slice(1).concat(t.split(/[;\n]/).map(function(s){ return s.trim(); }).filter(Boolean)), periodo);
+      return gerarAtaCCO(id, data, x.membros.slice(1).concat(t.split(/[;\n]/).map(function(s){ return s.trim(); }).filter(Boolean)), periodo, genero);
     }
     if(x.aviso) alert(x.aviso);
     return preencherModeloAta(x.campos).then(function(b64){ return apiCCO('progCCOAta', {id: id, dados: b64}); });
@@ -2103,7 +2103,7 @@ function desenharCCOAval(a){
     '<div class="botoes"><button type="button" id="btCcoAvaliar"' + (docs.length ? '' : ' disabled') + '>' + (rel ? '🔁 Avaliar de novo' : a.estado === 'etapa2' ? '▶ Continuar (conferência das regras)' : a.estado === 'etapa1' ? '▶ Continuar (2ª verificação)' : '🔎 Avaliar com IA') + '</button></div><div id="ccoAvMsg"></div>' + (rel ? htmlRelCCO(rel) : '') + '</div>';
   if(rel) h += '<div class="caixa"><h2>3 · Parecer e ata</h2><label>Parecer da CCO (pode editar)</label><textarea id="ccoParecer" rows="4">' + esc(rel.parecer || '') + '</textarea>' +
     '<div class="botoes"><button type="button" class="sec" id="btCcoParecer">Salvar parecer</button></div>' +
-    '<div class="grade" style="margin-top:10px;grid-template-columns:minmax(120px,200px) auto;align-items:end"><div><label>Data da reunião</label><input id="ccoDataAta" value="' + esc(a.data) + '"></div><div><button type="button" id="btCcoAta">Gerar ata da CCO</button></div></div>' +
+    '<div class="grade" style="margin-top:10px;grid-template-columns:minmax(120px,200px) auto;align-items:end"><div><label>Data da reunião</label><input id="ccoDataAta" value="' + esc(a.data) + '"></div><div><label>Na ata</label><select id="ccoGenero"><option value="">— escolha —</option><option' + ((a.relatorio || {}).genero === 'o docente' ? ' selected' : '') + '>o docente</option><option' + ((a.relatorio || {}).genero === 'a docente' ? ' selected' : '') + '>a docente</option></select></div><div><button type="button" id="btCcoAta">Gerar ata da CCO</button></div></div>' +
     a.arquivos.filter(function(f){ return f.gerado; }).map(function(f){ return '<div style="margin-top:6px"><a href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 ' + esc(f.nome) + '</a></div>'; }).join('') + '<div id="ccoAtaMsg" class="aviso"></div></div>';
   if(rel) h += htmlCorrCCO(a, rel) + htmlFormCCO(a, rel) + '<div class="caixa"><h2>6 · Conferência final</h2><p class="aviso" style="margin-top:0">Confere se está tudo pronto para os membros da CCO assinarem e para enviar à chefia imediata.</p>' +
     '<div class="botoes"><button type="button" id="btCcoFinal">✅ Conferência final</button></div><div id="ccoFinalBox"></div></div>';
@@ -2158,14 +2158,19 @@ function desenharCCOAval(a){
   });
   if($('btCcoParecer')) $('btCcoParecer').addEventListener('click', function(){ var b = this; b.disabled = true; api('progCCOParecer', {id: a.id, parecer: $('ccoParecer').value}).then(function(){ b.disabled = false; $('ccoAtaMsg').innerHTML = '<span class="ok">Parecer salvo.</span>'; }).catch(function(e){ b.disabled = false; alert(e.message); }); });
   if($('btCcoAta')) $('btCcoAta').addEventListener('click', function(){ var b = this;
+    if(!$('ccoGenero').value){ $('ccoAtaMsg').innerHTML = '<span class="erro">Escolha "o docente" ou "a docente" (como a ata trata a pessoa avaliada).</span>'; return; }
     // o período vai escrito na ata: o professor confere (a leitura da IA pode trocar dia e mês)
     var per = prompt('Período avaliado que vai na ata (dd/mm/aaaa a dd/mm/aaaa). Confira com a portaria e a RAD:', a.relatorio ? periodoAtaCCO(a.relatorio) : '');
     if(per === null) return;
     b.disabled = true; $('ccoAtaMsg').textContent = 'Escrevendo a ata…';
-    var fForm = formulariosCCO(a)[0], banca = [];
-    api('progCCOParecer', {id: a.id, parecer: $('ccoParecer').value}).then(function(){ return fForm ? bytesArquivoCCO(a, fForm).then(bancaDoFormCCO) : []; })
+    var fForm = formulariosCCO(a)[0], banca = [], dadosForm = null;
+    api('progCCOParecer', {id: a.id, parecer: $('ccoParecer').value}).then(function(){ return fForm ? bytesArquivoCCO(a, fForm).then(dadosDoFormCCO).then(function(d){ dadosForm = d; return d.banca; }) : []; })
       .then(function(l){ banca = l || []; if(banca.length >= 2 && !confirm('Membros da CCO lidos do formulário que o docente preencheu:\n\n' + banca.map(function(m){ return '• ' + m.nome + (m.lotacao ? ' (' + m.lotacao + ')' : ''); }).join('\n') + '\n\nUsar estes na ata? (Cancelar = usar os que a IA leu dos documentos)')) banca = []; })
-      .then(function(){ return gerarAtaCCO(a.id, $('ccoDataAta').value.trim(), banca.length >= 2 ? banca : null, per.trim()); }).then(desenharCCOAval)
+      .then(function(){ return gerarAtaCCO(a.id, $('ccoDataAta').value.trim(), banca.length >= 2 ? banca : null, per.trim(), $('ccoGenero').value); })
+      .then(function(r){ if(!dadosForm || banca.length < 2) return r;   // a banca foi confirmada: os dados do formulário completam a lista de docentes
+        var pessoas = banca.concat(dadosForm.docente ? [dadosForm.docente] : [], dadosForm.chefia ? [dadosForm.chefia] : []);
+        return api('progDocentesDoForm', {pessoas: pessoas}).then(function(x){ var t = (x.preenchidos || []).length + (x.novos || []).length; if(t) setTimeout(function(){ var mm = $('ccoAtaMsg'); if(mm) mm.innerHTML += '<div class="aviso">Lista de docentes completada com o formulário: ' + esc((x.preenchidos || []).concat(x.novos || []).join('; ')) + '</div>'; }, 300); return r; }).catch(function(){ return r; }); })
+      .then(desenharCCOAval)
       .catch(function(e){ b.disabled = false; $('ccoAtaMsg').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; }); });
   if(rel) ligarPassosFinaisCCO(a, rel);
 }
@@ -2274,25 +2279,48 @@ function preencherFormCCO(bytes, v){
   });
 }
 // 16/12/2026: a banca da ata vem do formulário que a docente preencheu (a leitura da IA trocou um membro)
-function bancaDoFormCCO(bytes){
+// 16/12/2026: dados que o docente já escreveu no formulário CCO-AVALIACAO-PARECER (texto do PDF, sem IA):
+// banca (nome, lotação, titulação, admissão, matrícula das assinaturas), o próprio docente (pág. 1) e a chefia imediata
+function dadosDoFormCCO(bytes){
+  var norm = function(s){ return semAcento(s).trim(); }, junta = function(l){ return l.map(function(x){ return x.s; }).join(' ').replace(/\s+/g, ' ').trim(); };
+  var res = {banca: [], docente: null, chefia: null};
   return carregarPdfJs().then(function(){ return pdfjsLib.getDocument({data: bytes.slice(0)}).promise; }).then(function(doc){
-    var achou = [], p = 0, norm = function(s){ return semAcento(s).trim(); };
-    var ler = function(){ p++; if(p > doc.numPages || achou.length) return achou;
+    var p = 0;
+    var ler = function(){ p++; if(p > doc.numPages) return res;
       return doc.getPage(p).then(function(pg){ return pg.getTextContent(); }).then(function(tc){
         var it = tc.items.filter(function(x){ return x.str.trim(); }).map(function(x){ return {s: x.str.trim(), x: x.transform[4], y: x.transform[5]}; });
-        var lot = it.filter(function(x){ return norm(x.s) === 'lotacao'; })[0], tit = it.filter(function(x){ return norm(x.s) === 'titulacao'; })[0];
-        if(!lot || !tit) return ler();
-        var par = it.filter(function(x){ return /^parecer/.test(norm(x.s)) && x.y < lot.y; }).sort(function(a, b){ return b.y - a.y; })[0];
-        var fundo = par ? par.y : lot.y - 120, linhas = {};
-        it.forEach(function(x){ if(x.y >= lot.y - 3 || x.y <= fundo + 3 || x.x >= tit.x - 8) return; var k = Math.round(x.y / 6); (linhas[k] = linhas[k] || []).push(x); });
-        Object.keys(linhas).sort(function(a, b){ return b - a; }).forEach(function(k){ var l = linhas[k].sort(function(a, b){ return a.x - b.x; });
-          var nome = l.filter(function(x){ return x.x < lot.x - 15; }).map(function(x){ return x.s; }).join(' ').replace(/\s+/g, ' ').trim();
-          var lt = l.filter(function(x){ return x.x >= lot.x - 15; }).map(function(x){ return x.s; }).join(' ').replace(/\s+/g, ' ').trim();
-          if(nome.split(' ').length >= 2 && !/^nome$/i.test(nome)) achou.push({nome: nome, lotacao: lt.toUpperCase()}); });
+        var na = function(re, y, x0, x1){ return junta(it.filter(function(x){ return Math.abs(x.y - y) < 5 && x.x > x0 && x.x < x1 && x.s.replace(/[:\s]/g, '') && !re.test(norm(x.s)); }).sort(function(a, b){ return a.x - b.x; })); };
+        // pág. 1: identificação do docente
+        var nd = it.filter(function(x){ return /^nome do docente/.test(norm(x.s)); })[0];
+        if(nd && !res.docente){ var mt = it.filter(function(x){ return /^matricula/.test(norm(x.s)) && Math.abs(x.y - nd.y) < 5; })[0], ad = it.filter(function(x){ return /^data de admissao/.test(norm(x.s)) && x.y < nd.y; })[0], cg = it.filter(function(x){ return /^colegiado/.test(norm(x.s)); })[0];
+          var dt = ad ? it.filter(function(x){ return Math.abs(x.y - ad.y) < 6 && x.x > ad.x + 40 && /^\d{1,4}$/.test(x.s); }).sort(function(a, b){ return a.x - b.x; }).map(function(x){ return x.s; }) : [];
+          res.docente = {nome: na(/^nome do docente|^matricula/, nd.y, nd.x + 60, mt ? mt.x - 2 : 380), siape: mt ? na(/^matricula/, mt.y, mt.x + 30, 600).replace(/\D/g, '') : '',
+            admissao: dt.length === 3 ? ('0' + dt[0]).slice(-2) + '/' + ('0' + dt[1]).slice(-2) + '/' + dt[2] : '', lotacao: cg ? na(/^colegiado/, cg.y, cg.x + 40, 600).toUpperCase() : ''}; }
+        // pág. 3: banca (tabela NOME | LOTAÇÃO | TITULAÇÃO | DATA DE ADMISSÃO) e matrículas das assinaturas
+        var lot = it.filter(function(x){ return norm(x.s) === 'lotacao'; })[0], tit = it.filter(function(x){ return norm(x.s) === 'titulacao'; })[0], adm = lot && it.filter(function(x){ return /admissao/.test(norm(x.s)) && Math.abs(x.y - lot.y) < 5; })[0];
+        if(!lot || !tit || res.banca.length) return ler();
+        var par = it.filter(function(x){ return /^parecer/.test(norm(x.s)) && x.y < lot.y; }).sort(function(a, b){ return b.y - a.y; })[0], fundo = par ? par.y : lot.y - 120, linhas = {};
+        var xAdm = adm ? adm.x - 15 : 430;
+        it.forEach(function(x){ if(x.y >= lot.y - 3 || x.y <= fundo + 3) return; var k = Math.round(x.y / 6); (linhas[k] = linhas[k] || []).push(x); });
+        // linhas muito próximas (texto digitado um pouco acima/abaixo) entram juntas
+        var ks = Object.keys(linhas).map(Number).sort(function(a, b){ return b - a; }), grupos = [];
+        ks.forEach(function(k){ var g = grupos[grupos.length - 1]; if(g && g.k - k <= 1) { g.l = g.l.concat(linhas[k]); g.k = k; } else grupos.push({k: k, l: linhas[k].slice()}); });
+        grupos.forEach(function(g){ var l = g.l.sort(function(a, b){ return a.x - b.x; });
+          var nome = junta(l.filter(function(x){ return x.x < lot.x - 15; })), lt = junta(l.filter(function(x){ return x.x >= lot.x - 15 && x.x < tit.x - 8; }));
+          var ti = junta(l.filter(function(x){ return x.x >= tit.x - 8 && x.x < xAdm; })), da = (junta(l.filter(function(x){ return x.x >= xAdm; })).match(/\d{2}\/\d{2}\/\d{4}/) || [''])[0];
+          if(nome.split(' ').length >= 2 && !/^nome$/i.test(nome)) res.banca.push({nome: nome, lotacao: lt.toUpperCase(), titulacao: ti, admissao: da}); });
+        // assinaturas: as linhas "Matrícula:" antes da CHEFIA IMEDIATA, de cima para baixo, na mesma ordem da tabela
+        var chf = it.filter(function(x){ return /^chefia imediata/.test(norm(x.s)); })[0];
+        var mats = it.filter(function(x){ return /^matricula/.test(norm(x.s)) && x.y < fundo && (!chf || x.y > chf.y + 5); }).sort(function(a, b){ return b.y - a.y; })
+          .map(function(m){ return na(/^matricula/, m.y, m.x + 30, 600).replace(/\D/g, ''); });
+        if(mats.length === res.banca.length) res.banca.forEach(function(b, n){ if(/^\d{5,8}$/.test(mats[n])) b.siape = mats[n]; });
+        if(chf){ var mc = it.filter(function(x){ return /^matricula/.test(norm(x.s)) && Math.abs(x.y - chf.y) < 5; })[0];
+          var nc = na(/^chefia imediata|^:$|^matricula/, chf.y, chf.x + 60, mc ? mc.x - 2 : 420); if(nc.split(' ').length >= 2) res.chefia = {nome: nc, siape: mc ? na(/^matricula/, mc.y, mc.x + 30, 600).replace(/\D/g, '') : ''}; }
         return ler(); }); };
     return ler();
-  }).catch(function(){ return []; });
+  }).catch(function(){ return res; });
 }
+function bancaDoFormCCO(bytes){ return dadosDoFormCCO(bytes).then(function(d){ return d.banca; }); }
 // período da ata: o que a conferência escreveu no parecer (dd/mm já conferido) vence o da leitura da IA, que troca dia e mês
 function periodoAtaCCO(rel){ var m = String(rel.parecer || '').match(/(\d{2}\/\d{2}\/\d{4}) a (\d{2}\/\d{2}\/\d{4})/); return m ? m[1] + ' a ' + m[2] : (rel.periodo || ''); }
 function bytesArquivoCCO(a, arq){ return a.proprio ? drvBaixar(arq.id).then(function(b){ return b.bytes; }) : api('progCCOArquivo', {id: a.id, arquivoId: arq.id}).then(function(x){ return b64ParaBytes(x.dados); }); }
