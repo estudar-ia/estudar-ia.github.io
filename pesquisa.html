@@ -144,7 +144,7 @@ function carregar(){
 }
 function receber(d){
   S.d = d;
-  if(!projAtual()){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1]; S.atual = q && d.projetos.some(function(p){ return p.id === q; }) ? q : (d.projetos[0] || {}).id || ''; }
+  if(!projAtual()){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1]; var abertos = d.projetos.filter(function(p){ return !p.enc || p.enc.estado !== 'encerrado'; }); S.atual = q && d.projetos.some(function(p){ return p.id === q; }) ? q : (abertos[0] || d.projetos[0] || {}).id || ''; }
   desenhar();
 }
 
@@ -161,12 +161,19 @@ function desenhar(){
     ligarGerais(); return;
   }
   var p = projAtual(), dd = p.dados;
-  var lista = '<div class="pqLista"><div class="caixa"><h2>Seus projetos</h2>' + d.projetos.map(function(x){
-    return '<button class="pqProj' + (x.id === S.atual ? ' pqOn' : '') + '" data-proj="' + esc(x.id) + '"><b>' + esc(x.dados.titulo) + '</b><span class="pqTag">' + esc(x.dados.tipo) + '</span> <span class="aviso">· ' + x.dados.equipe.length + ' pessoa(s)</span></button>'; }).join('') +
-    '<button id="pqNovo" style="width:100%;margin-top:6px">+ Novo projeto</button></div></div>';
+  var encerrado = function(x){ return x.enc && x.enc.estado === 'encerrado'; }, ativos = d.projetos.filter(function(x){ return !encerrado(x); }), fechados = d.projetos.filter(encerrado);
+  var botaoProj = function(x){
+    return '<button class="pqProj' + (x.id === S.atual ? ' pqOn' : '') + '" data-proj="' + esc(x.id) + '"><b>' + esc(x.dados.titulo) + '</b><span class="pqTag">' + esc(x.dados.tipo) + '</span> <span class="aviso">· ' + x.dados.equipe.length + ' pessoa(s)</span></button>'; };
+  var lista = '<div class="pqLista"><div class="caixa"><h2>Em execução</h2>' + (ativos.length ? ativos.map(botaoProj).join('') : '<p class="aviso">Nenhum projeto em execução.</p>') +
+    '<button id="pqNovo" style="width:100%;margin-top:6px">+ Novo projeto</button>' +
+    (fechados.length ? '<details style="margin-top:10px"' + (encerrado(p) ? ' open' : '') + '><summary class="aviso">🏁 Projetos encerrados (' + fechados.length + ')</summary>' + fechados.map(botaoProj).join('') + '</details>' : '') + '</div></div>';
   var sel = '<div class="pqSelProj"><label class="rot">Projeto</label><select id="pqSelProj">' + d.projetos.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.atual ? ' selected' : '') + '>' + esc(x.dados.titulo) + ' (' + esc(x.dados.tipo) + ')</option>'; }).join('') + '<option value="__novo">+ Novo projeto</option></select></div>';
+  sel = sel.replace(/<option value="([^"]+)"( selected)?>/g, function(m, id, s){ var x = d.projetos.filter(function(y){ return y.id === id; })[0]; return x && encerrado(x) ? '<option value="' + id + '"' + (s || '') + '>🏁 ' : m; });
+  var en = p.enc || {estado: 'aberto'};
+  var faixaEnc = en.estado === 'confirmar' ? '<div class="caixa" style="border-color:#B26A00"><p><b>' + esc(en.porNome) + ' encerrou o projeto</b> em ' + esc(en.em) + '. Procede?</p><p class="aviso">Encerrar só tira o projeto da lista "em execução"; nada é apagado e dá para reabrir depois.</p><div class="pqBts"><button id="pqEncSim">Sim, encerrar</button><button class="secundario" id="pqEncNao">Não, reabrir para todos</button></div></div>'
+    : en.estado === 'encerrado' ? '<div class="caixa"><p>🏁 <b>Projeto encerrado</b> em ' + esc(en.em) + ' por ' + esc(en.porNome) + '. Continua tudo aqui (resultados, diário, pasta); ele só saiu da lista "em execução".</p><button class="secundario" id="pqReabrir">↩ Reabrir o projeto</button></div>' : '';
   var topo = '<div class="caixa"><h2 style="border:0;padding:0;margin-bottom:4px;text-transform:none;font-size:20px;letter-spacing:0;font-weight:400;color:var(--titulo)">' + esc(dd.titulo) + '</h2>' +
-    '<div class="aviso"><span class="pqTag">' + esc(dd.tipo) + '</span> ' + (dd.inicio || dd.fim ? 'de ' + (dataBr(dd.inicio) || '?') + ' a ' + (dataBr(dd.fim) || '?') + ' · ' : '') + '<button class="link" id="pqEditar">✏️ editar projeto e datas</button></div>' +
+    '<div class="aviso"><span class="pqTag">' + esc(dd.tipo) + '</span> ' + (dd.inicio || dd.fim ? 'de ' + (dataBr(dd.inicio) || '?') + ' a ' + (dataBr(dd.fim) || '?') + ' · ' : '') + '<button class="link" id="pqEditar">✏️ editar projeto e datas</button>' + (en.estado === 'aberto' ? ' · <button class="link" id="pqEncerrar">🏁 encerrar projeto</button>' : '') + '</div>' +
     '<div class="aviso" style="margin-top:4px">' + (p.pasta ? '<a class="link" href="' + esc(p.pasta) + '" target="_blank" rel="noopener">📁 Pasta do projeto no Google Drive</a> (planilha sempre em dia e fotos; a equipe vê)' : '') +
     (d.professor ? (p.pasta ? ' · ' : '') + '<span id="pqCopiaMsg">' + esc(msgCopia(p)) + '</span> <button class="link" id="pqCopiar">💾 copiar para o meu Drive</button>' : '') + '</div>' +
     '<div class="pqEquipe">' + dd.equipe.map(function(m){
@@ -175,7 +182,7 @@ function desenhar(){
         (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
     '<div class="pqAbas">' + [['res', '📊 Resultados'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']].map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
   var miolo = S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlLancar(p) + htmlPlanilha(p);
-  $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + miolo + '</div></div>';
+  $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
 }
 function analisesAtivas(p){ return (p.dados.analises || []).filter(function(a){ return !a.naoFara; }); }
@@ -325,6 +332,11 @@ function ligarProjeto(){
   var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
   document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); desenhar(); }; });
   ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
+  var encAcao = function(acao, b){ b.disabled = true; api('pesqEncerrar', {projetoId: S.atual, acao: acao}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); };
+  var be = $('pqEncerrar'); if(be) be.onclick = function(){
+    if(!confirm(S.d.professor ? 'Encerrar o projeto para toda a equipe? Ele sai da lista "em execução" (nada é apagado e dá para reabrir).' : 'Encerrar o projeto? Ele sai da sua lista "em execução" e a equipe recebe o pedido de confirmação. Se alguém disser não, ele reabre para todos.')) return;
+    encAcao('encerrar', be); };
+  [['pqEncSim', 'confirmar'], ['pqEncNao', 'recusar'], ['pqReabrir', 'reabrir']].forEach(function(x){ var b = $(x[0]); if(b) b.onclick = function(){ encAcao(x[1], b); }; });
   document.querySelectorAll('[data-hist]').forEach(function(b){ b.onclick = function(){ var id = b.getAttribute('data-hist'); S.histAberto[id] = !S.histAberto[id]; desenhar(); }; });
   document.querySelectorAll('[data-corrigir]').forEach(function(b){ b.onclick = function(){ S.corrigindo = b.getAttribute('data-corrigir'); desenhar(); $('pqLancar').scrollIntoView({block: 'start', behavior: 'smooth'}); }; });
   var cc = $('pqCancelarCor'); if(cc) cc.onclick = function(){ S.corrigindo = ''; desenhar(); };
