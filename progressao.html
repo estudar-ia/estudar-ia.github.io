@@ -1159,7 +1159,7 @@ function apiEst(acao, d){
 }
 // ---- CCO (sou membro) no Drive próprio ----
 var CCOA = null;
-var GERADO_CCO = /^(Relatório da CCO|ATA DA REUNIÃO|Formulário da CCO preenchido)/, CORRIGIDO_CCO = /^CORRIGIDO/i;
+var GERADO_CCO = /^(Relatório da CCO|ATA DA REUNIÃO|Formulário da CCO preenchido|Assinado por todos)/, CORRIGIDO_CCO = /^CORRIGIDO/i;
 function apiCCO(acao, d){
   d = d || {};
   var pr = (CCO && CCO.proprio) || (CCOA && CCOA.proprio);
@@ -2106,7 +2106,7 @@ function desenharCCOAval(a){
     '<div class="grade" style="margin-top:10px;grid-template-columns:minmax(120px,200px) auto;align-items:end"><div><label>Data da reunião</label><input id="ccoDataAta" value="' + esc(a.data) + '"></div><div><label>Na ata</label><select id="ccoGenero"><option value="">— escolha —</option><option' + ((a.relatorio || {}).genero === 'o docente' ? ' selected' : '') + '>o docente</option><option' + ((a.relatorio || {}).genero === 'a docente' ? ' selected' : '') + '>a docente</option></select></div><div><button type="button" id="btCcoAta">Gerar ata da CCO</button></div></div>' +
     a.arquivos.filter(function(f){ return f.gerado; }).map(function(f){ return '<div style="margin-top:6px"><a href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 ' + esc(f.nome) + '</a></div>'; }).join('') + '<div id="ccoAtaMsg" class="aviso"></div></div>';
   if(rel) h += htmlCorrCCO(a, rel) + htmlFormCCO(a, rel) + '<div class="caixa"><h2>6 · Conferência final</h2><p class="aviso" style="margin-top:0">Confere se está tudo pronto para os membros da CCO assinarem e para enviar à chefia imediata.</p>' +
-    '<div class="botoes"><button type="button" id="btCcoFinal">✅ Conferência final</button></div><div id="ccoFinalBox"></div></div>';
+    '<div class="botoes"><button type="button" id="btCcoFinal">✅ Conferência final</button></div><div id="ccoFinalBox"></div></div>' + htmlAssinadosCCO(a, rel);
   $('corpo').innerHTML = h; window.scrollTo(0, 0);
   $('ccoVoltar').addEventListener('click', abrirCCO);
   // contestar a avaliação da IA numa linha: a IA confere a justificativa nas regras; se procede, corrige e aprende
@@ -2348,7 +2348,26 @@ function conferenciaFinalCCO(a, rel){
     '<ol style="margin:4px 0;padding-left:20px"><li>Os 3 membros da CCO assinam o formulário de avaliação e a ata.</li><li>A chefia imediata escreve o parecer dela e assina o formulário; por último o docente assina.</li><li>Vão junto: o formulário, a ata e o processo do docente (protocolo, portaria, RAD e comprovantes corrigidos).</li></ol>' +
     envio.map(function(f){ return '<div><a href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 ' + esc(f.nome) + '</a></div>'; }).join('') + '<div class="aviso" style="margin-top:4px"><a href="' + esc(a.pastaUrl) + '" target="_blank" rel="noopener">📁 pasta da avaliação</a> (todos os arquivos)</div></div>';
 }
+// 16/12/2026: passo 7 · depois que todos assinaram (gov.br): guarda o formulário e a ata; a ata vira comprovante dos 3 membros da CCO
+function htmlAssinadosCCO(a, rel){
+  var s = rel.assinados || {}, arq = function(re){ return a.arquivos.filter(function(f){ return re.test(f.nome); })[0]; };
+  var linha = function(tipo, rot, re, extra){ var f = arq(re), i = s[tipo];
+    return '<div style="margin:8px 0"><b>' + rot + '</b> ' + (f ? '<a href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 ' + esc(f.nome) + '</a>' + (i ? ' <span class="aviso">enviado em ' + esc(i.em) + '</span>' : '') : '<span class="aviso">(ainda não enviado)</span>') +
+      (extra && i ? '<div class="' + (i.compartilhado ? 'ok' : 'aviso') + '" style="font-size:14px">' + extra(i) + '</div>' : '') +
+      '<div><label class="btn sec" style="margin:4px 0 0;display:inline-block;color:var(--navy);font-size:14px">📤 ' + (f ? 'Trocar' : 'Enviar') + ' o PDF assinado<input type="file" accept="application/pdf" class="oculto" data-ccoassin="' + tipo + '"></label></div></div>'; };
+  return '<div class="caixa"><h2>7 · Documentos assinados por todos</h2><p class="aviso" style="margin-top:0">Depois que os 3 membros da CCO, a chefia imediata e o docente assinarem: guarde aqui os PDFs finais. ' +
+    'O formulário assinado é o que vai para o processo no SUAP. A ata assinada vai para <b>📨 Documentos de outras pessoas em que você aparece</b> de cada membro da CCO, como comprovante de participação (Complementares: comissão com ato administrativo, 0,5 ponto).</p>' +
+    linha('formulario', 'Formulário de avaliação da CCO:', /^Assinado por todos — Formulário/) +
+    linha('ata', 'Ata da reunião da CCO:', /^Assinado por todos — Ata/, function(i){ return i.compartilhado ? '✓ Já está com os membros da CCO (' + esc((rel.membrosAta || []).join(', ')) + ')' : 'Não foi para os membros: confira se a ata foi gerada no passo 3 com os 3 nomes.'; }) +
+    '<div id="ccoAssinMsg" class="aviso"></div></div>';
+}
 function ligarPassosFinaisCCO(a, rel){
+  document.querySelectorAll('[data-ccoassin]').forEach(function(inp){ inp.addEventListener('change', function(){ var f = this.files[0], tipo = this.dataset.ccoassin, m = $('ccoAssinMsg'); if(!f) return;
+    if(!/pdf/i.test(f.type) && !/\.pdf$/i.test(f.name)){ m.innerHTML = '<span class="erro">Envie o PDF assinado.</span>'; return; }
+    if(tipo === 'ata' && !confirm('A ata assinada vai ficar com os membros da CCO (' + ((rel.membrosAta || []).join(', ') || 'os da ata gerada') + ') em "Documentos de outras pessoas em que você aparece", por 3 anos. Enviar?')) { this.value = ''; return; }
+    m.innerHTML = '<span class="giro"></span>Guardando…';
+    lerArquivo(f).then(function(b64){ return apiCCO('progCCOAssinados', {id: a.id, tipo: tipo, dados: b64}); }).then(function(r){ desenharCCOAval(r); var mm = $('ccoAssinMsg'); if(mm){ mm.innerHTML = '<span class="ok">✓ Guardado.</span>'; mm.scrollIntoView({block: 'center'}); } })
+      .catch(function(e){ m.innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; }); }); });
   var media = function(){ var o = notasFormCCO(); if($('ccoMedia')) $('ccoMedia').textContent = numBR(o.media, 2); };
   document.querySelectorAll('[data-ccocrit]').forEach(function(s){ s.addEventListener('change', media); }); media();
   $('ccoCorrArqs').addEventListener('change', function(){
