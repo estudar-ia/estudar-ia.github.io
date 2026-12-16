@@ -72,6 +72,7 @@
     .pqLinhaEd,.pqLinhaEq{grid-template-columns:1fr 1fr}
     .pqTabela{overflow-x:auto}
   }
+  .pqChat{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto}.pqMsg{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:8px 10px;align-self:flex-end;max-width:90%}.pqMsgIa{background:#EEF7F1;border-color:#b7dcc5;align-self:flex-start}.pqProp{border:1px dashed #0B6B3A;border-radius:8px;padding:6px 10px;margin-top:6px;background:#fff}
 </style>
 </head>
 <body>
@@ -180,8 +181,8 @@ function desenhar(){
       var ini = String(m.nome).split(/\s+/).filter(Boolean); ini = ((ini[0] || '?')[0] + (ini.length > 1 ? ini[ini.length - 1][0] : '')).toUpperCase();
       return '<span class="pqPessoa"><span class="pqIni' + (m.papel === 'aluno' ? ' pqAl' : '') + '">' + esc(ini) + '</span>' + esc(m.nome) + ' · ' + esc(m.papel) +
         (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
-    '<div class="pqAbas">' + [['res', '📊 Resultados'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']].map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
-  var miolo = S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
+    '<div class="pqAbas">' + [['res', '📊 Resultados'], ['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']].map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
+  var miolo = S.aba === 'chat' ? htmlChat(p) : S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
 }
@@ -314,6 +315,54 @@ function htmlGeral(p){
     htmlFerramentas(p) +
     '<div class="pqBts"><button class="secundario" id="pqEditar3">✏️ Editar projeto, datas, análises e equipe</button></div></div>';
 }
+/* ---------- 💬 Chat do projeto: cada pessoa vê o próprio; a IA lê o de todos. Mudança só com Aplicar (vai ao Diário) e dá para Desfazer ---------- */
+function achaAnPesq(dd, nome){ var n = semAcento(nome).trim(); return (dd.analises || []).filter(function(a){ return semAcento(a.nome).trim() === n; })[0] || (dd.analises || []).filter(function(a){ var b = semAcento(a.nome); return n && (b.indexOf(n) !== -1 || n.indexOf(b) !== -1); })[0]; }
+function aplicarMudancasPesq(dados, ops){
+  var d = JSON.parse(JSON.stringify(dados)), feitas = [], dt = function(s){ return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? s : ''; };
+  var dias = function(l){ return (l || []).map(function(x){ return Math.round(Number(x)); }).filter(function(x, i, v){ return isFinite(x) && x >= 0 && v.indexOf(x) === i; }).sort(function(a, b){ return a - b; }); };
+  (ops || []).forEach(function(o){ var a = o.analise ? achaAnPesq(d, o.analise) : null;
+    if(o.tipo === 'naoFara' && a && !a.naoFara){ a.naoFara = {motivo: String(o.motivo || '').slice(0, 300)}; feitas.push('"' + a.nome + '" não será feita' + (o.motivo ? ' (' + o.motivo + ')' : '')); }
+    else if(o.tipo === 'refazer' && a && a.naoFara){ a.naoFara = null; feitas.push('"' + a.nome + '" volta a ser feita'); }
+    else if(o.tipo === 'novaAnalise' && o.nome && !achaAnPesq(d, o.nome)){ d.analises.push({nome: String(o.nome).slice(0, 80), unidade: String(o.unidade || '').slice(0, 30), dias: dias(o.dias), reps: Math.max(1, Math.min(10, Math.round(Number(o.reps) || 3))), naoFara: null}); feitas.push('nova análise "' + o.nome + '"' + (dias(o.dias).length ? ' nos dias ' + dias(o.dias).join(', ') : '')); }
+    else if(o.tipo === 'diasAnalise' && a && dias(o.dias).length){ a.dias = dias(o.dias); feitas.push('"' + a.nome + '" nos dias ' + a.dias.join(', ')); }
+    else if(o.tipo === 'repsAnalise' && a && Number(o.reps) >= 1){ a.reps = Math.min(10, Math.round(Number(o.reps))); feitas.push('"' + a.nome + '" com ' + a.reps + ' repetições'); }
+    else if(o.tipo === 'datasProjeto' && (dt(o.inicio) || dt(o.fim))){ if(dt(o.inicio)) d.inicio = o.inicio; if(dt(o.fim)) d.fim = o.fim; feitas.push('projeto de ' + dataBr(d.inicio) + ' a ' + dataBr(d.fim)); }
+    else if(o.tipo === 'novoLote' && o.nome){ d.lotes.push({nome: String(o.nome).slice(0, 60), data: dt(o.data)}); feitas.push('novo lote "' + o.nome + '"' + (dt(o.data) ? ' produzido em ' + dataBr(o.data) : '')); }
+    else if(o.tipo === 'dataLote' && o.nome && dt(o.data)){ var l = d.lotes.filter(function(x){ return semAcento(x.nome) === semAcento(o.nome); })[0]; if(l){ l.data = o.data; feitas.push('"' + l.nome + '" produzido em ' + dataBr(o.data)); } }
+    else if(o.tipo === 'novoTratamento' && o.nome && d.tratamentos.indexOf(o.nome) === -1){ d.tratamentos.push(String(o.nome).slice(0, 80)); feitas.push('novo tratamento "' + o.nome + '"'); }
+  });
+  return {dados: d, feitas: feitas};
+}
+function htmlChat(p){
+  var chat = p.chat || [], apl = {}; try{ apl = JSON.parse(localStorage.getItem('pesq_chat_apl') || '{}'); }catch(e){}
+  var msgs = chat.map(function(c){
+    var prop = '';
+    if(c.quem === 'ia' && c.mudancas && c.mudancas.length){
+      var t = aplicarMudancasPesq(p.dados, c.mudancas).feitas;
+      prop = apl[c.id] ? '<div class="aviso">' + (apl[c.id] === 'ok' ? '✓ aplicado' : 'ignorado') + '</div>' : t.length ? '<div class="pqProp"><b>Proposta de mudança:</b><ul>' + t.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><div class="pqBts"><button class="mini" data-aplicar="' + esc(c.id) + '">Aplicar</button><button class="mini secundario" data-ignorar="' + esc(c.id) + '">Ignorar</button></div></div>' : '';
+    }
+    return '<div class="pqMsg' + (c.quem === 'ia' ? ' pqMsgIa' : '') + '"><div class="aviso">' + (c.quem === 'ia' ? '🤖 IA' : 'Você') + ' · ' + esc(c.em) + '</div>' + esc(c.texto).replace(/\n/g, '<br>') + prop + '</div>';
+  }).join('');
+  return '<div class="caixa"><h2>💬 Chat do projeto</h2><p class="aviso">Só você vê esta conversa. A IA lê o projeto, os resultados, o diário e o que a equipe escreve no chat. Pedidos de mudança ("a análise de cor não vai ser feita", "mudar o fim do projeto") viram proposta: só valem quando você clica <b>Aplicar</b>, vão para o Diário e dá para desfazer.</p>' +
+    (function(){ var r = chat.filter(function(c){ return c.resumo; }).pop(); return r ? '<details style="margin-bottom:8px"><summary><b>📝 Resumo da conversa</b> <span class="aviso">atualizado pela IA a cada resposta</span></summary><div class="pqProp">' + esc(r.resumo).replace(/\n/g, '<br>') + '</div></details>' : ''; })() +
+    (S.desfazer && S.desfazer.id === p.id ? '<div class="pqProp">Mudança aplicada. <button class="mini secundario" id="pqDesfazer">↩ Desfazer</button></div>' : '') +
+    '<div class="pqChat" id="pqChat">' + (msgs || '<p class="aviso">Pergunte, por exemplo: "como estão os resultados de acidez?", "o que falta coletar?", "a análise sensorial não será feita por falta de provadores".</p>') + '</div>' +
+    '<textarea id="pqChatTxt" rows="3" placeholder="Escreva para a IA do projeto…" style="width:100%;margin-top:8px"></textarea><div class="pqBts"><button id="pqChatEnviar">Enviar</button><span class="aviso" id="pqChatMsg"></span></div></div>';
+}
+function ligarChat(){
+  var p = projAtual(); if(!p) return;
+  var b = $('pqChatEnviar'); if(b) b.onclick = function(){ var t = $('pqChatTxt').value.trim(); if(!t) return; b.disabled = true; $('pqChatMsg').textContent = 'pensando…';
+    api('pesqChat', {projetoId: p.id, texto: t}).then(function(r){ p.chat = r.chat; desenhar(); if(r.reserva) erroGeral('Usando a chave da plataforma (limite diário). Cadastre a sua chave do Gemini para não depender dela.'); var c = $('pqChat'); if(c) c.scrollTop = c.scrollHeight; })
+      .catch(function(e){ b.disabled = false; $('pqChatMsg').textContent = ''; erroGeral(e.message); }); };
+  var c = $('pqChat'); if(c) c.scrollTop = c.scrollHeight;
+  var marca = function(id, v){ var apl = {}; try{ apl = JSON.parse(localStorage.getItem('pesq_chat_apl') || '{}'); }catch(e){} apl[id] = v; localStorage.setItem('pesq_chat_apl', JSON.stringify(apl)); };
+  document.querySelectorAll('[data-ignorar]').forEach(function(x){ x.onclick = function(){ marca(x.getAttribute('data-ignorar'), 'nao'); desenhar(); }; });
+  document.querySelectorAll('[data-aplicar]').forEach(function(x){ x.onclick = function(){
+    var id = x.getAttribute('data-aplicar'), msg = (p.chat || []).filter(function(m){ return m.id === id; })[0]; if(!msg) return;
+    var antes = JSON.parse(JSON.stringify(p.dados)), novo = aplicarMudancasPesq(p.dados, msg.mudancas).dados; novo.id = p.id; x.disabled = true;
+    api('pesqSalvar', {projeto: novo}).then(function(d){ marca(id, 'ok'); antes.id = p.id; S.desfazer = {id: p.id, dados: antes}; S.aba = 'chat'; receber(d); }).catch(function(e){ x.disabled = false; erroGeral(e.message); }); }; });
+  var u = $('pqDesfazer'); if(u) u.onclick = function(){ u.disabled = true; api('pesqSalvar', {projeto: S.desfazer.dados}).then(function(d){ S.desfazer = null; receber(d); }).catch(function(e){ u.disabled = false; erroGeral(e.message); }); };
+}
 function htmlDiario(p){
   return '<div class="caixa"><h2>🗂 Diário do projeto</h2>' + (p.diario.length ? '<ul class="pqDiario">' + p.diario.map(function(x){ return '<li><b>' + esc(x.em) + '</b> · ' + esc(x.por) + ' ' + esc(x.texto) + '</li>'; }).join('') + '</ul>' : '<p class="aviso">Nada ainda.</p>') + '</div>';
 }
@@ -410,6 +459,7 @@ function ligarProjeto(){
   var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
   var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenhar(); };
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
+  ligarChat();
   document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); desenhar(); }; });
   ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
   var encAcao = function(acao, b){ b.disabled = true; api('pesqEncerrar', {projetoId: S.atual, acao: acao}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); };
