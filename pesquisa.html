@@ -167,6 +167,8 @@ function desenhar(){
   var sel = '<div class="pqSelProj"><label class="rot">Projeto</label><select id="pqSelProj">' + d.projetos.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.atual ? ' selected' : '') + '>' + esc(x.dados.titulo) + ' (' + esc(x.dados.tipo) + ')</option>'; }).join('') + '<option value="__novo">+ Novo projeto</option></select></div>';
   var topo = '<div class="caixa"><h2 style="border:0;padding:0;margin-bottom:4px;text-transform:none;font-size:20px;letter-spacing:0;font-weight:400;color:var(--titulo)">' + esc(dd.titulo) + '</h2>' +
     '<div class="aviso"><span class="pqTag">' + esc(dd.tipo) + '</span> ' + (dd.inicio || dd.fim ? 'de ' + (dataBr(dd.inicio) || '?') + ' a ' + (dataBr(dd.fim) || '?') + ' · ' : '') + '<button class="link" id="pqEditar">✏️ editar projeto e datas</button></div>' +
+    '<div class="aviso" style="margin-top:4px">' + (p.pasta ? '<a class="link" href="' + esc(p.pasta) + '" target="_blank" rel="noopener">📁 Pasta do projeto no Google Drive</a> (planilha sempre em dia e fotos; a equipe vê)' : '') +
+    (d.professor ? (p.pasta ? ' · ' : '') + '<span id="pqCopiaMsg">' + esc(msgCopia(p)) + '</span> <button class="link" id="pqCopiar">💾 copiar para o meu Drive</button>' : '') + '</div>' +
     '<div class="pqEquipe">' + dd.equipe.map(function(m){
       var ini = String(m.nome).split(/\s+/).filter(Boolean); ini = ((ini[0] || '?')[0] + (ini.length > 1 ? ini[ini.length - 1][0] : '')).toUpperCase();
       return '<span class="pqPessoa"><span class="pqIni' + (m.papel === 'aluno' ? ' pqAl' : '') + '">' + esc(ini) + '</span>' + esc(m.nome) + ' · ' + esc(m.papel) +
@@ -208,7 +210,7 @@ function htmlPlanilha(p){
     var hist = S.histAberto[r.id] ? '<tr><td colspan="7" style="background:#fafcfb"><b>Histórico</b>' + r.historico.map(function(h){ return '<div class="aviso">' + esc(h.em) + ' · ' + esc(h.por) + ': ' + esc((h.dados.reps || []).map(function(v){ return num(v); }).join(' · ')) + (h.dados.dia != null ? ' (dia ' + h.dados.dia + ')' : '') + '</div>'; }).join('') + '</td></tr>' : '';
     return '<tr><td>' + esc(x.analiseNome) + (x.unidade ? ' <span class="aviso">(' + esc(x.unidade) + ')</span>' : '') + '</td><td class="pqNum">' + (x.dia != null ? x.dia : '—') + '</td><td>' + esc(x.tratamento || '') + (x.lote ? '<br><span class="aviso">' + esc(x.lote) + '</span>' : '') + '</td>' +
       '<td class="pqNum' + (alto ? ' pqFora' : '') + '">' + num(e.media) + (e.dp != null ? ' ± ' + num(e.dp) : '') + (alto ? ' ⚠' : '') + '<br><span class="aviso">' + esc((x.reps || []).map(function(v){ return num(v); }).join(' · ')) + '</span></td>' +
-      '<td>' + esc(r.porNome) + '<br><span class="aviso">' + esc(r.em) + '</span></td><td>' + (r.historico.length ? '<button class="link" data-hist="' + esc(r.id) + '">✎ ' + r.historico.length + '</button>' : '') + '</td><td><button class="link" data-corrigir="' + esc(r.id) + '">corrigir</button></td></tr>' + hist;
+      '<td>' + esc(r.porNome) + '<br><span class="aviso">' + esc(r.em) + '</span>' + (x.fotoId ? '<br><a class="link" href="https://drive.google.com/file/d/' + esc(x.fotoId) + '/view" target="_blank" rel="noopener">📷 foto</a>' : '') + '</td><td>' + (r.historico.length ? '<button class="link" data-hist="' + esc(r.id) + '">✎ ' + r.historico.length + '</button>' : '') + '</td><td><button class="link" data-corrigir="' + esc(r.id) + '">corrigir</button></td></tr>' + hist;
   }).join('');
   return '<div class="caixa"><h2>📋 Planilha do projeto <span class="aviso" style="text-transform:none;letter-spacing:0;font-weight:normal">· ' + rs.length + ' registro(s)</span></h2><div class="pqTabela"><table><tr><th>Análise</th><th>Dia</th><th>Tratamento</th><th>Média ± DP</th><th>Quem</th><th></th><th></th></tr>' + linhas + '</table></div>' +
     (alertas.length ? '<div class="pqAlerta">⚠ ' + alertas.join('<br>⚠ ') + '</div>' : '') +
@@ -360,8 +362,8 @@ function ligarProjeto(){
 function ligarFoto(p){
   var inp = $('pqFoto'); if(!inp) return;
   inp.onchange = function(){ var f = this.files[0]; if(!f) return; $('pqMsgFoto').innerHTML = 'A IA está lendo a foto… (pode levar até 1 minuto)'; $('pqConfFoto').innerHTML = '';
-    lerArquivo(f, 1800).then(function(b64){ return api('pesqLerFoto', {projetoId: p.id, base64: b64, mime: 'image/jpeg'}); })
-      .then(function(r){ if(!r.legivel || !r.itens.length){ $('pqMsgFoto').innerHTML = '<span class="pqFora">Não achei resultados na foto' + (r.observacao ? ': ' + esc(r.observacao) : '.') + ' Tente outra foto ou digite.</span>'; return; }
+    lerArquivo(f, 1800).then(function(b64){ ULTIMA_FOTO = b64; return api('pesqLerFoto', {projetoId: p.id, base64: b64, mime: 'image/jpeg'}); })
+      .then(function(r){ r.fotoB64 = ULTIMA_FOTO; if(!r.legivel || !r.itens.length){ $('pqMsgFoto').innerHTML = '<span class="pqFora">Não achei resultados na foto' + (r.observacao ? ': ' + esc(r.observacao) : '.') + ' Tente outra foto ou digite.</span>'; return; }
         $('pqMsgFoto').innerHTML = '<span style="color:var(--verde)">✓ Foto lida.</span>' + (r.reserva ? ' <span class="aviso">(usou a chave da plataforma)</span>' : ''); mostrarConfFoto(p, r); })
       .catch(function(x){ $('pqMsgFoto').innerHTML = '<span class="pqFora">' + esc(x.message) + '</span>'; });
   };
@@ -390,13 +392,14 @@ function mostrarConfFoto(p, r){
       lista.push({projetoId: p.id, analise: g('an'), tratamento: g('tr'), lote: g('lo'), dataAnalise: data, dia: '', reps: reps, obs: 'lido de foto do caderno'}); });
     if(erro){ msg.innerHTML = '<span class="pqFora">' + esc(erro) + '</span>'; return; }
     bt.disabled = true; msg.textContent = 'Gravando…'; var ultimo = null;
-    lista.reduce(function(pr, x){ return pr.then(function(){ return api('pesqLancar', x).then(function(d){ ultimo = d; }); }); }, Promise.resolve())
+    var fotoId = '';
+    lista.reduce(function(pr, x){ return pr.then(function(){ if(fotoId) x.fotoId = fotoId; else x.foto = r.fotoB64; return api('pesqLancar', x).then(function(d){ ultimo = d; fotoId = d.lancado && d.lancado.fotoId || fotoId; }); }); }, Promise.resolve())
       .then(function(){ receber(ultimo); var m = $('pqMsgLanc'); if(m) m.innerHTML = '<div class="pqAlerta" style="background:#e8f5ec;border-color:#b9dcc6;color:var(--verde)">✓ ' + lista.length + ' resultado(s) da foto gravado(s). Estão na planilha abaixo.</div>'; })
       .catch(function(x){ bt.disabled = false; msg.innerHTML = '<span class="pqFora">' + esc(x.message) + (ultimo ? ' (os anteriores já foram gravados)' : '') + '</span>'; if(ultimo) receber(ultimo); });
   };
 }
-function baixarCsv(){
-  var p = projAtual(), q = function(s){ return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }, n = function(v){ return v == null || !isFinite(v) ? '' : String(Math.round(v * 10000) / 10000).replace('.', ','); };
+function csvTexto(p){
+  var q = function(s){ return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }, n = function(v){ return v == null || !isFinite(v) ? '' : String(Math.round(v * 10000) / 10000).replace('.', ','); };
   var max = Math.max.apply(null, p.resultados.map(function(r){ return (r.dados.reps || []).length; }).concat([1]));
   var cab = ['Análise', 'Unidade', 'Tratamento', 'Lote', 'Data da análise', 'Dia', 'Média', 'Desvio padrão', 'CV (%)'];
   for(var i = 1; i <= max; i++) cab.push('Rep ' + i);
@@ -404,12 +407,63 @@ function baixarCsv(){
   var linhas = p.resultados.map(function(r){ var x = r.dados, e = estat(x.reps || []);
     var l = [q(x.analiseNome), q(x.unidade), q(x.tratamento), q(x.lote), q(dataBr(x.dataAnalise)), x.dia == null ? '' : x.dia, n(e.media), n(e.dp), n(e.cv)];
     for(var k = 0; k < max; k++) l.push(n((x.reps || [])[k])); l.push(q(r.porNome), q(r.em), q(x.obs)); return l.join(';'); });
-  var blob = new Blob(['﻿' + [cab.map(q).join(';')].concat(linhas).join('\r\n')], {type: 'text/csv;charset=utf-8'});
+  return [cab.map(q).join(';')].concat(linhas).join('\r\n');
+}
+function baixarCsv(){
+  var p = projAtual();
+  var blob = new Blob(['\ufeff' + csvTexto(p)], {type: 'text/csv;charset=utf-8'});
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Pesquisa - ' + p.dados.titulo.replace(/[\\/:*?"<>|]/g, '').slice(0, 80) + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
+/* ---------- cópia no Google Drive do docente (16/12/2026): Aula por IA › Pesquisa › projeto. O navegador grava (escopo drive.file: só arquivos que esta página criou) ---------- */
+var ULTIMA_FOTO = '';
+var GDRV = {cliente: '1032500948433-kavbmg0kj85ht9d911nr0iloliru3qk6.apps.googleusercontent.com', token: null, expira: 0, tc: null, pastas: {}};
+function carregarGis(){ return window.google && google.accounts && google.accounts.oauth2 ? Promise.resolve() : new Promise(function(ok, falha){ var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok; s.onerror = function(){ falha(new Error('Não deu para falar com o Google.')); }; document.head.appendChild(s); }); }
+function tokenDrive(){
+  if(GDRV.token && Date.now() < GDRV.expira - 60000) return Promise.resolve(GDRV.token);
+  return carregarGis().then(function(){ return new Promise(function(ok, falha){
+    if(!GDRV.tc) GDRV.tc = google.accounts.oauth2.initTokenClient({client_id: GDRV.cliente, scope: 'https://www.googleapis.com/auth/drive.file', callback: function(){}});
+    GDRV.tc.callback = function(r){ if(r.error) return falha(new Error('Google Drive: ' + r.error)); GDRV.token = r.access_token; GDRV.expira = Date.now() + (Number(r.expires_in) || 3600) * 1000; ok(GDRV.token); };
+    GDRV.tc.error_callback = function(e){ falha(new Error(e && e.type === 'popup_closed' ? 'Você fechou a janela do Google antes de autorizar.' : 'O navegador bloqueou a janela do Google: permita pop-ups para este site e tente de novo.')); };
+    GDRV.tc.requestAccessToken({prompt: ''});
+  }); });
+}
+function drv(caminho, opts){ opts = opts || {};
+  return tokenDrive().then(function(tk){ var hd = Object.assign({Authorization: 'Bearer ' + tk}, opts.headers || {}); return fetch('https://www.googleapis.com/' + caminho, Object.assign({}, opts, {headers: hd})); })
+    .then(function(r){ if(r.status === 401) GDRV.token = null; if(!r.ok) return r.text().then(function(x){ throw new Error('Google Drive (' + r.status + '): ' + x.slice(0, 160)); }); return r; }); }
+function aspas(x){ return String(x).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+function drvPasta(nome, pai){
+  var k = pai + '/' + nome; if(GDRV.pastas[k]) return Promise.resolve(GDRV.pastas[k]);
+  var q = "name='" + aspas(nome) + "' and mimeType='application/vnd.google-apps.folder' and '" + pai + "' in parents and trashed=false";
+  return drv('drive/v3/files?fields=files(id)&q=' + encodeURIComponent(q)).then(function(r){ return r.json(); }).then(function(j){
+    if(j.files && j.files.length) return j.files[0];
+    return drv('drive/v3/files?fields=id', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: nome, mimeType: 'application/vnd.google-apps.folder', parents: [pai]})}).then(function(r){ return r.json(); });
+  }).then(function(f){ GDRV.pastas[k] = f; return f; }); }
+function assinaturaPesq(p){ return p.resultados.length + ':' + p.resultados.map(function(r){ return r.historico.length; }).join('') + ':' + p.dados.titulo; }
+function msgCopia(p){ var c = null; try{ c = JSON.parse(localStorage.getItem('pesq_copia_' + p.id) || 'null'); }catch(e){}
+  return !c ? 'sem cópia no seu Drive ainda' : c.ass === assinaturaPesq(p) ? 'cópia no seu Drive em dia (' + c.em + ')' : 'cópia no seu Drive de ' + c.em + ' (há novidades)'; }
+function copiarDrive(p){
+  var c = null; try{ c = JSON.parse(localStorage.getItem('pesq_copia_' + p.id) || 'null'); }catch(e){}
+  var csv = new Blob(['\ufeff' + csvTexto(p)], {type: 'text/csv'}), nome = 'Planilha — ' + p.dados.titulo.slice(0, 100);
+  var criar = function(){ return drvPasta('Aula por IA', 'root').then(function(a){ return drvPasta('Pesquisa', a.id); }).then(function(b){ return drvPasta(p.dados.titulo.replace(/[\\/]/g, '-').slice(0, 100), b.id); }).then(function(pasta){
+    var fd = new FormData(); fd.append('metadata', new Blob([JSON.stringify({name: nome, parents: [pasta.id], mimeType: 'application/vnd.google-apps.spreadsheet'})], {type: 'application/json'})); fd.append('file', csv);
+    return drv('upload/drive/v3/files?uploadType=multipart&fields=id', {method: 'POST', body: fd}).then(function(r){ return r.json(); }); }); };
+  var feito = c && c.id ? drv('upload/drive/v3/files/' + c.id + '?uploadType=media&fields=id', {method: 'PATCH', headers: {'Content-Type': 'text/csv'}, body: csv}).then(function(r){ return r.json(); }).catch(criar) : criar();
+  return feito.then(function(f){ var agora = new Date(), em = agora.toLocaleDateString('pt-BR') + ' ' + agora.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
+    localStorage.setItem('pesq_copia_' + p.id, JSON.stringify({id: f.id, ass: assinaturaPesq(p), em: em})); localStorage.setItem('pesq_drive', '1'); return em; });
+}
+// docente que já copiou uma vez: ao clicar na página (o Google só abre a autorização num clique), a cópia se atualiza sozinha se houver novidades
+document.addEventListener('click', function(e){
+  var p = projAtual(); if(!p || !S.d || !S.d.professor || S.copiando) return;
+  var manual = e.target && e.target.id === 'pqCopiar', c = null; try{ c = JSON.parse(localStorage.getItem('pesq_copia_' + p.id) || 'null'); }catch(x){}
+  if(!manual && (localStorage.getItem('pesq_drive') !== '1' || (c && c.ass === assinaturaPesq(p)))) return;
+  S.copiando = true; var m = $('pqCopiaMsg'); if(m) m.textContent = 'copiando para o seu Drive…';
+  copiarDrive(p).then(function(){ var mm = $('pqCopiaMsg'); if(mm) mm.textContent = msgCopia(p); })
+    .catch(function(x){ var mm = $('pqCopiaMsg'); if(mm) mm.innerHTML = '<span class="pqFora">' + esc(x.message) + '</span>'; })
+    .then(function(){ S.copiando = false; });
+});
 carregar();
 </script>
-<script src="cabecalho.js?v=9"></script>
+<script src="cabecalho.js?v=10"></script>
 <script src="avisos.js?v=13"></script>
 <script src="ajudar.js?v=19"></script>
 </body></html>
