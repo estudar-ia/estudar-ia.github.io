@@ -472,7 +472,7 @@ function htmlEditor(){
       '<label class="pqNao"><input type="checkbox" data-f="nao"' + (a.naoFara ? ' checked' : '') + '> não será feita' + (a.naoFara ? '<input type="text" data-f="motivo" placeholder="motivo" value="' + esc(a.naoFara.motivo || '') + '">' : '') + '</label></div>';
   };
   return '<div class="caixa"><h2>' + (e.id ? '✏️ Editar projeto' : '+ Novo projeto') + '</h2>' +
-    '<div class="pqBts" style="margin:0 0 12px"><label class="pqArq">📄 Ler o projeto (PDF ou Word)<input type="file" id="pqArqProj" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label><span class="aviso" id="pqMsgProj">A IA preenche título, equipe, tratamentos e análises com os dias de coleta. Você confere e salva.</span></div>' +
+    '<div class="pqBts" style="margin:0 0 12px"><button class="secundario" type="button" id="pqPuxarPF">🎤 Puxar do Projeto Final</button><label class="pqArq">📄 Ler o projeto (PDF ou Word)<input type="file" id="pqArqProj" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label><span class="aviso" id="pqMsgProj">A IA preenche título, equipe, tratamentos e análises com os dias de coleta. Você confere e salva.</span></div>' +
     '<div class="pqCampos"><div style="grid-column:1/-1"><label class="rot" for="pqTit">Título</label><input id="pqTit" maxlength="300" value="' + esc(e.titulo || '') + '"></div>' +
     '<div><label class="rot" for="pqTipo">Tipo</label><select id="pqTipo">' + tipos.map(function(t){ return '<option' + (t === e.tipo ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
     '<div><label class="rot" for="pqIni">Início</label><input type="date" id="pqIni" value="' + esc(e.inicio || '') + '"></div><div><label class="rot" for="pqFim">Fim previsto</label><input type="date" id="pqFim" value="' + esc(e.fim || '') + '"></div></div>' +
@@ -509,6 +509,18 @@ function ligarEditor(){
   document.querySelectorAll('[data-tiraeq]').forEach(function(b){ b.onclick = function(){ lerEditor(); e.equipe.splice(Number(b.getAttribute('data-tiraeq')), 1); desenhar(); }; });
   document.querySelectorAll('[data-f=nao]').forEach(function(c){ c.onchange = redesenha; });
   $('pqCancelarEd').onclick = function(){ S.editando = null; desenhar(); };
+  $('pqPuxarPF').onclick = function(){ var b = this, m = $('pqMsgProj'); b.disabled = true; m.textContent = 'procurando os seus grupos de Projeto Final…';
+    api('pesqGruposPF').then(function(r){ b.disabled = false;
+      if(!r.grupos.length){ m.textContent = 'Não achei grupo de Projeto Final com o seu nome.'; return; }
+      m.innerHTML = '<b>Escolha o grupo:</b>' + r.grupos.map(function(g, i){ return '<div><button class="link" data-pfg="' + i + '">' + esc(g.titulo || '(sem título)') + '</button> <span class="aviso">' + esc(g.alunos.join(', ')) + (g.orientador ? ' · orientador(a): ' + esc(g.orientador) : '') + (g.semestre ? ' · ' + esc(g.semestre) : '') + '</span></div>'; }).join('');
+      document.querySelectorAll('[data-pfg]').forEach(function(x){ x.onclick = function(){ var g = r.grupos[+x.getAttribute('data-pfg')]; lerEditor();
+        if(!e.titulo) e.titulo = g.titulo; e.tipo = 'TCC';
+        var tem = function(n){ return e.equipe.some(function(q){ return semAcento(q.nome).trim() === semAcento(n).trim(); }); };
+        g.alunos.forEach(function(n){ if(!tem(n)) e.equipe.push({nome: n, papel: 'aluno', email: ''}); });
+        if(g.orientador && !tem(g.orientador)) e.equipe.push({nome: g.orientador, papel: 'orientador', email: ''});
+        g.coorientadores.forEach(function(n){ if(!tem(n)) e.equipe.push({nome: n, papel: 'coorientador', email: ''}); });
+        e.equipe = e.equipe.filter(function(q){ return q.nome; }); desenhar(); $('pqMsgProj').textContent = 'Título e equipe trazidos do Projeto Final. Confira os e-mails e clique em Salvar projeto.'; }; });
+    }).catch(function(x){ b.disabled = false; m.textContent = ''; erroGeral(x.message); }); };
   $('pqArqProj').onchange = function(){ var f = this.files[0]; if(!f) return; var m = $('pqMsgProj'); m.innerHTML = 'A IA está lendo o projeto… (pode levar até 1 minuto)';
     lerArquivo(f).then(function(b64){ return api('pesqLerProjeto', {base64: b64, mime: f.type || (/\.docx$/i.test(f.name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : ''), nome: f.name}); })
       .then(function(r){ if(!r.legivel){ $('pqMsgProj').innerHTML = '<span class="pqFora">Não consegui ler como projeto' + (r.observacao ? ': ' + esc(r.observacao) : '.') + '</span>'; return; }
