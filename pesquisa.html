@@ -181,7 +181,7 @@ function desenhar(){
       return '<span class="pqPessoa"><span class="pqIni' + (m.papel === 'aluno' ? ' pqAl' : '') + '">' + esc(ini) + '</span>' + esc(m.nome) + ' · ' + esc(m.papel) +
         (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
     '<div class="pqAbas">' + [['res', '📊 Resultados'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']].map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
-  var miolo = S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlLancar(p) + htmlPlanilha(p);
+  var miolo = S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
 }
@@ -222,6 +222,33 @@ function htmlPlanilha(p){
   return '<div class="caixa"><h2>📋 Planilha do projeto <span class="aviso" style="text-transform:none;letter-spacing:0;font-weight:normal">· ' + rs.length + ' registro(s)</span></h2><div class="pqTabela"><table><tr><th>Análise</th><th>Dia</th><th>Tratamento</th><th>Média ± DP</th><th>Quem</th><th></th><th></th></tr>' + linhas + '</table></div>' +
     (alertas.length ? '<div class="pqAlerta">⚠ ' + alertas.join('<br>⚠ ') + '</div>' : '') +
     '<p class="aviso" style="margin:8px 0 0">DP = desvio padrão amostral (n − 1). ✎ = valor corrigido; clique para ver o histórico. Nada é apagado.</p><div class="pqBts"><button class="secundario mini" id="pqCsv">⬇ Baixar planilha (Excel/CSV)</button></div></div>';
+}
+/* 📅 coletas: data da produção do lote + dia da análise. Aparece aberto na véspera e no dia; pendentes dos últimos 3 dias também. Análise "não será feita" não entra. */
+function coletasPesq(p, hoje){
+  var dd = p.dados, feitos = {}, lista = [];
+  if(p.enc && p.enc.estado !== 'aberto') return lista;
+  hoje = hoje || new Date(); hoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  p.resultados.forEach(function(r){ feitos[r.dados.analise + '|' + (r.dados.lote || '') + '|' + r.dados.dia] = true; });
+  (dd.lotes || []).forEach(function(l){
+    var x = String(l.data || '').split('-'); if(x.length !== 3) return;
+    (dd.analises || []).forEach(function(a){ if(a.naoFara) return;
+      (a.dias || []).forEach(function(n){
+        var dt = new Date(+x[0], +x[1] - 1, +x[2] + n), dif = Math.round((dt - hoje) / 86400000);
+        if(dif < -3 || dif > 7) return;
+        var feito = feitos[a.id + '|' + l.nome + '|' + n] || (dd.lotes.length === 1 && feitos[a.id + '||' + n]);
+        if(feito) return;
+        lista.push({dif: dif, quando: dif === 0 ? 'hoje' : dif === 1 ? 'amanhã' : dif < 0 ? 'atrasada ' + (-dif) + ' dia(s)' : 'em ' + dif + ' dias', data: dt.toLocaleDateString('pt-BR'), analise: a.nome, lote: l.nome, dia: n});
+      });
+    });
+  });
+  return lista.sort(function(a, b){ return a.dif - b.dif; });
+}
+function htmlColetas(p){
+  var l = coletasPesq(p); if(!l.length) return '';
+  var urg = l.some(function(c){ return c.dif <= 1; });
+  return '<div class="caixa"' + (urg ? ' style="border-color:#B26A00"' : '') + '><details' + (urg ? ' open' : '') + '><summary><b>📅 Próximas coletas (' + l.length + ')</b>' + (urg ? ' · tem coleta hoje ou amanhã' : '') + '</summary>' +
+    '<table><tr><th>Quando</th><th>Análise</th><th>Lote</th><th>Dia</th></tr>' + l.map(function(c){ return '<tr><td' + (c.dif <= 1 ? ' style="font-weight:700"' : '') + '>' + esc(c.quando) + '<br><span class="aviso">' + esc(c.data) + '</span></td><td>' + esc(c.analise) + '</td><td>' + esc(c.lote) + '</td><td>' + c.dia + '</td></tr>'; }).join('') + '</table>' +
+    '<p class="aviso">Calculado pela data de produção do lote + o dia da análise. Some daqui quando o resultado é lançado; análise marcada como "não será feita" não aparece.</p></details></div>';
 }
 function htmlGeral(p){
   var dd = p.dados, feitos = {};
