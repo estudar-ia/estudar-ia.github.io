@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🔬 Pesquisa — Aula por IA</title>
+<style>
+  /* 🔬 Pesquisa (16/12/2026): o visual do Aula por IA, com o verde no lugar do azul (marca que é outra função) */
+  :root{--menu:#0B6B3A;--azul:#14884B;--titulo:#128045;--navy:#0B3A24;--bloco:#EDF5EF;--ambar:#F5C518;--cinza:#566B5E;--linha:#D3E2D8;
+    --verde:#1a7a3c;--vermelho:#b3261e;--ocre:#8a6100;--tinta-fraca:#46604F;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;--sombra:4px 5px 0 rgba(11,58,36,.13)}
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;color:var(--navy);background:#fff;font-size:14.5px;line-height:1.55}
+  .wrap{max-width:1040px;margin:0 auto}
+  .oculto{display:none!important}
+  .cabecalho{background:var(--bloco);border-top:4px solid var(--menu);padding:20px 24px;margin-bottom:18px}
+  .cabecalho h1{margin:0;color:var(--titulo);font-weight:400;font-size:31px;letter-spacing:-.01em;line-height:1.2}
+  .cabecalho p{margin:6px 0 0;color:var(--tinta-fraca);max-width:600px}
+  .topoFlex{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+  .caixa{border:2.5px solid var(--navy);border-radius:18px;background:#fff;box-shadow:inset 0 5px 0 var(--menu),var(--sombra);padding:22px 18px 18px;margin-bottom:18px}
+  h2{font-size:15px;color:var(--navy);margin:0 0 12px;text-transform:uppercase;letter-spacing:.03em;padding-bottom:10px;border-bottom:1px dashed var(--linha)}
+  h4{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--menu);padding-bottom:6px;border-bottom:1px solid var(--linha);margin:18px 0 8px}
+  p{margin:0 0 10px}
+  .aviso{font-size:12.5px;color:var(--cinza)}
+  .erro{background:#fdecea;border:1px solid #f3b8b3;color:var(--vermelho);border-radius:8px;padding:9px 12px;margin-bottom:12px}
+  button{font-family:inherit;font-size:14.5px;font-weight:bold;cursor:pointer;border:2px solid var(--navy);border-radius:6px;padding:9px 16px;background:var(--ambar);color:var(--navy)}
+  button:hover{filter:brightness(.96)}
+  button:disabled{opacity:.5;cursor:default}
+  button.secundario{background:#fff}
+  button.secundario:hover{background:#EEF6F0;filter:none}
+  button.mini{padding:5px 11px;font-size:12.5px}
+  .link{background:none;border:none;color:var(--azul);font-size:13.5px;font-weight:bold;text-decoration:underline;padding:2px 0}
+  label.rot,.rot{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--menu);font-weight:bold;display:block;margin-bottom:4px}
+  input,select,textarea{width:100%;padding:9px 11px;font-family:inherit;font-size:14px;color:var(--navy);border:1.5px solid var(--linha);border-radius:6px;background:#fff}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul)}
+  input[type=checkbox]{width:auto;accent-color:var(--menu)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;color:var(--menu);text-transform:uppercase;text-align:left;padding:6px;border-bottom:1.5px solid var(--linha)}
+  td{padding:7px 6px;border-bottom:1px solid var(--linha);vertical-align:top}
+  .pqGrade{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}
+  .pqProj{border:1.5px solid var(--linha);border-radius:10px;padding:10px 12px;margin-bottom:10px;cursor:pointer;background:#fff;display:block;width:100%;text-align:left;font-weight:normal;font-size:14px}
+  .pqProj:hover{border-color:var(--azul);filter:none}
+  .pqProj.pqOn{border:2px solid var(--menu);background:var(--bloco)}
+  .pqProj b{display:block;margin-bottom:4px}
+  .pqTag{display:inline-block;font-family:var(--mono);font-size:10.5px;border-radius:4px;border:1px solid #b9dcc6;background:#eef8f1;color:var(--menu);padding:2px 7px;font-weight:bold}
+  .pqEquipe{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .pqPessoa{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);border-radius:999px;padding:3px 10px 3px 3px;font-size:12.5px;background:#fff}
+  .pqIni{width:24px;height:24px;border-radius:50%;background:var(--menu);color:#fff;font-size:10.5px;font-weight:bold;display:flex;align-items:center;justify-content:center}
+  .pqIni.pqAl{background:var(--ambar);color:var(--navy)}
+  .pqSit{font-size:11px;color:var(--ocre);font-weight:bold}
+  .pqAbas{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+  .pqAba{background:#fff;color:#3F5A49;border:1.5px solid var(--linha);border-radius:4px;padding:7px 14px;font-size:13px;font-weight:normal}
+  .pqAba[aria-pressed=true]{background:var(--menu);color:#fff;border-color:var(--menu)}
+  .pqCampos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .pqBts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  .pqAlerta{margin-top:10px;padding:9px 12px;border-radius:8px;background:#fff8d6;border:1px solid #e6c200;color:#6b4e00;font-size:13.5px}
+  .pqNum{font-family:var(--mono);white-space:nowrap}
+  .pqFora{color:var(--vermelho);font-weight:bold}
+  .pqLinhaEd{display:grid;grid-template-columns:2fr 1fr 2fr 70px auto;gap:6px;align-items:center;margin-bottom:6px}
+  .pqLinhaEq{display:grid;grid-template-columns:2fr 1fr 2fr auto;gap:6px;align-items:center;margin-bottom:6px}
+  .pqLinhaLote{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px}
+  .pqNao{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:13px;margin:-2px 0 8px}
+  .pqNao input[type=text]{padding:5px 8px;font-size:13px}
+  .pqRisc{text-decoration:line-through;color:var(--cinza)}
+  .pqDiario li{margin:6px 0}
+  .pqSelProj{display:none;margin-bottom:14px}
+  label.pqArq{display:inline-block;font-size:14px;font-weight:bold;cursor:pointer;border:2px solid var(--navy);border-radius:6px;padding:8px 14px;background:#fff;color:var(--navy);position:relative}
+  label.pqArq:hover{background:#EEF6F0}
+  label.pqArq input{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}
+  .pqConf{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bloco);border:1px solid #b9dcc6}
+  .pqConf td{padding:5px 4px}.pqConf input,.pqConf select{padding:5px 7px;font-size:13px}
+  .pqIleg{border-color:#e6c200!important;background:#fffbe6!important}
+  @media (max-width:760px){
+    body{padding:12px}.cabecalho h1{font-size:23px}
+    .pqGrade{grid-template-columns:minmax(0,1fr)}.pqLista{display:none}.pqSelProj{display:block}
+    .pqLinhaEd,.pqLinhaEq{grid-template-columns:1fr 1fr}
+    .pqTabela{overflow-x:auto}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="cabecalho">
+    <div class="topoFlex">
+      <div><h1>🔬 Pesquisa</h1><p>Projetos de iniciação científica, extensão e TCC: a equipe lança os resultados e a plataforma organiza a planilha, as contas e o histórico.</p></div>
+      <div id="cabUnico"></div>
+    </div>
+  </div>
+  <div id="erroGeral" class="erro oculto"></div>
+  <div id="corpo"><div class="caixa"><p>Carregando…</p></div></div>
+</div>
+<script>
+var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
+function tokenSalvo(){
+  try{
+    var t = localStorage.getItem('ip_token'); if(t) return t;
+    t = sessionStorage.getItem('ip_token') || '';
+    var vivo = Number(localStorage.getItem('ip_vivo') || 0);
+    if(t && vivo && Date.now() - vivo > 3 * 60000){ sessionStorage.removeItem('ip_token'); return ''; }
+    if(t) localStorage.setItem('ip_vivo', String(Date.now()));
+    return t;
+  }catch(e){ return ''; }
+}
+setInterval(function(){ try{ if(sessionStorage.getItem('ip_token')) localStorage.setItem('ip_vivo', String(Date.now())); }catch(e){} }, 30000);
+var token = tokenSalvo();
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function irParaLogin(){
+  var agora = Date.now(), ult = 0;
+  try{ ult = Number(sessionStorage.getItem('ip_redir') || 0); }catch(e){}
+  if(agora - ult > 15000){ try{ sessionStorage.setItem('ip_redir', String(agora)); }catch(e){} location.replace('index.html?voltar=pesquisa'); return; }
+  $('corpo').innerHTML = '<div class="caixa"><p>Entre na sua conta para usar a Pesquisa. <a class="link" href="index.html?voltar=pesquisa">Entrar</a></p></div>';
+}
+function api(acao, dados, tentativa){
+  tentativa = tentativa || 0; dados = dados || {}; dados.token = token;
+  return fetch(BACKEND_AULAS, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: dados})})
+    .then(function(r){ if(!r.ok) throw new Error('O servidor respondeu ' + r.status + '.'); return r.json(); })
+    .then(function(j){
+      if(!j.ok){
+        if(j.erro === 'SESSAO'){ irParaLogin(); throw new Error('Sua sessão expirou. Entre de novo.'); }
+        if(j.erro === 'OCUPADO' && tentativa < 3) return new Promise(function(res){ setTimeout(res, 1500 + Math.random() * 2500); }).then(function(){ return api(acao, dados, tentativa + 1); });
+        throw new Error(String(j.erro || 'Não deu para concluir.'));
+      }
+      return j.resultado;
+    }).catch(function(e){ if(e instanceof TypeError) throw new Error('Sem conexão com o servidor. Verifique sua internet.'); throw e; });
+}
+function erroGeral(m){ var e = $('erroGeral'); e.textContent = m || ''; e.classList.toggle('oculto', !m); if(m) e.scrollIntoView({block:'nearest'}); }
+
+/* ---------- estado ---------- */
+var S = {d: null, atual: '', aba: 'res', editando: null, corrigindo: '', histAberto: {}};
+function projAtual(){ return S.d && S.d.projetos.filter(function(p){ return p.id === S.atual; })[0] || null; }
+function num(v, casas){ if(v == null || !isFinite(v)) return '—'; return Number(v).toLocaleString('pt-BR', {maximumFractionDigits: casas == null ? 3 : casas}); }
+function estat(reps){
+  var n = reps.length, m = reps.reduce(function(a, b){ return a + b; }, 0) / (n || 1);
+  var dp = n > 1 ? Math.sqrt(reps.reduce(function(a, b){ return a + (b - m) * (b - m); }, 0) / (n - 1)) : null;   // desvio padrão amostral (n − 1)
+  return {n: n, media: m, dp: dp, cv: dp != null && m !== 0 ? Math.abs(dp / m * 100) : null};
+}
+function dataBr(iso){ var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+function diaCalc(loteNome, dataIso){
+  var p = projAtual(), l = p && (p.dados.lotes || []).filter(function(x){ return x.nome === loteNome; })[0];
+  if(!l || !l.data || !dataIso) return null;
+  var a = l.data.split('-').map(Number), b = dataIso.split('-').map(Number);
+  return Math.round((Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86400000);
+}
+function carregar(){
+  if(!token){ irParaLogin(); return; }
+  api('pesqAbrir').then(function(d){ receber(d); }).catch(function(e){ erroGeral(e.message); $('corpo').innerHTML = ''; });
+}
+function receber(d){
+  S.d = d;
+  if(!projAtual()){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1]; S.atual = q && d.projetos.some(function(p){ return p.id === q; }) ? q : (d.projetos[0] || {}).id || ''; }
+  desenhar();
+}
+
+/* ---------- desenho ---------- */
+function desenhar(){
+  erroGeral('');
+  var d = S.d, h = '';
+  if(d.admin && d.pendentes.length) h += '<div class="caixa"><h2>Contas para confirmar (só você vê)</h2><p class="aviso">O e-mail é de uma conta, mas o nome digitado na equipe é outro. Confirme se é a mesma pessoa; só então ela vê o projeto.</p><table><tr><th>Projeto</th><th>Na equipe</th><th>Conta</th><th></th></tr>' +
+    d.pendentes.map(function(x){ return '<tr><td>' + esc(x.titulo) + '</td><td>' + esc(x.nome) + '<br><span class="aviso">' + esc(x.email) + '</span></td><td>' + esc(x.nomeConta) + '</td><td><button class="mini" data-confirmar="' + esc(x.projetoId) + '|' + esc(x.email) + '">Confirmar</button></td></tr>'; }).join('') + '</table></div>';
+  if(S.editando){ $('corpo').innerHTML = h + htmlEditor(); ligarEditor(); ligarGerais(); return; }
+  if(!d.projetos.length){
+    $('corpo').innerHTML = h + '<div class="caixa"><h2>Comece um projeto</h2><p>Cadastre um projeto de iniciação científica, extensão ou TCC. Todos da equipe veem e editam tudo: a planilha de resultados, as médias e o desvio padrão, e o diário com quem fez o quê.</p>' +
+      '<p class="aviso">Ninguém da equipe tem conta ainda? Pode colocar só o nome: aparece "sem conta" até a pessoa entrar na plataforma.</p><button id="pqNovo">+ Novo projeto</button></div>';
+    ligarGerais(); return;
+  }
+  var p = projAtual(), dd = p.dados;
+  var lista = '<div class="pqLista"><div class="caixa"><h2>Seus projetos</h2>' + d.projetos.map(function(x){
+    return '<button class="pqProj' + (x.id === S.atual ? ' pqOn' : '') + '" data-proj="' + esc(x.id) + '"><b>' + esc(x.dados.titulo) + '</b><span class="pqTag">' + esc(x.dados.tipo) + '</span> <span class="aviso">· ' + x.dados.equipe.length + ' pessoa(s)</span></button>'; }).join('') +
+    '<button id="pqNovo" style="width:100%;margin-top:6px">+ Novo projeto</button></div></div>';
+  var sel = '<div class="pqSelProj"><label class="rot">Projeto</label><select id="pqSelProj">' + d.projetos.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.atual ? ' selected' : '') + '>' + esc(x.dados.titulo) + ' (' + esc(x.dados.tipo) + ')</option>'; }).join('') + '<option value="__novo">+ Novo projeto</option></select></div>';
+  var topo = '<div class="caixa"><h2 style="border:0;padding:0;margin-bottom:4px;text-transform:none;font-size:20px;letter-spacing:0;font-weight:400;color:var(--titulo)">' + esc(dd.titulo) + '</h2>' +
+    '<div class="aviso"><span class="pqTag">' + esc(dd.tipo) + '</span> ' + (dd.inicio || dd.fim ? 'de ' + (dataBr(dd.inicio) || '?') + ' a ' + (dataBr(dd.fim) || '?') + ' · ' : '') + '<button class="link" id="pqEditar">✏️ editar projeto e datas</button></div>' +
+    '<div class="pqEquipe">' + dd.equipe.map(function(m){
+      var ini = String(m.nome).split(/\s+/).filter(Boolean); ini = ((ini[0] || '?')[0] + (ini.length > 1 ? ini[ini.length - 1][0] : '')).toUpperCase();
+      return '<span class="pqPessoa"><span class="pqIni' + (m.papel === 'aluno' ? ' pqAl' : '') + '">' + esc(ini) + '</span>' + esc(m.nome) + ' · ' + esc(m.papel) +
+        (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
+    '<div class="pqAbas">' + [['res', '📊 Resultados'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']].map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
+  var miolo = S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlLancar(p) + htmlPlanilha(p);
+  $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + miolo + '</div></div>';
+  ligarGerais(); ligarProjeto();
+}
+function analisesAtivas(p){ return (p.dados.analises || []).filter(function(a){ return !a.naoFara; }); }
+function htmlLancar(p){
+  var dd = p.dados, at = analisesAtivas(p), cor = S.corrigindo ? p.resultados.filter(function(r){ return r.id === S.corrigindo; })[0] : null, v = cor ? cor.dados : (S.ultimo || {});
+  if(!at.length) return '<div class="caixa"><h2>🧪 Lançar resultado</h2><p>Este projeto ainda não tem análises. Em <button class="link" id="pqEditar2">✏️ editar projeto</button>, cadastre as análises (ex.: acidez, pH), os dias de coleta e o número de repetições.</p></div>';
+  var an = at.filter(function(a){ return a.id === v.analise; })[0] || at[0], reps = cor ? cor.dados.reps : [];
+  var nRep = Math.max(an.reps || 3, reps.length);
+  var opt = function(lista, val){ return lista.map(function(x){ return '<option' + (x === val ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); };
+  return '<div class="caixa" id="pqLancar"><h2>' + (cor ? '✎ Corrigir resultado' : '🧪 Lançar resultado') + '</h2>' +
+    (cor ? '<p class="aviso">O valor atual vai para o histórico (quem lançou e quando). Nada é apagado.</p>' : '') +
+    (cor ? '' : '<div class="pqBts" style="margin:0 0 12px"><label class="pqArq">📷 Foto do caderno<input type="file" id="pqFoto" accept="image/*"></label><span class="aviso" id="pqMsgFoto">Só a foto basta: a IA lê data, análise, tratamento e repetições. Você confere antes de gravar.</span></div><div id="pqConfFoto"></div>') +
+    '<div class="pqCampos">' +
+    '<div><label class="rot" for="pqAn">Análise</label><select id="pqAn">' + at.map(function(a){ return '<option value="' + esc(a.id) + '"' + (a.id === an.id ? ' selected' : '') + '>' + esc(a.nome) + (a.unidade ? ' (' + esc(a.unidade) + ')' : '') + '</option>'; }).join('') + '</select></div>' +
+    (dd.tratamentos.length ? '<div><label class="rot" for="pqTr">Tratamento</label><select id="pqTr">' + opt(dd.tratamentos, v.tratamento) + '</select></div>' : '') +
+    (dd.lotes.length ? '<div><label class="rot" for="pqLo">Lote</label><select id="pqLo">' + opt(dd.lotes.map(function(l){ return l.nome; }), v.lote) + '</select></div>' : '') +
+    '<div><label class="rot" for="pqData">Data da análise</label><input type="date" id="pqData" value="' + esc(v.dataAnalise || '') + '"></div>' +
+    '<div><label class="rot" for="pqDia">Dia após a produção</label><input type="number" id="pqDia" min="0" value="' + esc(v.dia != null ? v.dia : '') + '"><span class="aviso" id="pqDiaMsg"></span></div>' +
+    '</div><label class="rot" style="margin-top:10px">Repetições' + (an.unidade ? ' (' + esc(an.unidade) + ')' : '') + '</label><div class="pqCampos" id="pqReps">' +
+    Array.apply(null, Array(nRep)).map(function(_, i){ return '<input inputmode="decimal" data-rep="' + i + '" placeholder="' + (i + 1) + 'ª" value="' + esc(reps[i] != null ? String(reps[i]).replace('.', ',') : '') + '">'; }).join('') + '</div>' +
+    '<div style="margin-top:10px"><label class="rot" for="pqObs">Observação (opcional)</label><input id="pqObs" maxlength="500" value="' + esc(cor ? v.obs || '' : '') + '"></div>' +
+    '<div class="pqBts"><span class="aviso" id="pqPrevia"></span><span style="margin-left:auto"></span>' + (cor ? '<button class="secundario" id="pqCancelarCor">Cancelar</button>' : '') + '<button id="pqGravar">' + (cor ? 'Gravar correção' : 'Gravar') + '</button></div><div id="pqMsgLanc"></div></div>';
+}
+function htmlPlanilha(p){
+  var rs = p.resultados.slice().sort(function(a, b){
+    return String(a.dados.analiseNome).localeCompare(String(b.dados.analiseNome)) || (a.dados.dia || 0) - (b.dados.dia || 0) || String(a.dados.tratamento).localeCompare(String(b.dados.tratamento)); });
+  if(!rs.length) return '<div class="caixa"><h2>📋 Planilha do projeto</h2><p class="aviso">Nenhum resultado ainda. Os resultados lançados aparecem aqui com média, desvio padrão e quem lançou.</p></div>';
+  var alertas = [];
+  var linhas = rs.map(function(r){
+    var x = r.dados, e = estat(x.reps || []), alto = e.cv != null && e.cv >= 5;
+    if(alto) alertas.push('<b>' + esc(x.analiseNome) + (x.tratamento ? ' · ' + esc(x.tratamento) : '') + (x.dia != null ? ' · dia ' + x.dia : '') + '</b>: repetições bem diferentes entre si (CV ' + num(e.cv, 1) + '%). Vale conferir o equipamento ou repetir.');
+    var hist = S.histAberto[r.id] ? '<tr><td colspan="7" style="background:#fafcfb"><b>Histórico</b>' + r.historico.map(function(h){ return '<div class="aviso">' + esc(h.em) + ' · ' + esc(h.por) + ': ' + esc((h.dados.reps || []).map(function(v){ return num(v); }).join(' · ')) + (h.dados.dia != null ? ' (dia ' + h.dados.dia + ')' : '') + '</div>'; }).join('') + '</td></tr>' : '';
+    return '<tr><td>' + esc(x.analiseNome) + (x.unidade ? ' <span class="aviso">(' + esc(x.unidade) + ')</span>' : '') + '</td><td class="pqNum">' + (x.dia != null ? x.dia : '—') + '</td><td>' + esc(x.tratamento || '') + (x.lote ? '<br><span class="aviso">' + esc(x.lote) + '</span>' : '') + '</td>' +
+      '<td class="pqNum' + (alto ? ' pqFora' : '') + '">' + num(e.media) + (e.dp != null ? ' ± ' + num(e.dp) : '') + (alto ? ' ⚠' : '') + '<br><span class="aviso">' + esc((x.reps || []).map(function(v){ return num(v); }).join(' · ')) + '</span></td>' +
+      '<td>' + esc(r.porNome) + '<br><span class="aviso">' + esc(r.em) + '</span></td><td>' + (r.historico.length ? '<button class="link" data-hist="' + esc(r.id) + '">✎ ' + r.historico.length + '</button>' : '') + '</td><td><button class="link" data-corrigir="' + esc(r.id) + '">corrigir</button></td></tr>' + hist;
+  }).join('');
+  return '<div class="caixa"><h2>📋 Planilha do projeto <span class="aviso" style="text-transform:none;letter-spacing:0;font-weight:normal">· ' + rs.length + ' registro(s)</span></h2><div class="pqTabela"><table><tr><th>Análise</th><th>Dia</th><th>Tratamento</th><th>Média ± DP</th><th>Quem</th><th></th><th></th></tr>' + linhas + '</table></div>' +
+    (alertas.length ? '<div class="pqAlerta">⚠ ' + alertas.join('<br>⚠ ') + '</div>' : '') +
+    '<p class="aviso" style="margin:8px 0 0">DP = desvio padrão amostral (n − 1). ✎ = valor corrigido; clique para ver o histórico. Nada é apagado.</p><div class="pqBts"><button class="secundario mini" id="pqCsv">⬇ Baixar planilha (Excel/CSV)</button></div></div>';
+}
+function htmlGeral(p){
+  var dd = p.dados, feitos = {};
+  p.resultados.forEach(function(r){ feitos[r.dados.analise + '|' + r.dados.dia] = true; });
+  var cal = (dd.analises || []).map(function(a){
+    if(a.naoFara) return '<tr><td class="pqRisc">' + esc(a.nome) + '</td><td colspan="2" class="aviso">✕ não será feita — ' + esc(a.naoFara.por) + ' em ' + esc(a.naoFara.em) + (a.naoFara.motivo ? ': ' + esc(a.naoFara.motivo) : '') + '. A plataforma não cobra mais.</td></tr>';
+    return '<tr><td>' + esc(a.nome) + '</td><td>' + (a.dias.length ? a.dias.map(function(n){ return feitos[a.id + '|' + n] ? '<span style="color:var(--verde)">' + n + ' ✓</span>' : n; }).join(' · ') : '<span class="aviso">sem dias definidos</span>') + '</td><td>' + a.reps + '</td></tr>';
+  }).join('');
+  return '<div class="caixa"><h2>Visão geral</h2>' + (dd.objetivo ? '<h4>Objetivo</h4><p>' + esc(dd.objetivo) + '</p>' : '') +
+    '<h4>Datas</h4><p>Projeto: ' + (dataBr(dd.inicio) || '?') + ' a ' + (dataBr(dd.fim) || '?') + (dd.lotes.length ? '<br>Produção: ' + dd.lotes.map(function(l){ return esc(l.nome) + ' em ' + (dataBr(l.data) || '?'); }).join(' · ') : '') + '</p>' +
+    (dd.tratamentos.length ? '<h4>Tratamentos</h4><p>' + dd.tratamentos.map(esc).join(' · ') + '</p>' : '') +
+    '<h4>Análises e dias de coleta</h4>' + (cal ? '<table><tr><th>Análise</th><th>Dias após a produção</th><th>Repetições</th></tr>' + cal + '</table>' : '<p class="aviso">Nenhuma análise cadastrada.</p>') +
+    '<div class="pqBts"><button class="secundario" id="pqEditar3">✏️ Editar projeto, datas, análises e equipe</button></div></div>';
+}
+function htmlDiario(p){
+  return '<div class="caixa"><h2>🗂 Diário do projeto</h2>' + (p.diario.length ? '<ul class="pqDiario">' + p.diario.map(function(x){ return '<li><b>' + esc(x.em) + '</b> · ' + esc(x.por) + ' ' + esc(x.texto) + '</li>'; }).join('') + '</ul>' : '<p class="aviso">Nada ainda.</p>') + '</div>';
+}
+
+/* ---------- editor do projeto ---------- */
+function htmlEditor(){
+  var e = S.editando, tipos = ['IC', 'Extensão', 'TCC', 'Outro'], papeis = ['orientador', 'coorientador', 'aluno', 'colaborador'];
+  var linhaAn = function(a, i){
+    return '<div class="pqLinhaEd" data-an="' + i + '"><input data-f="nome" placeholder="Análise (ex.: Acidez titulável)" value="' + esc(a.nome) + '"><input data-f="unidade" placeholder="Unidade" value="' + esc(a.unidade || '') + '">' +
+      '<input data-f="dias" placeholder="Dias (ex.: 0, 15, 21)" value="' + esc((a.dias || []).join(', ')) + '"><input data-f="reps" type="number" min="1" max="10" title="Repetições" value="' + esc(a.reps || 3) + '"><button class="link" data-tiraran="' + i + '">tirar</button>' +
+      '<label class="pqNao"><input type="checkbox" data-f="nao"' + (a.naoFara ? ' checked' : '') + '> não será feita' + (a.naoFara ? '<input type="text" data-f="motivo" placeholder="motivo" value="' + esc(a.naoFara.motivo || '') + '">' : '') + '</label></div>';
+  };
+  return '<div class="caixa"><h2>' + (e.id ? '✏️ Editar projeto' : '+ Novo projeto') + '</h2>' +
+    '<div class="pqBts" style="margin:0 0 12px"><label class="pqArq">📄 Ler o projeto (PDF ou Word)<input type="file" id="pqArqProj" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label><span class="aviso" id="pqMsgProj">A IA preenche título, equipe, tratamentos e análises com os dias de coleta. Você confere e salva.</span></div>' +
+    '<div class="pqCampos"><div style="grid-column:1/-1"><label class="rot" for="pqTit">Título</label><input id="pqTit" maxlength="300" value="' + esc(e.titulo || '') + '"></div>' +
+    '<div><label class="rot" for="pqTipo">Tipo</label><select id="pqTipo">' + tipos.map(function(t){ return '<option' + (t === e.tipo ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
+    '<div><label class="rot" for="pqIni">Início</label><input type="date" id="pqIni" value="' + esc(e.inicio || '') + '"></div><div><label class="rot" for="pqFim">Fim previsto</label><input type="date" id="pqFim" value="' + esc(e.fim || '') + '"></div></div>' +
+    '<div style="margin-top:10px"><label class="rot" for="pqObj">Objetivo (opcional)</label><textarea id="pqObj" rows="2" maxlength="2000">' + esc(e.objetivo || '') + '</textarea></div>' +
+    '<h4>Produção (lotes)</h4><p class="aviso">A data de produção é a base do "dia após a produção" de cada resultado.</p>' + (e.lotes || []).map(function(l, i){ return '<div class="pqLinhaLote" data-lote="' + i + '"><input data-f="nome" value="' + esc(l.nome) + '"><input type="date" data-f="data" value="' + esc(l.data || '') + '"><button class="link" data-tiralote="' + i + '">tirar</button></div>'; }).join('') + '<button class="secundario mini" id="pqMaisLote">+ lote / produção</button>' +
+    '<h4>Tratamentos</h4><input id="pqTrats" placeholder="Separe por vírgula (ex.: T1 controle, T2 50%, T3 100%)" value="' + esc((e.tratamentos || []).join(', ')) + '">' +
+    '<h4>Análises</h4><p class="aviso">Marque "não será feita" se a equipe decidiu não fazer: fica registrado e a plataforma não cobra.</p>' + (e.analises || []).map(linhaAn).join('') + '<button class="secundario mini" id="pqMaisAn">+ análise</button>' +
+    '<h4>Equipe</h4><p class="aviso">Todos da equipe veem e editam tudo. Sem conta na plataforma? Deixe o e-mail em branco: aparece "sem conta".</p>' + (e.equipe || []).map(function(m, i){
+      return '<div class="pqLinhaEq" data-eq="' + i + '"><input data-f="nome" placeholder="Nome completo" value="' + esc(m.nome) + '"><select data-f="papel">' + papeis.map(function(t){ return '<option' + (t === m.papel ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select><input data-f="email" type="email" placeholder="e-mail (opcional)" value="' + esc(m.email || '') + '"><button class="link" data-tiraeq="' + i + '">tirar</button></div>'; }).join('') +
+    '<button class="secundario mini" id="pqMaisEq">+ pessoa</button>' +
+    '<div class="pqBts" style="margin-top:18px"><button class="secundario" id="pqCancelarEd">Cancelar</button><button id="pqSalvarEd">Salvar projeto</button><span id="pqMsgEd"></span></div></div>';
+}
+function lerEditor(){
+  var e = S.editando;
+  e.titulo = $('pqTit').value; e.tipo = $('pqTipo').value; e.inicio = $('pqIni').value; e.fim = $('pqFim').value; e.objetivo = $('pqObj').value;
+  e.tratamentos = $('pqTrats').value.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+  e.lotes = [].map.call(document.querySelectorAll('[data-lote]'), function(r){ return {nome: r.querySelector('[data-f=nome]').value, data: r.querySelector('[data-f=data]').value}; });
+  e.analises = [].map.call(document.querySelectorAll('[data-an]'), function(r){
+    var i = Number(r.getAttribute('data-an')), velho = e.analises[i] || {}, nao = r.querySelector('[data-f=nao]').checked, mot = r.querySelector('[data-f=motivo]');
+    return {id: velho.id, nome: r.querySelector('[data-f=nome]').value, unidade: r.querySelector('[data-f=unidade]').value, reps: Number(r.querySelector('[data-f=reps]').value) || 3,
+      dias: r.querySelector('[data-f=dias]').value.split(/[,;\s]+/).filter(Boolean).map(Number).filter(function(n){ return isFinite(n); }),
+      naoFara: nao ? {motivo: mot ? mot.value : (velho.naoFara || {}).motivo || '', por: (velho.naoFara || {}).por, em: (velho.naoFara || {}).em} : null};
+  });
+  e.equipe = [].map.call(document.querySelectorAll('[data-eq]'), function(r){ return {nome: r.querySelector('[data-f=nome]').value, papel: r.querySelector('[data-f=papel]').value, email: r.querySelector('[data-f=email]').value}; });
+}
+function ligarEditor(){
+  var e = S.editando, redesenha = function(){ lerEditor(); desenhar(); };
+  $('pqMaisLote').onclick = function(){ lerEditor(); e.lotes.push({nome: 'Lote ' + (e.lotes.length + 1), data: ''}); desenhar(); };
+  $('pqMaisAn').onclick = function(){ lerEditor(); e.analises.push({nome: '', unidade: '', dias: [], reps: 3}); desenhar(); };
+  $('pqMaisEq').onclick = function(){ lerEditor(); e.equipe.push({nome: '', papel: 'aluno', email: ''}); desenhar(); };
+  document.querySelectorAll('[data-tiralote]').forEach(function(b){ b.onclick = function(){ lerEditor(); e.lotes.splice(Number(b.getAttribute('data-tiralote')), 1); desenhar(); }; });
+  document.querySelectorAll('[data-tiraran]').forEach(function(b){ b.onclick = function(){ lerEditor(); var a = e.analises[Number(b.getAttribute('data-tiraran'))];
+    if(a && a.id && !confirm('Tirar a análise "' + a.nome + '" do projeto? Se a equipe só decidiu não fazer, prefira marcar "não será feita" (fica registrado).')) return; e.analises.splice(Number(b.getAttribute('data-tiraran')), 1); desenhar(); }; });
+  document.querySelectorAll('[data-tiraeq]').forEach(function(b){ b.onclick = function(){ lerEditor(); e.equipe.splice(Number(b.getAttribute('data-tiraeq')), 1); desenhar(); }; });
+  document.querySelectorAll('[data-f=nao]').forEach(function(c){ c.onchange = redesenha; });
+  $('pqCancelarEd').onclick = function(){ S.editando = null; desenhar(); };
+  $('pqArqProj').onchange = function(){ var f = this.files[0]; if(!f) return; var m = $('pqMsgProj'); m.innerHTML = 'A IA está lendo o projeto… (pode levar até 1 minuto)';
+    lerArquivo(f).then(function(b64){ return api('pesqLerProjeto', {base64: b64, mime: f.type || (/\.docx$/i.test(f.name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : ''), nome: f.name}); })
+      .then(function(r){ if(!r.legivel){ $('pqMsgProj').innerHTML = '<span class="pqFora">Não consegui ler como projeto' + (r.observacao ? ': ' + esc(r.observacao) : '.') + '</span>'; return; }
+        lerEditor(); juntarProjeto(e, r.projeto); desenhar(); $('pqMsgProj').innerHTML = '<span style="color:var(--verde)">✓ Lido. Confira tudo abaixo (principalmente a equipe e os dias) e clique em Salvar projeto.</span>' + (r.reserva ? ' <span class="aviso">(usou a chave da plataforma)</span>' : ''); })
+      .catch(function(x){ var mm = $('pqMsgProj'); if(mm) mm.innerHTML = '<span class="pqFora">' + esc(x.message) + '</span>'; }); };
+  $('pqSalvarEd').onclick = function(){
+    lerEditor(); var bt = this; if(!String(e.titulo).trim()){ $('pqMsgEd').innerHTML = '<span class="pqFora">Dê um título ao projeto.</span>'; return; }
+    bt.disabled = true; $('pqMsgEd').textContent = 'Salvando…';
+    api('pesqSalvar', {projeto: e}).then(function(d){ var novo = !e.id; S.editando = null;
+      if(novo){ var ids = (S.d.projetos || []).map(function(p){ return p.id; }); var n = d.projetos.filter(function(p){ return ids.indexOf(p.id) === -1; })[0]; if(n) S.atual = n.id; }
+      S.aba = novo ? 'res' : S.aba; receber(d); })
+      .catch(function(x){ bt.disabled = false; $('pqMsgEd').innerHTML = '<span class="pqFora">' + esc(x.message) + '</span>'; });
+  };
+}
+
+function lerArquivo(f, maxLado){
+  return new Promise(function(res, rej){
+    if(!maxLado || !/^image\//.test(f.type)){ var r = new FileReader(); r.onload = function(){ res(String(r.result).split(',')[1]); }; r.onerror = function(){ rej(new Error('Não deu para ler o arquivo.')); }; r.readAsDataURL(f); return; }
+    var img = new Image(), u = URL.createObjectURL(f);   // foto: reduz para no máximo maxLado px (envio mais rápido, a IA lê igual)
+    img.onload = function(){ var k = Math.min(1, maxLado / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', 0.85).split(',')[1]); };
+    img.onerror = function(){ rej(new Error('Não deu para abrir a foto. Tente JPG ou PNG.')); }; img.src = u;
+  });
+}
+// o que a IA leu entra só onde está vazio; análises e pessoas novas são acrescentadas (nada do que já estava é trocado)
+function juntarProjeto(e, l){
+  ['titulo', 'objetivo', 'inicio', 'fim', 'metodologia'].forEach(function(k){ if(!String(e[k] || '').trim() && l[k]) e[k] = l[k]; });
+  if(l.tipo && l.tipo !== 'Outro' && !e.id) e.tipo = l.tipo;
+  (l.tratamentos || []).forEach(function(x){ if((e.tratamentos || []).indexOf(x) === -1) (e.tratamentos = e.tratamentos || []).push(x); });
+  e.analises = (e.analises || []).filter(function(a){ return String(a.nome).trim(); });
+  (l.analises || []).forEach(function(x){ if(!e.analises.some(function(a){ return a.nome.toLowerCase() === x.nome.toLowerCase(); })) e.analises.push(x); });
+  (l.equipe || []).forEach(function(x){ if(!(e.equipe || []).some(function(m){ return m.nome.toLowerCase() === x.nome.toLowerCase(); })) (e.equipe = e.equipe || []).push({nome: x.nome, papel: x.papel, email: ''}); });
+}
+/* ---------- ligações ---------- */
+function novoProjeto(){ S.editando = {titulo: '', tipo: 'IC', lotes: [{nome: 'Lote 1', data: ''}], tratamentos: [], analises: [{nome: '', unidade: '', dias: [], reps: 3}], equipe: []}; desenhar(); }
+function editarAtual(){ var p = projAtual(); S.editando = JSON.parse(JSON.stringify(p.dados)); S.editando.id = p.id; desenhar(); }
+function ligarGerais(){
+  var nv = $('pqNovo'); if(nv) nv.onclick = novoProjeto;
+  document.querySelectorAll('[data-confirmar]').forEach(function(b){ b.onclick = function(){ var x = b.getAttribute('data-confirmar').split('|'); b.disabled = true;
+    api('pesqConfirmarMembro', {projetoId: x[0], email: x[1]}).then(function(){ return api('pesqAbrir'); }).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
+}
+function ligarProjeto(){
+  document.querySelectorAll('[data-proj]').forEach(function(b){ b.onclick = function(){ S.atual = b.getAttribute('data-proj'); S.corrigindo = ''; desenhar(); }; });
+  var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
+  document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); desenhar(); }; });
+  ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
+  document.querySelectorAll('[data-hist]').forEach(function(b){ b.onclick = function(){ var id = b.getAttribute('data-hist'); S.histAberto[id] = !S.histAberto[id]; desenhar(); }; });
+  document.querySelectorAll('[data-corrigir]').forEach(function(b){ b.onclick = function(){ S.corrigindo = b.getAttribute('data-corrigir'); desenhar(); $('pqLancar').scrollIntoView({block: 'start', behavior: 'smooth'}); }; });
+  var cc = $('pqCancelarCor'); if(cc) cc.onclick = function(){ S.corrigindo = ''; desenhar(); };
+  var csv = $('pqCsv'); if(csv) csv.onclick = baixarCsv;
+  if(!$('pqGravar')) return;
+  var p = projAtual();
+  ligarFoto(p);
+  var atualizaDia = function(){
+    var lo = $('pqLo'), c = diaCalc(lo ? lo.value : '', $('pqData').value), m = $('pqDiaMsg');
+    if(c != null){ $('pqDia').value = c; $('pqDia').readOnly = true; m.textContent = 'calculado: data da análise − produção do ' + (lo ? lo.value : 'lote'); }
+    else { $('pqDia').readOnly = false; m.textContent = $('pqData').value ? 'informe o dia (o lote não tem data de produção)' : ''; }
+    previa();
+  };
+  var previa = function(){
+    var v = [].map.call(document.querySelectorAll('[data-rep]'), function(i){ return i.value.trim(); }).filter(Boolean).map(function(s){ return Number(s.replace(',', '.')); });
+    if(!v.length || v.some(function(x){ return !isFinite(x); })){ $('pqPrevia').textContent = v.length ? 'Use só números (vírgula ou ponto).' : ''; return; }
+    var e = estat(v); $('pqPrevia').textContent = 'média ' + num(e.media) + (e.dp != null ? ' ± ' + num(e.dp) + ' (CV ' + num(e.cv, 1) + '%)' : '');
+  };
+  $('pqAn').onchange = function(){ S.ultimo = {analise: $('pqAn').value, tratamento: $('pqTr') && $('pqTr').value, lote: $('pqLo') && $('pqLo').value, dataAnalise: $('pqData').value}; desenhar(); };
+  $('pqData').onchange = atualizaDia; if($('pqLo')) $('pqLo').onchange = atualizaDia;
+  document.querySelectorAll('[data-rep]').forEach(function(i){ i.oninput = previa; });
+  atualizaDia();
+  $('pqGravar').onclick = function(){
+    var bt = this, reps = [].map.call(document.querySelectorAll('[data-rep]'), function(i){ return i.value.trim(); }).filter(Boolean), msg = $('pqMsgLanc');
+    if(!reps.length){ msg.innerHTML = '<div class="pqAlerta">Digite pelo menos uma repetição.</div>'; return; }
+    if(!$('pqData').value && $('pqDia').value === ''){ msg.innerHTML = '<div class="pqAlerta">Informe a data da análise (ou o dia após a produção).</div>'; return; }
+    var dados = {projetoId: p.id, id: S.corrigindo || '', analise: $('pqAn').value, tratamento: $('pqTr') ? $('pqTr').value : '', lote: $('pqLo') ? $('pqLo').value : '',
+      dataAnalise: $('pqData').value, dia: $('pqDia').value, reps: reps, obs: $('pqObs').value};
+    bt.disabled = true; msg.textContent = 'Gravando…';
+    api('pesqLancar', dados).then(function(d){ S.ultimo = S.corrigindo ? S.ultimo : {analise: dados.analise, tratamento: dados.tratamento, lote: dados.lote, dataAnalise: dados.dataAnalise}; S.corrigindo = ''; receber(d);
+      var m = $('pqMsgLanc'); if(m) m.innerHTML = '<div class="pqAlerta" style="background:#e8f5ec;border-color:#b9dcc6;color:var(--verde)">✓ Gravado' + (d.lancado && d.lancado.dia != null ? ' (dia ' + d.lancado.dia + ')' : '') + '. Está na planilha abaixo.</div>'; })
+      .catch(function(e){ bt.disabled = false; msg.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+  };
+}
+function ligarFoto(p){
+  var inp = $('pqFoto'); if(!inp) return;
+  inp.onchange = function(){ var f = this.files[0]; if(!f) return; $('pqMsgFoto').innerHTML = 'A IA está lendo a foto… (pode levar até 1 minuto)'; $('pqConfFoto').innerHTML = '';
+    lerArquivo(f, 1800).then(function(b64){ return api('pesqLerFoto', {projetoId: p.id, base64: b64, mime: 'image/jpeg'}); })
+      .then(function(r){ if(!r.legivel || !r.itens.length){ $('pqMsgFoto').innerHTML = '<span class="pqFora">Não achei resultados na foto' + (r.observacao ? ': ' + esc(r.observacao) : '.') + ' Tente outra foto ou digite.</span>'; return; }
+        $('pqMsgFoto').innerHTML = '<span style="color:var(--verde)">✓ Foto lida.</span>' + (r.reserva ? ' <span class="aviso">(usou a chave da plataforma)</span>' : ''); mostrarConfFoto(p, r); })
+      .catch(function(x){ $('pqMsgFoto').innerHTML = '<span class="pqFora">' + esc(x.message) + '</span>'; });
+  };
+}
+function mostrarConfFoto(p, r){
+  var dd = p.dados, at = analisesAtivas(p);
+  var sel = function(lista, val, attr){ return '<select data-cf="' + attr + '">' + (val ? '' : '<option value="">— escolha —</option>') + lista.map(function(x){ return '<option value="' + esc(x[0]) + '"' + (x[0] === val ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>'; };
+  var lotes = dd.lotes.map(function(l){ return [l.nome, l.nome]; }), trats = dd.tratamentos.map(function(x){ return [x, x]; });
+  var h = '<div class="pqConf"><b>Confira o que a IA leu</b> <span class="aviso">(tudo pode ser corrigido)</span>' +
+    '<div class="pqCampos" style="margin-top:8px"><div><label class="rot">Data da análise</label><input type="date" id="cfData" value="' + esc(r.dataAnalise) + '"' + (r.dataAnalise ? '' : ' class="pqIleg"') + '><span class="aviso">' + (r.dataAnalise ? 'lida: ' + esc(r.dataOrigem || 'escrita na página') : '⚠ não há data escrita: informe quando a análise foi feita (nunca usamos o dia de hoje)') + '</span></div></div>' +
+    '<div class="pqTabela"><table style="margin-top:8px"><tr><th>Análise</th>' + (trats.length ? '<th>Tratamento</th>' : '') + (lotes.length ? '<th>Lote</th>' : '') + '<th>Repetições</th><th>De onde veio</th></tr>' +
+    r.itens.map(function(it, i){ return '<tr data-cfi="' + i + '"><td>' + sel(at.map(function(a){ return [a.id, a.nome]; }), it.analise, 'an') + (it.analise ? '' : '<div class="aviso">lido: ' + esc(it.analiseLida) + '</div>') + '</td>' +
+      (trats.length ? '<td>' + sel(trats, it.tratamento, 'tr') + (it.tratamento || !it.tratamentoLido ? '' : '<div class="aviso">lido: ' + esc(it.tratamentoLido) + '</div>') + '</td>' : '') +
+      (lotes.length ? '<td>' + sel(lotes, it.lote || (lotes.length === 1 ? lotes[0][0] : ''), 'lo') + '</td>' : '') +
+      '<td>' + it.reps.map(function(v, k){ return '<input data-cfr="' + k + '" style="width:70px;display:inline-block;margin:0 4px 4px 0" value="' + esc(v) + '"' + (it.ilegivel.indexOf(k + 1) !== -1 || /\?/.test(v) ? ' class="pqIleg" title="ilegível: confira"' : '') + '>'; }).join('') + '</td><td class="aviso">' + esc(it.origem) + '</td></tr>'; }).join('') +
+    '</table></div><div class="pqBts"><span id="cfMsg" class="aviso"></span><span style="margin-left:auto"></span><button class="secundario" id="cfDesc">Descartar</button><button id="cfGravar">Gravar ' + (r.itens.length > 1 ? 'os ' + r.itens.length + ' resultados' : 'o resultado') + '</button></div></div>';
+  $('pqConfFoto').innerHTML = h;
+  $('cfDesc').onclick = function(){ $('pqConfFoto').innerHTML = ''; $('pqMsgFoto').innerHTML = ''; };
+  $('cfGravar').onclick = function(){
+    var bt = this, msg = $('cfMsg'), data = $('cfData').value, lista = [];
+    if(!data){ msg.innerHTML = '<span class="pqFora">Informe a data da análise.</span>'; return; }
+    var erro = '';
+    document.querySelectorAll('[data-cfi]').forEach(function(tr){ var g = function(a){ var s = tr.querySelector('[data-cf=' + a + ']'); return s ? s.value : ''; };
+      var reps = [].map.call(tr.querySelectorAll('[data-cfr]'), function(i){ return i.value.trim(); }).filter(Boolean);
+      if(!g('an')) erro = 'Escolha a análise de cada linha.'; else if(reps.some(function(v){ return !isFinite(Number(v.replace(',', '.'))); })) erro = 'Corrija os valores com "?" ou que não são números.';
+      lista.push({projetoId: p.id, analise: g('an'), tratamento: g('tr'), lote: g('lo'), dataAnalise: data, dia: '', reps: reps, obs: 'lido de foto do caderno'}); });
+    if(erro){ msg.innerHTML = '<span class="pqFora">' + esc(erro) + '</span>'; return; }
+    bt.disabled = true; msg.textContent = 'Gravando…'; var ultimo = null;
+    lista.reduce(function(pr, x){ return pr.then(function(){ return api('pesqLancar', x).then(function(d){ ultimo = d; }); }); }, Promise.resolve())
+      .then(function(){ receber(ultimo); var m = $('pqMsgLanc'); if(m) m.innerHTML = '<div class="pqAlerta" style="background:#e8f5ec;border-color:#b9dcc6;color:var(--verde)">✓ ' + lista.length + ' resultado(s) da foto gravado(s). Estão na planilha abaixo.</div>'; })
+      .catch(function(x){ bt.disabled = false; msg.innerHTML = '<span class="pqFora">' + esc(x.message) + (ultimo ? ' (os anteriores já foram gravados)' : '') + '</span>'; if(ultimo) receber(ultimo); });
+  };
+}
+function baixarCsv(){
+  var p = projAtual(), q = function(s){ return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; }, n = function(v){ return v == null || !isFinite(v) ? '' : String(Math.round(v * 10000) / 10000).replace('.', ','); };
+  var max = Math.max.apply(null, p.resultados.map(function(r){ return (r.dados.reps || []).length; }).concat([1]));
+  var cab = ['Análise', 'Unidade', 'Tratamento', 'Lote', 'Data da análise', 'Dia', 'Média', 'Desvio padrão', 'CV (%)'];
+  for(var i = 1; i <= max; i++) cab.push('Rep ' + i);
+  cab.push('Lançado por', 'Em', 'Observação');
+  var linhas = p.resultados.map(function(r){ var x = r.dados, e = estat(x.reps || []);
+    var l = [q(x.analiseNome), q(x.unidade), q(x.tratamento), q(x.lote), q(dataBr(x.dataAnalise)), x.dia == null ? '' : x.dia, n(e.media), n(e.dp), n(e.cv)];
+    for(var k = 0; k < max; k++) l.push(n((x.reps || [])[k])); l.push(q(r.porNome), q(r.em), q(x.obs)); return l.join(';'); });
+  var blob = new Blob(['﻿' + [cab.map(q).join(';')].concat(linhas).join('\r\n')], {type: 'text/csv;charset=utf-8'});
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Pesquisa - ' + p.dados.titulo.replace(/[\\/:*?"<>|]/g, '').slice(0, 80) + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+carregar();
+</script>
+<script src="cabecalho.js?v=9"></script>
+<script src="avisos.js?v=13"></script>
+<script src="ajudar.js?v=19"></script>
+</body></html>
