@@ -1307,6 +1307,9 @@ function qualAssinado(nome){
 function htmlRadConferida(rr){
   if(!rr) return '';
   var falta = (rr.abas || []).filter(function(a){ return !a.presente; }).map(function(a){ return a.nome; }), ruins = (rr.linhas || []).filter(function(l){ return !l.presente || !l.confere; });
+  var tP = parseFloat(String(rr.totalNoPdf || '').replace(',', '.')), totalOk = isFinite(tP) && isFinite(Number(rr.totalPlataforma)) && Math.abs(tP - Number(rr.totalPlataforma)) < 0.05;
+  if(totalOk && !falta.length && ruins.length && rr.assinatura) return '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#e8f5ec;color:#1e6b3a"><b>✓ RAD assinada conferida: todas as abas, a assinatura e o total (' + esc(rr.totalNoPdf) + ', igual ao da plataforma)</b> <span class="aviso">(lida pelo ' + esc(rr.ia || 'IA') + ')</span>' +
+    '<div class="aviso" style="color:#555">A IA não localizou ' + ruins.length + ' linha(s) no PDF (' + esc(ruins.slice(0, 6).map(function(l){ return 'linha ' + l.n; }).join(', ')) + '), mas o total bate e o PDF foi gerado pela própria plataforma: é erro de leitura, não precisa fazer nada.</div></div>';
   var bom = !falta.length && !ruins.length && rr.assinatura;
   return '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:' + (bom ? '#e8f5ec;color:#1e6b3a' : '#fdecea;color:#b3261e') + '"><b>' + (bom ? '✓ RAD assinada conferida: todas as abas, as linhas e a assinatura' : '⚠ A RAD assinada tem problema') + '</b> <span class="aviso">(lida pelo ' + esc(rr.ia || 'IA') + ')</span>' +
     (falta.length ? '<div>Faltam as abas: <b>' + esc(falta.join(', ')) + '</b>. Gere o PDF de novo (botão "Baixar" acima), assine e envie.</div>' : '') +
@@ -1347,7 +1350,7 @@ function ligarAssinarGov(ok){
         log(ASS_RESULT + '<p class="carregando">Conferindo a RAD assinada (todas as abas, cada linha e o total)…</p>');
         return arquivosConferencia().then(function(a){ return apiConferir({etapa: 'rad', arquivos: a}, volta, 'Conferindo a RAD assinada…'); }).then(function(r){ var rr = r && r.rad; ASS_RESULT += htmlRadConferida(rr);
           var tP = rr ? parseFloat(String(rr.totalNoPdf || '').replace(',', '.')) : NaN;
-          RAD_DIVERGE = !!(rr && ((rr.linhas || []).some(function(l){ return l.presente && !l.confere; }) || (isFinite(tP) && Math.abs(tP - Number(rr.totalPlataforma)) >= 0.05))); })
+          RAD_DIVERGE = !!(rr && (isFinite(tP) ? Math.abs(tP - Number(rr.totalPlataforma)) >= 0.05 : (rr.linhas || []).some(function(l){ return l.presente && !l.confere; }))); })   // total igual: linhas "diferentes" são leitura da IA
           .catch(function(e){ ASS_RESULT += '<div class="erro">A RAD foi guardada, mas a conferência dela falhou agora: ' + esc(e.message) + ' (ela roda de novo em "Avaliar se está tudo certo").</div>'; });
       }).then(function(){ ok(); })
       .catch(function(e){ lab.style.opacity = ''; lab.style.pointerEvents = ''; inp.value = ''; log('<div class="erro">Não consegui enviar: ' + esc(e.message) + '</div>'); });
