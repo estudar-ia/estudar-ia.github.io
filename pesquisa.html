@@ -182,7 +182,7 @@ function desenhar(){
       return '<span class="pqPessoa"><span class="pqIni' + (m.papel === 'aluno' ? ' pqAl' : '') + '">' + esc(ini) + '</span>' + esc(m.nome) + ' · ' + esc(m.papel) +
         (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
     '<div class="pqAbas">' + [['res', '📊 Resultados'], ['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']].map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
-  var miolo = S.aba === 'chat' ? htmlChat(p) : S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
+  var miolo = S.aba === 'chat' ? htmlChat(p) : S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
   if(d.professor) h += htmlOrientandos(d);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
@@ -374,6 +374,30 @@ function htmlOrientandos(d){
   return '<div class="caixa"><details' + (S.orientAberto ? ' open' : '') + ' id="pqOrient"><summary><b>👩‍🔬 Seus orientandos</b> <span class="aviso">' + l.length + ' projetos em execução</span></summary>' +
     '<div style="overflow-x:auto"><table><tr><th>Projeto</th><th>Alunos</th><th>Resultados</th><th>Última atividade</th><th>Coletas atrasadas</th></tr>' + linhas + '</table></div></details></div>';
 }
+/* ✨ Desde a sua última visita: novidades do Diário + observações da IA (geradas uma vez por novidade). 👍/👎 ensinam a IA. */
+function htmlInsights(p){
+  if(p.enc && p.enc.estado !== 'aberto') return '';
+  if(localStorage.getItem('pesq_vista_' + p.id) === null) localStorage.setItem('pesq_vista_' + p.id, String(p.diario.length));
+  var vis = Number(localStorage.getItem('pesq_vista_' + p.id) || 0), novos = Math.max(0, p.diario.length - vis);
+  var I = S.ins && S.ins[p.id], fechado = localStorage.getItem('pesq_insfech_' + p.id) === String(p.diario.length);
+  if(fechado || (!novos && !(I && I.insights.length))) return '';
+  var nov = p.diario.slice(0, Math.min(novos, 5)).map(function(x){ return '<li>' + esc(x.por) + ' ' + esc(x.texto) + ' <span class="aviso">(' + esc(x.em) + ')</span></li>'; }).join('');
+  var ins = !I ? '<p class="aviso">A IA está olhando os resultados…</p>' : I.insights.map(function(s, i){ var av = (I.aprendido || []).filter(function(q){ return q.texto === s; })[0];
+    return '<li>' + esc(s) + ' <span style="white-space:nowrap">' + (av ? '<span class="aviso">' + (av.nota === 'bom' ? '👍' : '👎') + ' avaliado</span>' : '<button class="mini secundario" data-insbom="' + i + '" title="Útil">👍</button> <button class="mini secundario" data-insruim="' + i + '" title="Não ajudou (a IA não repete)">👎</button>') + '</span></li>'; }).join('');
+  var apr = I && I.aprendido && I.aprendido.length ? '<details><summary class="aviso">O que a IA já aprendeu neste projeto (' + I.aprendido.length + ')</summary><ul>' + I.aprendido.map(function(q){ return '<li>' + (q.nota === 'bom' ? '👍 ' : '👎 ') + esc(q.texto) + (q.comentario ? ' — <i>' + esc(q.comentario) + '</i>' : '') + ' <span class="aviso">(' + esc(q.por) + ')</span> <button class="link" data-instirar="' + esc(q.texto) + '">esquecer</button></li>'; }).join('') + '</ul></details>' : '';
+  return '<div class="caixa"><h2>✨ Desde a sua última visita</h2>' + (nov ? '<h4>Novidades</h4><ul>' + nov + '</ul>' : '') + (ins ? '<h4>Observações da IA</h4><ul>' + ins + '</ul>' : '') + apr +
+    '<div class="pqBts"><button class="mini secundario" id="pqInsOk">✓ Visto, esconder</button></div></div>';
+}
+function ligarInsights(){
+  var p = projAtual(); if(!p || S.aba !== 'res' && S.aba) return;
+  S.ins = S.ins || {};
+  if(!S.ins[p.id] && !S.insPedido){ S.insPedido = p.id; api('pesqInsights', {projetoId: p.id}).then(function(r){ S.ins[p.id] = r; S.insPedido = ''; if(projAtual() && projAtual().id === p.id) desenhar(); }).catch(function(){ S.ins[p.id] = {insights: [], aprendido: []}; S.insPedido = ''; }); }
+  var avaliar = function(txt, nota, com){ api('pesqAvaliarInsight', {projetoId: p.id, texto: txt, nota: nota, comentario: com || ''}).then(function(r){ S.ins[p.id].aprendido = r.aprendido; desenhar(); }).catch(function(e){ erroGeral(e.message); }); };
+  document.querySelectorAll('[data-insbom]').forEach(function(b){ b.onclick = function(){ avaliar(S.ins[p.id].insights[+b.getAttribute('data-insbom')], 'bom'); }; });
+  document.querySelectorAll('[data-insruim]').forEach(function(b){ b.onclick = function(){ var c = prompt('Por que não ajudou? (opcional — a IA usa isso para não repetir)') ; if(c === null) return; avaliar(S.ins[p.id].insights[+b.getAttribute('data-insruim')], 'ruim', c); }; });
+  document.querySelectorAll('[data-instirar]').forEach(function(b){ b.onclick = function(){ avaliar(b.getAttribute('data-instirar'), 'tirar'); }; });
+  var ok = $('pqInsOk'); if(ok) ok.onclick = function(){ localStorage.setItem('pesq_vista_' + p.id, String(p.diario.length)); localStorage.setItem('pesq_insfech_' + p.id, String(p.diario.length)); desenhar(); };
+}
 function htmlDiario(p){
   return '<div class="caixa"><h2>🗂 Diário do projeto</h2>' + (p.diario.length ? '<ul class="pqDiario">' + p.diario.map(function(x){ return '<li><b>' + esc(x.em) + '</b> · ' + esc(x.por) + ' ' + esc(x.texto) + '</li>'; }).join('') + '</ul>' : '<p class="aviso">Nada ainda.</p>') + '</div>';
 }
@@ -471,7 +495,7 @@ function ligarProjeto(){
   var po = $('pqOrient'); if(po) po.ontoggle = function(){ S.orientAberto = po.open; };
   var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenhar(); };
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
-  ligarChat();
+  ligarChat(); ligarInsights();
   document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); desenhar(); }; });
   ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
   var encAcao = function(acao, b){ b.disabled = true; api('pesqEncerrar', {projetoId: S.atual, acao: acao}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); };
