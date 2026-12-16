@@ -2343,6 +2343,12 @@ function conferenciaFinalCCO(a, rel){
   var todos = a.arquivos.filter(function(f){ return !f.gerado; });
   [[/protocolo/i, 'Folha de protocolo'], [/portaria/i, 'Portaria da última progressão'], [/rad/i, 'Planilha RAD'], [/comprova|documenta/i, 'Comprovantes'], [/of[ií]cio/i, 'Ofício de formação da CCO']].forEach(function(e){
     var t = todos.filter(function(f){ return e[0].test(f.nome); }); item(t.length ? 'ok' : 'atencao', e[1], t.length ? t.map(function(f){ return esc(f.nome); }).join(' · ') : 'Não achei pelo nome do arquivo: confira se veio junto de outro PDF.'); });
+  // 16/12/2026: depois do passo 7, a conferência mostra o que já voltou assinado e some o lembrete de assinar
+  var sa = rel.assinados || {}, fAss = nome(/^Assinado por todos — Formulário/), aAss = nome(/^Assinado por todos — Ata/);
+  item(fAss ? 'ok' : 'atencao', 'Formulário assinado por todos (passo 7)', fAss ? 'Enviado em ' + esc((sa.formulario || {}).em || '') + '. É este que vai para o SUAP.' : 'Depois que a CCO, a chefia e o docente assinarem, envie o PDF no passo 7.');
+  item(aAss ? 'ok' : 'atencao', 'Ata assinada pelos membros (passo 7, opcional para a CPPD)', aAss ? ((sa.ata || {}).compartilhado ? 'Já está com os membros da CCO como comprovante.' : 'Guardada.') : 'Envie no passo 7 para virar comprovante dos membros da CCO.');
+  if(fAss) return '<div style="margin-top:8px">' + ok.join('') + '</div><div style="background:#e8f5ec;color:#1e6b3a;border-radius:10px;padding:8px 10px;margin-top:8px"><b>✓ Assinado por todos.</b> Mande ao docente (ou anexe no SUAP) o formulário assinado:' +
+    [fAss, aAss].filter(Boolean).map(function(f){ return '<div><a href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 ' + esc(f.nome) + '</a></div>'; }).join('') + '</div>';
   var envio = [fp, ata, nome(/^Relatório da CCO/)].filter(Boolean);
   return '<div style="margin-top:8px">' + ok.join('') + '</div><div style="background:var(--bloco);border-radius:10px;padding:8px 10px;margin-top:8px"><b>Para enviar à chefia imediata</b>' +
     '<ol style="margin:4px 0;padding-left:20px"><li>Os 3 membros da CCO assinam o formulário de avaliação e a ata.</li><li>A chefia imediata escreve o parecer dela e assina o formulário; por último o docente assina.</li><li>Vão junto: o formulário, a ata e o processo do docente (protocolo, portaria, RAD e comprovantes corrigidos).</li></ol>' +
