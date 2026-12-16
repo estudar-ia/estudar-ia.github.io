@@ -2285,8 +2285,8 @@ function conferenciaFinalCCO(a, rel){
   item(par.length >= 20 ? 'ok' : 'erro', 'Parecer da CCO escrito (passo 3)', par.length >= 20 ? esc(par.slice(0, 160)) + (par.length > 160 ? '…' : '') : 'Escreva e salve o parecer.');
   var fp = nome(/^Formulário da CCO preenchido/), fm = rel.formulario;
   item(fp ? (fm && fm.produtividade !== notaFinalCCO(rel) ? 'atencao' : 'ok') : 'erro', 'Formulário de avaliação da CCO preenchido (passo 5)', !fp ? 'Clique em Preencher o formulário.' : fm && fm.produtividade !== notaFinalCCO(rel) ? 'A produtividade no formulário (' + fm.produtividade + ') é diferente da nota conferida (' + notaFinalCCO(rel) + ').' : fm ? 'Média ' + numBR(fm.media, 2) + (fm.em ? ' · preenchido em ' + esc(fm.em) : '') : '');
-  var ata = nome(/^ATA DA REUNIÃO/);
-  item(ata ? 'ok' : 'erro', 'Ata da reunião da CCO (passo 3)', ata ? '' : 'Clique em Gerar ata da CCO.');
+  var ataPdf = nome(/^ATA DA REUNI.*\.pdf$/i), ata = ataPdf || nome(/^ATA DA REUNI/);   // o PDF é o que a CCO assina (16/12/2026)
+  item(ataPdf ? 'ok' : ata ? 'atencao' : 'erro', 'Ata da reunião da CCO (passo 3)', ataPdf ? 'Em PDF, para assinar no gov.br.' : ata ? 'Só em Word: clique em Gerar ata da CCO de novo para sair também em PDF.' : 'Clique em Gerar ata da CCO.');
   var todos = a.arquivos.filter(function(f){ return !f.gerado; });
   [[/protocolo/i, 'Folha de protocolo'], [/portaria/i, 'Portaria da última progressão'], [/rad/i, 'Planilha RAD'], [/comprova|documenta/i, 'Comprovantes'], [/of[ií]cio/i, 'Ofício de formação da CCO']].forEach(function(e){
     var t = todos.filter(function(f){ return e[0].test(f.nome); }); item(t.length ? 'ok' : 'atencao', e[1], t.length ? t.map(function(f){ return esc(f.nome); }).join(' · ') : 'Não achei pelo nome do arquivo: confira se veio junto de outro PDF.'); });
