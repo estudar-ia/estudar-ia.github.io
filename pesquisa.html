@@ -313,7 +313,7 @@ function htmlGeral(p){
     '<h4>Datas</h4><p>Projeto: ' + (dataBr(dd.inicio) || '?') + ' a ' + (dataBr(dd.fim) || '?') + (dd.lotes.length ? '<br>Produção: ' + dd.lotes.map(function(l){ return esc(l.nome) + ' em ' + (dataBr(l.data) || '?'); }).join(' · ') : '') + '</p>' +
     (dd.tratamentos.length ? '<h4>Tratamentos</h4><p>' + dd.tratamentos.map(esc).join(' · ') + '</p>' : '') +
     '<h4>Análises e dias de coleta</h4>' + (cal ? '<table><tr><th>Análise</th><th>Dias após a produção</th><th>Repetições</th></tr>' + cal + '</table>' : '<p class="aviso">Nenhuma análise cadastrada.</p>') +
-    htmlFerramentas(p) +
+    htmlFerramentas(p) + htmlRelatorio(p) +
     '<div class="pqBts"><button class="secundario" id="pqEditar3">✏️ Editar projeto, datas, análises e equipe</button></div></div>';
 }
 /* ---------- 💬 Chat do projeto: cada pessoa vê o próprio; a IA lê o de todos. Mudança só com Aplicar (vai ao Diário) e dá para Desfazer ---------- */
@@ -397,6 +397,28 @@ function ligarInsights(){
   document.querySelectorAll('[data-insruim]').forEach(function(b){ b.onclick = function(){ var c = prompt('Por que não ajudou? (opcional — a IA usa isso para não repetir)') ; if(c === null) return; avaliar(S.ins[p.id].insights[+b.getAttribute('data-insruim')], 'ruim', c); }; });
   document.querySelectorAll('[data-instirar]').forEach(function(b){ b.onclick = function(){ avaliar(b.getAttribute('data-instirar'), 'tirar'); }; });
   var ok = $('pqInsOk'); if(ok) ok.onclick = function(){ localStorage.setItem('pesq_vista_' + p.id, String(p.diario.length)); localStorage.setItem('pesq_insfech_' + p.id, String(p.diario.length)); desenhar(); };
+}
+/* 📄 Relatório (Visão geral): tabelas calculadas pela plataforma + texto da IA forte. Depois dele, pergunta se o projeto foi concluído (Encerrar). */
+function htmlRelatorio(p){
+  var R = S.rel && S.rel[p.id];
+  return '<h4>📄 Relatório do projeto</h4><p class="aviso">Introdução, metodologia, tabelas (média ± desvio padrão, CV), discussão e conclusão. As tabelas são calculadas pela plataforma; o texto é da IA (revise). Serve para o relatório final, a SEPEX ou para levar a outra IA.</p>' +
+    (R ? '<textarea id="pqRelTxt" rows="14" style="width:100%">' + esc(R) + '</textarea><div class="pqBts"><button class="mini" id="pqRelCopiar">📋 Copiar</button><button class="mini secundario" id="pqRelBaixar">⬇ Baixar (Word)</button></div>' +
+      (p.enc && p.enc.estado === 'aberto' ? '<div class="pqProp">O projeto foi concluído? <button class="mini secundario" id="pqRelEnc">🏁 Encerrar o projeto</button> <span class="aviso">(só tira da lista em execução; dá para reabrir)</span></div>' : '')
+      : '<div class="pqBts"><button class="secundario" id="pqRelGerar">📄 Gerar o relatório</button><span class="aviso" id="pqRelMsg"></span></div>');
+}
+function ligarRelatorio(){
+  var p = projAtual(); if(!p) return; S.rel = S.rel || {};
+  var g = $('pqRelGerar'); if(g) g.onclick = function(){ g.disabled = true; $('pqRelMsg').textContent = 'escrevendo (pode levar 1 minuto)…';
+    api('pesqRelatorio', {projetoId: p.id}).then(function(r){ S.rel[p.id] = r.texto; if(r.reserva) erroGeral('Usando a chave da plataforma (IA leve). Com a sua chave do Gemini o relatório sai pela IA forte.'); return api('pesqAbrir'); }).then(receber)
+      .catch(function(e){ g.disabled = false; $('pqRelMsg').textContent = ''; erroGeral(e.message); }); };
+  var c = $('pqRelCopiar'); if(c) c.onclick = function(){ var t = $('pqRelTxt'); t.select(); try{ navigator.clipboard.writeText(t.value); }catch(e){ document.execCommand('copy'); } c.textContent = '✓ Copiado'; };
+  var b = $('pqRelBaixar'); if(b) b.onclick = function(){
+    var md = $('pqRelTxt').value, html = esc(md).replace(/^### (.*)$/gm, '<h3>$1</h3>').replace(/^## (.*)$/gm, '<h2>$1</h2>').replace(/^# (.*)$/gm, '<h1>$1</h1>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/((?:^\|.*\|\s*$\n?)+)/gm, function(tb){ return '<table border="1" cellpadding="4" style="border-collapse:collapse">' + tb.trim().split('\n').filter(function(l){ return !/^\|[-| ]+\|$/.test(l.trim()); }).map(function(l){ return '<tr>' + l.trim().replace(/^\||\|$/g, '').split('|').map(function(c){ return '<td>' + c.trim() + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; })
+      .replace(/\n\n/g, '<p>').replace(/\n/g, '<br>');
+    var blob = new Blob(['<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial">' + html + '</body></html>'], {type: 'application/msword'});
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Relatorio - ' + p.dados.titulo.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) + '.doc'; a.click(); };
+  var e = $('pqRelEnc'); if(e) e.onclick = function(){ var x = $('pqEncerrar'); if(x) x.click(); };
 }
 function htmlDiario(p){
   return '<div class="caixa"><h2>🗂 Diário do projeto</h2>' + (p.diario.length ? '<ul class="pqDiario">' + p.diario.map(function(x){ return '<li><b>' + esc(x.em) + '</b> · ' + esc(x.por) + ' ' + esc(x.texto) + '</li>'; }).join('') + '</ul>' : '<p class="aviso">Nada ainda.</p>') + '</div>';
@@ -495,7 +517,7 @@ function ligarProjeto(){
   var po = $('pqOrient'); if(po) po.ontoggle = function(){ S.orientAberto = po.open; };
   var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenhar(); };
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
-  ligarChat(); ligarInsights();
+  ligarChat(); ligarInsights(); ligarRelatorio();
   document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); desenhar(); }; });
   ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
   var encAcao = function(acao, b){ b.disabled = true; api('pesqEncerrar', {projetoId: S.atual, acao: acao}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); };
