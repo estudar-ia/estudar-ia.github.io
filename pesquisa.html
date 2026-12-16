@@ -420,8 +420,18 @@ function ligarRelatorio(){
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Relatorio - ' + p.dados.titulo.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) + '.doc'; a.click(); };
   var e = $('pqRelEnc'); if(e) e.onclick = function(){ var x = $('pqEncerrar'); if(x) x.click(); };
 }
+function ligarReunioes(){
+  var p = projAtual(); if(!p) return;
+  var m = $('pqReuMarcar'); if(m) m.onclick = function(){ m.disabled = true; api('pesqReuniao', {projetoId: p.id, data: $('pqReuData').value, hora: $('pqReuHora').value, assunto: $('pqReuAss').value}).then(receber).catch(function(e){ m.disabled = false; erroGeral(e.message); }); };
+  document.querySelectorAll('[data-desmarcar]').forEach(function(b){ b.onclick = function(){ if(!confirm('Desmarcar esta reunião?')) return; b.disabled = true; api('pesqReuniao', {projetoId: p.id, apagar: b.getAttribute('data-desmarcar')}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
+}
 function htmlDiario(p){
-  return '<div class="caixa"><h2>🗂 Diário do projeto</h2>' + (p.diario.length ? '<ul class="pqDiario">' + p.diario.map(function(x){ return '<li><b>' + esc(x.em) + '</b> · ' + esc(x.por) + ' ' + esc(x.texto) + '</li>'; }).join('') + '</ul>' : '<p class="aviso">Nada ainda.</p>') + '</div>';
+  var hj = new Date(), hoje = hj.getFullYear() + '-' + String(hj.getMonth() + 1).padStart(2, '0') + '-' + String(hj.getDate()).padStart(2, '0');
+  var reu = (p.dados.reunioes || []).filter(function(r){ return r.data >= hoje; }).sort(function(a, b){ return (a.data + a.hora).localeCompare(b.data + b.hora); });
+  var htmlReu = '<div class="caixa"><h2>📅 Reuniões de orientação</h2>' + (reu.length ? '<ul>' + reu.map(function(r){ return '<li><b>' + dataBr(r.data) + (r.hora ? ' às ' + esc(r.hora) : '') + '</b>' + (r.assunto ? ' · ' + esc(r.assunto) : '') + ' <button class="link" data-desmarcar="' + esc(r.id) + '">desmarcar</button></li>'; }).join('') + '</ul>' : '<p class="aviso">Nenhuma reunião marcada.</p>') +
+    '<div class="pqLinha" style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end"><div><label class="rot" for="pqReuData">Data</label><input type="date" id="pqReuData"></div><div><label class="rot" for="pqReuHora">Hora</label><input type="time" id="pqReuHora"></div><div style="flex:1;min-width:160px"><label class="rot" for="pqReuAss">Assunto / tarefas</label><input id="pqReuAss" placeholder="ex.: discutir a acidez; trazer as fotos" style="width:100%"></div><button class="mini" id="pqReuMarcar">Marcar</button></div>' +
+    '<p class="aviso">Vai para o Diário e para a 📅 Agenda de toda a equipe (e para o Google Agenda de quem sincroniza). As coletas pendentes também aparecem lá.</p></div>';
+  return htmlReu + '<div class="caixa"><h2>🗂 Diário do projeto</h2>' + (p.diario.length ? '<ul class="pqDiario">' + p.diario.map(function(x){ return '<li><b>' + esc(x.em) + '</b> · ' + esc(x.por) + ' ' + esc(x.texto) + '</li>'; }).join('') + '</ul>' : '<p class="aviso">Nada ainda.</p>') + '</div>';
 }
 
 /* ---------- editor do projeto ---------- */
@@ -517,7 +527,7 @@ function ligarProjeto(){
   var po = $('pqOrient'); if(po) po.ontoggle = function(){ S.orientAberto = po.open; };
   var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenhar(); };
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
-  ligarChat(); ligarInsights(); ligarRelatorio();
+  ligarChat(); ligarInsights(); ligarRelatorio(); ligarReunioes();
   document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); desenhar(); }; });
   ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
   var encAcao = function(acao, b){ b.disabled = true; api('pesqEncerrar', {projetoId: S.atual, acao: acao}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); };
