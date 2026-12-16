@@ -2147,6 +2147,12 @@ function desenharCCOAval(a){
 var ROT_ATEND = {sim: ['✓', 'ok', 'atendida'], parcial: ['⚠', 'warn', 'em parte'], nao: ['✗', 'erro', 'não atendida'], cco: ['🧑‍⚖️', 'aviso', 'tarefa da CCO']};
 var CRIT_CCO = [['assiduidade', 'I · Assiduidade'], ['disciplina', 'II · Disciplina'], ['iniciativa', 'III · Capacidade de iniciativa'], ['responsabilidade', 'IV · Responsabilidade']];
 function notaFinalCCO(rel){ var c = rel.correcoes; return Number(c && c.notaCorrigida) || Number(rel.notaConferida) || 0; }
+// parecer CURTO do formulário oficial (o do passo 3 é o detalhado, para a ata) — pedido do Miguel em 15/12/2026
+function parecerFormCCO(rel){
+  var c = (rel.correcoes && rel.correcoes.conclusao) || rel.conclusao || '', desf = /desfav/i.test(c), t = totalFinalCCO(rel), n = notaFinalCCO(rel);
+  return 'A comissão avaliou a documentação apresentada. O(a) docente obteve ' + (typeof t === 'number' ? numBR(t, 2) + ' pontos na RAD' : 'pontuação na RAD') + (n ? ' (nota de produtividade ' + n + ')' : '') +
+    (desf ? ', sem atender aos requisitos da Resolução CODIR nº 06/2022. Parecer desfavorável à progressão funcional.' : ', atendendo aos requisitos da Resolução CODIR nº 06/2022. Parecer favorável à progressão funcional.');
+}
 function totalFinalCCO(rel){ var c = rel.correcoes; return c && typeof c.totalCorrigido === 'number' ? c.totalCorrigido : rel.totalConferido; }
 function htmlCorrCCO(a, rel){
   var corr = a.arquivos.filter(function(f){ return !f.gerado && CORRIGIDO_CCO.test(f.nome); }), c = rel.correcoes, h = '';
@@ -2171,12 +2177,13 @@ function htmlCorrCCO(a, rel){
 function htmlFormCCO(a, rel){
   var f = rel.formulario || {}, nota = f.produtividade || notaFinalCCO(rel) || 4, forms = formulariosCCO(a), feito = a.arquivos.filter(function(x){ return /^Formulário da CCO preenchido/.test(x.nome); });
   var sel = function(k, v){ return '<select data-ccocrit="' + k + '">' + [[4, 'MB · muito bom (4)'], [3, 'B · bom (3)'], [2, 'S · suficiente (2)'], [1, 'I · insuficiente (1)']].map(function(o){ return '<option value="' + o[0] + '"' + (Number(v) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
-  return '<div class="caixa"><h2>5 · Formulário de avaliação da CCO</h2><p class="aviso" style="margin-top:0">O formulário oficial (CCO-AVALIACAO-PARECER) que o docente mandou: a plataforma marca as notas dos critérios I a IV, escreve os pontos, a média e o parecer do passo 3, e guarda uma cópia preenchida na pasta. ' +
+  return '<div class="caixa"><h2>5 · Formulário de avaliação da CCO</h2><p class="aviso" style="margin-top:0">O formulário oficial (CCO-AVALIACAO-PARECER) que o docente mandou: a plataforma marca as notas dos critérios I a IV, escreve os pontos, a média e o parecer resumido abaixo, e guarda uma cópia preenchida na pasta. ' +
     'As assinaturas (3 membros da CCO, chefia imediata e docente) continuam no papel ou no SouGov.</p>' +
     (forms.length ? '<label>Formulário usado</label><select id="ccoFormArq">' + forms.map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.nome) + '</option>'; }).join('') + '</select>' :
       '<p class="warn">Não achei o formulário CCO-AVALIACAO-PARECER nos documentos. Envie o que o docente mandou (passo 1 ou 4).</p>') +
     '<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-top:6px">' + CRIT_CCO.map(function(c){ return '<div><label>' + c[1] + '</label>' + sel(c[0], f[c[0]] || 4) + '</div>'; }).join('') +
     '<div><label>V · Produtividade (pela pontuação)</label>' + sel('produtividade', nota) + '</div></div>' +
+    '<label>Parecer no formulário (resumido; o detalhado do passo 3 fica para a ata)</label><textarea id="ccoParecerForm" rows="3">' + esc(f.parecer || parecerFormCCO(rel)) + '</textarea>' +
     '<p style="margin:6px 0">Média de pontos: <b id="ccoMedia"></b> <span class="aviso">· nota de produtividade conferida pela IA: ' + esc(notaFinalCCO(rel)) + ' (total ' + esc(String(totalFinalCCO(rel)).replace('.', ',')) + ')</span></p>' +
     '<div class="botoes"><button type="button" id="btCcoForm"' + (forms.length ? '' : ' disabled') + '>📝 Preencher o formulário</button></div><div id="ccoFormMsg" class="aviso"></div>' +
     feito.map(function(x){ return '<div style="margin-top:4px"><a href="' + esc(x.url) + '" target="_blank" rel="noopener">📄 ' + esc(x.nome) + '</a>' + (f.em ? ' <span class="aviso">preenchido em ' + esc(f.em) + '</span>' : '') + '</div>'; }).join('') + '</div>';
@@ -2289,14 +2296,14 @@ function ligarPassosFinaisCCO(a, rel){
     api('progCCOParecer', {id: a.id, parecer: rel.correcoes.parecer}).then(function(){ b.textContent = '✓ Parecer do passo 3 atualizado'; }).catch(function(e){ b.disabled = false; alert(e.message); }); });
   if($('btCcoForm')) $('btCcoForm').addEventListener('click', function(){
     var b = this, m = $('ccoFormMsg'), v = notasFormCCO(), arq = formulariosCCO(a).filter(function(x){ return x.id === $('ccoFormArq').value; })[0];
-    v.parecer = $('ccoParecer').value.trim(); v.data = $('ccoDataAta').value.trim();
-    if(v.parecer.length < 20){ m.innerHTML = '<span class="erro">Escreva o parecer no passo 3 primeiro.</span>'; return; }
+    v.parecer = $('ccoParecerForm').value.trim(); v.data = $('ccoDataAta').value.trim();
+    if(v.parecer.length < 20){ m.innerHTML = '<span class="erro">Escreva o parecer do formulário.</span>'; return; }
     if(v.produtividade !== notaFinalCCO(rel) && !confirm('A produtividade escolhida (' + v.produtividade + ') é diferente da nota conferida pela pontuação (' + notaFinalCCO(rel) + '). Preencher assim mesmo?')) return;
     b.disabled = true; m.innerHTML = '<span class="giro"></span>Lendo o formulário…';
     var nome = 'Formulário da CCO preenchido — ' + a.avaliado + '.pdf', aviso = '';
     bytesArquivoCCO(a, arq).then(function(bytes){ m.innerHTML = '<span class="giro"></span>Marcando as notas e escrevendo o parecer…'; return preencherFormCCO(bytes, v); })
       .then(function(r){ aviso = r.aviso; m.innerHTML = '<span class="giro"></span>Guardando na pasta…'; return apiCCO('progCCOEnviar', {id: a.id, nome: nome, dados: bytesParaB64(r.bytes), mime: 'application/pdf'}); })
-      .then(function(){ return apiCCO('progCCOParecer', {id: a.id, parecer: v.parecer, formulario: {assiduidade: v.assiduidade, disciplina: v.disciplina, iniciativa: v.iniciativa, responsabilidade: v.responsabilidade, produtividade: v.produtividade, media: v.media, arquivo: nome}}); })
+      .then(function(){ return apiCCO('progCCOParecer', {id: a.id, parecer: $('ccoParecer').value, formulario: {parecer: v.parecer, assiduidade: v.assiduidade, disciplina: v.disciplina, iniciativa: v.iniciativa, responsabilidade: v.responsabilidade, produtividade: v.produtividade, media: v.media, arquivo: nome}}); })
       .then(function(r){ desenharCCOAval(r); var mm = $('ccoFormMsg'); if(mm){ mm.innerHTML = '<span class="ok">✓ Formulário preenchido e guardado. Abra e confira antes de assinar.</span>' + (aviso ? '<div class="warn">' + esc(aviso) + '</div>' : ''); mm.scrollIntoView({block: 'center'}); } })
       .catch(function(e){ b.disabled = false; m.innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   });
