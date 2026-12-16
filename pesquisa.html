@@ -184,7 +184,7 @@ function desenhar(){
     '<div class="pqAbas">' + [['res', '📊 Resultados'], ['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']].map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
   var miolo = S.aba === 'chat' ? htmlChat(p) : S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
   if(d.professor) h += htmlOrientandos(d);
-  $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + miolo + '</div></div>';
+  $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + htmlCertIC(p) + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
 }
 function analisesAtivas(p){ return (p.dados.analises || []).filter(function(a){ return !a.naoFara; }); }
@@ -425,6 +425,13 @@ function ligarReunioes(){
   var m = $('pqReuMarcar'); if(m) m.onclick = function(){ m.disabled = true; api('pesqReuniao', {projetoId: p.id, data: $('pqReuData').value, hora: $('pqReuHora').value, assunto: $('pqReuAss').value}).then(receber).catch(function(e){ m.disabled = false; erroGeral(e.message); }); };
   document.querySelectorAll('[data-desmarcar]').forEach(function(b){ b.onclick = function(){ if(!confirm('Desmarcar esta reunião?')) return; b.disabled = true; api('pesqReuniao', {projetoId: p.id, apagar: b.getAttribute('data-desmarcar')}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
 }
+/* 🎓 certificado de orientação de IC: sai depois da SEPEX; lembra o docente de subir na Progressão (some quando ele marca) */
+function htmlCertIC(p){
+  var dd = p.dados, hj = new Date(), hoje = hj.getFullYear() + '-' + String(hj.getMonth() + 1).padStart(2, '0') + '-' + String(hj.getDate()).padStart(2, '0');
+  if(!S.d.professor || dd.tipo !== 'IC' || localStorage.getItem('pesq_cert_' + p.id)) return '';
+  if(!((p.enc && p.enc.estado === 'encerrado') || (dd.fim && dd.fim < hoje))) return '';
+  return '<div class="caixa"><p>🎓 <b>Certificado de orientação de IC</b>: costuma chegar depois da SEPEX. Quando chegar, suba em <a class="link" href="progressao.html">📊 Progressão → comprovantes</a> para contar na sua progressão.</p><button class="mini secundario" id="pqCertOk">✓ Já subi (não lembrar mais)</button></div>';
+}
 function htmlDiario(p){
   var hj = new Date(), hoje = hj.getFullYear() + '-' + String(hj.getMonth() + 1).padStart(2, '0') + '-' + String(hj.getDate()).padStart(2, '0');
   var reu = (p.dados.reunioes || []).filter(function(r){ return r.data >= hoje; }).sort(function(a, b){ return (a.data + a.hora).localeCompare(b.data + b.hora); });
@@ -528,6 +535,7 @@ function ligarProjeto(){
   var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenhar(); };
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
   ligarChat(); ligarInsights(); ligarRelatorio(); ligarReunioes();
+  var co = $('pqCertOk'); if(co) co.onclick = function(){ localStorage.setItem('pesq_cert_' + S.atual, '1'); desenhar(); };
   document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); desenhar(); }; });
   ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
   var encAcao = function(acao, b){ b.disabled = true; api('pesqEncerrar', {projetoId: S.atual, acao: acao}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); };
