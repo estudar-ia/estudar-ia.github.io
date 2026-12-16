@@ -183,6 +183,7 @@ function desenhar(){
         (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
     '<div class="pqAbas">' + [['res', '📊 Resultados'], ['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']].map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
   var miolo = S.aba === 'chat' ? htmlChat(p) : S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
+  if(d.professor) h += htmlOrientandos(d);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
 }
@@ -363,6 +364,16 @@ function ligarChat(){
     api('pesqSalvar', {projeto: novo}).then(function(d){ marca(id, 'ok'); antes.id = p.id; S.desfazer = {id: p.id, dados: antes}; S.aba = 'chat'; receber(d); }).catch(function(e){ x.disabled = false; erroGeral(e.message); }); }; });
   var u = $('pqDesfazer'); if(u) u.onclick = function(){ u.disabled = true; api('pesqSalvar', {projeto: S.desfazer.dados}).then(function(d){ S.desfazer = null; receber(d); }).catch(function(e){ u.disabled = false; erroGeral(e.message); }); };
 }
+/* 👩‍🔬 Seus orientandos (docente): um quadro de todos os projetos em execução — quem, última atividade, coletas atrasadas. Minimizado. */
+function htmlOrientandos(d){
+  var l = d.projetos.filter(function(x){ return !x.enc || x.enc.estado !== 'encerrado'; }); if(l.length < 2) return '';
+  var linhas = l.map(function(x){
+    var al = x.dados.equipe.filter(function(m){ return m.papel === 'aluno'; }).map(function(m){ return m.nome.split(/\s+/)[0]; }).join(', ') || '—';
+    var atras = coletasPesq(x).filter(function(c){ return c.dif < 0; }).length, ult = (x.diario[0] || {}).em || '—';
+    return '<tr><td><button class="link" data-proj="' + esc(x.id) + '">' + esc(x.dados.titulo) + '</button><br><span class="aviso">' + esc(x.dados.tipo) + '</span></td><td>' + esc(al) + '</td><td>' + x.resultados.length + '</td><td>' + esc(String(ult).slice(0, 10)) + '</td><td' + (atras ? ' style="color:#B26A00;font-weight:700"' : '') + '>' + (atras || '—') + '</td></tr>'; }).join('');
+  return '<div class="caixa"><details' + (S.orientAberto ? ' open' : '') + ' id="pqOrient"><summary><b>👩‍🔬 Seus orientandos</b> <span class="aviso">' + l.length + ' projetos em execução</span></summary>' +
+    '<div style="overflow-x:auto"><table><tr><th>Projeto</th><th>Alunos</th><th>Resultados</th><th>Última atividade</th><th>Coletas atrasadas</th></tr>' + linhas + '</table></div></details></div>';
+}
 function htmlDiario(p){
   return '<div class="caixa"><h2>🗂 Diário do projeto</h2>' + (p.diario.length ? '<ul class="pqDiario">' + p.diario.map(function(x){ return '<li><b>' + esc(x.em) + '</b> · ' + esc(x.por) + ' ' + esc(x.texto) + '</li>'; }).join('') + '</ul>' : '<p class="aviso">Nada ainda.</p>') + '</div>';
 }
@@ -457,6 +468,7 @@ function ligarGerais(){
 function ligarProjeto(){
   document.querySelectorAll('[data-proj]').forEach(function(b){ b.onclick = function(){ S.atual = b.getAttribute('data-proj'); S.corrigindo = ''; desenhar(); }; });
   var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
+  var po = $('pqOrient'); if(po) po.ontoggle = function(){ S.orientAberto = po.open; };
   var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenhar(); };
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
   ligarChat();
