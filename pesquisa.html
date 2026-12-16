@@ -219,30 +219,52 @@ function seriesPesq(p, anId){
   });
   return Object.keys(ser).sort().map(function(k){ return {nome: k, pts: Object.keys(ser[k]).map(Number).sort(function(a, b){ return a - b; }).map(function(d){ return Object.assign({dia: d}, ser[k][d]); })}; });
 }
-function htmlGrafico(p){
-  var ans = (p.dados.analises || []).filter(function(a){ return p.resultados.some(function(r){ return r.dados.analise === a.id; }); });
-  if(!ans.length) return '';
-  var an = ans.filter(function(a){ return a.id === S.grafAn; })[0] || ans[0], ser = seriesPesq(p, an.id);
-  var cores = ['#0B6B3A', '#C2410C', '#1D4ED8', '#7E22CE', '#B45309', '#0E7490', '#BE185D', '#4D7C0F'];
-  var W = 560, H = 260, mE = 48, mD = 12, mT = 12, mB = 34, xs = [], ys = [];
+var CORES_PESQ = ['#0B6B3A', '#C2410C', '#1D4ED8', '#7E22CE', '#B45309', '#0E7490', '#BE185D', '#4D7C0F'];
+function svgPesq(ser, tipo){
+  var cores = CORES_PESQ, W = 560, H = 260, mE = 48, mD = 12, mT = 12, mB = 34, xs = [], ys = [];
   ser.forEach(function(s){ s.pts.forEach(function(q){ xs.push(q.dia); ys.push(q.m - q.dp, q.m + q.dp); }); });
   var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-  if(x1 === x0){ x0 -= 1; x1 += 1; } if(y1 === y0){ y0 -= 1; y1 += 1; } var fol = (y1 - y0) * 0.08; y0 -= fol; y1 += fol;
+  if(tipo === 'barras'){ y0 = Math.min(0, y0); x0 -= 0.5; x1 += 0.5; } if(x1 === x0){ x0 -= 1; x1 += 1; } if(y1 === y0){ y0 -= 1; y1 += 1; } var fol = (y1 - y0) * 0.08; if(tipo !== 'barras' || y0 < 0) y0 -= fol; y1 += fol;
   var X = function(v){ return mE + (v - x0) / (x1 - x0) * (W - mE - mD); }, Y = function(v){ return mT + (y1 - v) / (y1 - y0) * (H - mT - mB); };
   var fmt = function(v){ return Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2); };
   var g = '';
   for(var i = 0; i <= 4; i++){ var v = y0 + (y1 - y0) * i / 4; g += '<line x1="' + mE + '" x2="' + (W - mD) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e5e7eb"/><text x="' + (mE - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="11" fill="#6b7280">' + fmt(v) + '</text>'; }
   xs.filter(function(v, i, l){ return l.indexOf(v) === i; }).forEach(function(d){ g += '<text x="' + X(d) + '" y="' + (H - mB + 16) + '" text-anchor="middle" font-size="11" fill="#6b7280">' + d + '</text>'; });
   g += '<text x="' + ((W + mE) / 2) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="11" fill="#6b7280">dia</text>';
+  if(tipo === 'barras'){ var dl = xs.filter(function(v, i, l){ return l.indexOf(v) === i; }).sort(function(a, b){ return a - b; }), bw = Math.max(4, Math.min(26, (W - mE - mD) / (dl.length * ser.length + dl.length) )); }
   ser.forEach(function(s, k){ var c = cores[k % cores.length];
+    if(tipo === 'barras'){ s.pts.forEach(function(q){ var x = X(q.dia) - bw * ser.length / 2 + k * bw, yb = Y(Math.max(y0, 0)), yt = Y(q.m);
+      g += '<rect x="' + x + '" y="' + Math.min(yt, yb) + '" width="' + (bw - 2) + '" height="' + Math.abs(yb - yt) + '" fill="' + c + '"><title>' + esc(s.nome) + ' · dia ' + q.dia + ': ' + fmt(q.m) + ' ± ' + fmt(q.dp) + ' (n=' + q.n + ')</title></rect>' + (q.dp ? '<line x1="' + (x + bw / 2 - 1) + '" x2="' + (x + bw / 2 - 1) + '" y1="' + Y(q.m - q.dp) + '" y2="' + Y(q.m + q.dp) + '" stroke="#111"/>' : ''); }); return; }
     g += '<polyline fill="none" stroke="' + c + '" stroke-width="2" points="' + s.pts.map(function(q){ return X(q.dia) + ',' + Y(q.m); }).join(' ') + '"/>';
     s.pts.forEach(function(q){ if(q.dp) g += '<line x1="' + X(q.dia) + '" x2="' + X(q.dia) + '" y1="' + Y(q.m - q.dp) + '" y2="' + Y(q.m + q.dp) + '" stroke="' + c + '"/>';
       g += '<circle cx="' + X(q.dia) + '" cy="' + Y(q.m) + '" r="4" fill="' + c + '"><title>' + esc(s.nome) + ' · dia ' + q.dia + ': ' + fmt(q.m) + ' ± ' + fmt(q.dp) + ' (n=' + q.n + ')</title></circle>'; }); });
+  return g;
+}
+function graficoPedido(p, o){
+  var an = achaAnPesq(p.dados, o.analise || ''); if(!an) return null;
+  var tr = (o.tratamentos || []).map(semAcento), dias = (o.dias || []).map(Number);
+  var ser = seriesPesq(p, an.id).filter(function(s){ return !tr.length || tr.some(function(t){ return semAcento(s.nome).indexOf(t) !== -1; }); })
+    .map(function(s){ return {nome: s.nome, pts: s.pts.filter(function(q){ return !dias.length || dias.indexOf(q.dia) !== -1; })}; }).filter(function(s){ return s.pts.length; });
+  return ser.length ? {an: an, ser: ser} : null;
+}
+function htmlGrafIA(p){
+  var G = S.grafIA && S.grafIA[p.id], out = '';
+  if(G){ var x = graficoPedido(p, G);
+    out = x ? '<h4>' + esc(G.titulo || x.an.nome) + '</h4><svg viewBox="0 0 560 260" style="width:100%;height:auto" role="img" aria-label="' + esc(G.titulo || x.an.nome) + '">' + svgPesq(x.ser, G.tipo === 'barras' ? 'barras' : 'linha') + '</svg>' +
+      '<div class="aviso">' + x.ser.map(function(s, k){ return '<span style="white-space:nowrap;margin-right:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + CORES_PESQ[k % CORES_PESQ.length] + '"></span> ' + esc(s.nome) + '</span>'; }).join('') + '</div>' + (G.explicacao ? '<p>' + esc(G.explicacao) + '</p>' : '')
+      : '<p class="aviso">Não há resultados para esse pedido (' + esc(G.analise || '?') + ').</p>'; }
+  return '<h4>✨ Peça um gráfico</h4><div style="display:flex;gap:6px"><input id="pqGrafPed" placeholder="ex.: barras da acidez só no T1 e T2" style="flex:1;min-width:0"><button class="mini" id="pqGrafIA">Gerar</button></div><span class="aviso" id="pqGrafMsg">A IA escolhe o que mostrar; os números vêm da planilha.</span>' + out;
+}
+function htmlGrafico(p){
+  var ans = (p.dados.analises || []).filter(function(a){ return p.resultados.some(function(r){ return r.dados.analise === a.id; }); });
+  if(!ans.length) return '';
+  var an = ans.filter(function(a){ return a.id === S.grafAn; })[0] || ans[0], ser = seriesPesq(p, an.id);
+  var cores = CORES_PESQ, W = 560, H = 260, g = svgPesq(ser, 'linha');
   return '<div class="caixa"><details id="pqGrafBox"' + (S.grafAberto ? ' open' : '') + '><summary><b>📈 Gráfico</b> <span class="aviso">média ± desvio padrão por dia</span></summary>' +
     '<label class="rot" for="pqGrafAn">Análise</label><select id="pqGrafAn">' + ans.map(function(a){ return '<option value="' + esc(a.id) + '"' + (a.id === an.id ? ' selected' : '') + '>' + esc(a.nome) + (a.unidade ? ' (' + esc(a.unidade) + ')' : '') + '</option>'; }).join('') + '</select>' +
     '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;margin-top:8px" role="img" aria-label="Gráfico de ' + esc(an.nome) + '">' + g + '</svg>' +
     '<div class="aviso">' + ser.map(function(s, k){ return '<span style="white-space:nowrap;margin-right:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + cores[k % cores.length] + '"></span> ' + esc(s.nome) + '</span>'; }).join('') + '</div>' +
-    '<p class="aviso">Barras = desvio padrão das repetições (n−1). Toque num ponto para ver o valor.</p></details></div>';
+    '<p class="aviso">Barras = desvio padrão das repetições (n−1). Toque num ponto para ver o valor.</p>' + htmlGrafIA(p) + '</details></div>';
 }
 function htmlPlanilha(p){
   var rs = p.resultados.slice().sort(function(a, b){
@@ -531,6 +553,8 @@ function ligarGerais(){
 function ligarProjeto(){
   document.querySelectorAll('[data-proj]').forEach(function(b){ b.onclick = function(){ S.atual = b.getAttribute('data-proj'); S.corrigindo = ''; desenhar(); }; });
   var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
+  var gi = $('pqGrafIA'); if(gi) gi.onclick = function(){ var t = $('pqGrafPed').value.trim(), p = projAtual(); if(!t) return; gi.disabled = true; $('pqGrafMsg').textContent = 'montando…';
+    api('pesqGrafico', {projetoId: p.id, pedido: t}).then(function(r){ S.grafIA = S.grafIA || {}; S.grafIA[p.id] = r.grafico; S.grafAberto = true; desenhar(); }).catch(function(e){ gi.disabled = false; $('pqGrafMsg').textContent = ''; erroGeral(e.message); }); };
   var po = $('pqOrient'); if(po) po.ontoggle = function(){ S.orientAberto = po.open; };
   var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenhar(); };
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
