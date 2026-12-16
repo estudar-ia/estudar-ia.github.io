@@ -181,7 +181,7 @@ function desenhar(){
       return '<span class="pqPessoa"><span class="pqIni' + (m.papel === 'aluno' ? ' pqAl' : '') + '">' + esc(ini) + '</span>' + esc(m.nome) + ' · ' + esc(m.papel) +
         (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
     '<div class="pqAbas">' + [['res', '📊 Resultados'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']].map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
-  var miolo = S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p);
+  var miolo = S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
 }
@@ -205,6 +205,42 @@ function htmlLancar(p){
     Array.apply(null, Array(nRep)).map(function(_, i){ return '<input inputmode="decimal" data-rep="' + i + '" placeholder="' + (i + 1) + 'ª" value="' + esc(reps[i] != null ? String(reps[i]).replace('.', ',') : '') + '">'; }).join('') + '</div>' +
     '<div style="margin-top:10px"><label class="rot" for="pqObs">Observação (opcional)</label><input id="pqObs" maxlength="500" value="' + esc(cor ? v.obs || '' : '') + '"></div>' +
     '<div class="pqBts"><span class="aviso" id="pqPrevia"></span><span style="margin-left:auto"></span>' + (cor ? '<button class="secundario" id="pqCancelarCor">Cancelar</button>' : '') + '<button id="pqGravar">' + (cor ? 'Gravar correção' : 'Gravar') + '</button></div><div id="pqMsgLanc"></div></div>';
+}
+/* 📈 gráfico (sem IA): média ± desvio padrão (n−1) por dia, uma linha por tratamento (e lote, se houver mais de um) */
+function seriesPesq(p, anId){
+  var multiLote = (p.dados.lotes || []).length > 1, ser = {};
+  p.resultados.forEach(function(r){ var x = r.dados; if(x.analise !== anId || x.dia == null || !isFinite(x.dia)) return;
+    var v = (x.reps || []).map(Number).filter(isFinite); if(!v.length) return;
+    var nome = [x.tratamento, multiLote ? x.lote : ''].filter(Boolean).join(' · ') || 'Resultado';
+    var n = v.length, m = v.reduce(function(a, b){ return a + b; }, 0) / n, dp = n > 1 ? Math.sqrt(v.reduce(function(a, b){ return a + (b - m) * (b - m); }, 0) / (n - 1)) : 0;
+    (ser[nome] = ser[nome] || {})[x.dia] = {m: m, dp: dp, n: n};
+  });
+  return Object.keys(ser).sort().map(function(k){ return {nome: k, pts: Object.keys(ser[k]).map(Number).sort(function(a, b){ return a - b; }).map(function(d){ return Object.assign({dia: d}, ser[k][d]); })}; });
+}
+function htmlGrafico(p){
+  var ans = (p.dados.analises || []).filter(function(a){ return p.resultados.some(function(r){ return r.dados.analise === a.id; }); });
+  if(!ans.length) return '';
+  var an = ans.filter(function(a){ return a.id === S.grafAn; })[0] || ans[0], ser = seriesPesq(p, an.id);
+  var cores = ['#0B6B3A', '#C2410C', '#1D4ED8', '#7E22CE', '#B45309', '#0E7490', '#BE185D', '#4D7C0F'];
+  var W = 560, H = 260, mE = 48, mD = 12, mT = 12, mB = 34, xs = [], ys = [];
+  ser.forEach(function(s){ s.pts.forEach(function(q){ xs.push(q.dia); ys.push(q.m - q.dp, q.m + q.dp); }); });
+  var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+  if(x1 === x0){ x0 -= 1; x1 += 1; } if(y1 === y0){ y0 -= 1; y1 += 1; } var fol = (y1 - y0) * 0.08; y0 -= fol; y1 += fol;
+  var X = function(v){ return mE + (v - x0) / (x1 - x0) * (W - mE - mD); }, Y = function(v){ return mT + (y1 - v) / (y1 - y0) * (H - mT - mB); };
+  var fmt = function(v){ return Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2); };
+  var g = '';
+  for(var i = 0; i <= 4; i++){ var v = y0 + (y1 - y0) * i / 4; g += '<line x1="' + mE + '" x2="' + (W - mD) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e5e7eb"/><text x="' + (mE - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="11" fill="#6b7280">' + fmt(v) + '</text>'; }
+  xs.filter(function(v, i, l){ return l.indexOf(v) === i; }).forEach(function(d){ g += '<text x="' + X(d) + '" y="' + (H - mB + 16) + '" text-anchor="middle" font-size="11" fill="#6b7280">' + d + '</text>'; });
+  g += '<text x="' + ((W + mE) / 2) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="11" fill="#6b7280">dia</text>';
+  ser.forEach(function(s, k){ var c = cores[k % cores.length];
+    g += '<polyline fill="none" stroke="' + c + '" stroke-width="2" points="' + s.pts.map(function(q){ return X(q.dia) + ',' + Y(q.m); }).join(' ') + '"/>';
+    s.pts.forEach(function(q){ if(q.dp) g += '<line x1="' + X(q.dia) + '" x2="' + X(q.dia) + '" y1="' + Y(q.m - q.dp) + '" y2="' + Y(q.m + q.dp) + '" stroke="' + c + '"/>';
+      g += '<circle cx="' + X(q.dia) + '" cy="' + Y(q.m) + '" r="4" fill="' + c + '"><title>' + esc(s.nome) + ' · dia ' + q.dia + ': ' + fmt(q.m) + ' ± ' + fmt(q.dp) + ' (n=' + q.n + ')</title></circle>'; }); });
+  return '<div class="caixa"><details id="pqGrafBox"' + (S.grafAberto ? ' open' : '') + '><summary><b>📈 Gráfico</b> <span class="aviso">média ± desvio padrão por dia</span></summary>' +
+    '<label class="rot" for="pqGrafAn">Análise</label><select id="pqGrafAn">' + ans.map(function(a){ return '<option value="' + esc(a.id) + '"' + (a.id === an.id ? ' selected' : '') + '>' + esc(a.nome) + (a.unidade ? ' (' + esc(a.unidade) + ')' : '') + '</option>'; }).join('') + '</select>' +
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;margin-top:8px" role="img" aria-label="Gráfico de ' + esc(an.nome) + '">' + g + '</svg>' +
+    '<div class="aviso">' + ser.map(function(s, k){ return '<span style="white-space:nowrap;margin-right:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + cores[k % cores.length] + '"></span> ' + esc(s.nome) + '</span>'; }).join('') + '</div>' +
+    '<p class="aviso">Barras = desvio padrão das repetições (n−1). Toque num ponto para ver o valor.</p></details></div>';
 }
 function htmlPlanilha(p){
   var rs = p.resultados.slice().sort(function(a, b){
@@ -357,6 +393,8 @@ function ligarGerais(){
 function ligarProjeto(){
   document.querySelectorAll('[data-proj]').forEach(function(b){ b.onclick = function(){ S.atual = b.getAttribute('data-proj'); S.corrigindo = ''; desenhar(); }; });
   var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
+  var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenhar(); };
+  var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
   document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); desenhar(); }; });
   ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
   var encAcao = function(acao, b){ b.disabled = true; api('pesqEncerrar', {projetoId: S.atual, acao: acao}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); };
