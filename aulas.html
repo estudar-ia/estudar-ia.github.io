@@ -3917,7 +3917,7 @@ function desenharPF(){
     api('pfDefesaLocal', {disciplinaId: PFV.d.id, grupoId: b.dataset.pflocal, local: novo}).then(function(x){ PFV.r = x; desenharPF(); $('pfMsg').innerHTML = '<span class="ok">✓ Local salvo. Se a ata já tinha sido gerada, gere de novo pelo formulário para sair com o local novo.</span>'; })
       .catch(function(e){ b.disabled = false; alert(e.message); }); }); });
   el.querySelectorAll('[data-pfnota]').forEach(function(inp){ inp.addEventListener('change', function(){ inp.disabled = true;
-    api('pfNota', {disciplinaId: PFV.d.id, grupoId: inp.dataset.pfnota, nota: inp.value}).then(function(x){ PFV.r = x; desenharPF(); }).catch(function(e){ inp.disabled = false; alert(e.message); }); }); });
+    api('pfNota', {disciplinaId: PFV.d.id, grupoId: inp.dataset.pfnota, nota: inp.value}).then(function(x){ PFV.r = x; desenharPF(); var m = msgNotaTurmaPF(x.notaTurma); if(m && $('pfMsg')) $('pfMsg').innerHTML = m.replace(/^<br>/, ''); }).catch(function(e){ inp.disabled = false; alert(e.message); }); }); });
   el.querySelectorAll('[data-pfedit]').forEach(function(b){ b.addEventListener('click', function(){
     var g = r.grupos.filter(function(x){ return x.id === b.dataset.pfedit; })[0], box = el.querySelector('[data-pfeditbox="' + g.id + '"]');
     if(box.innerHTML){ box.innerHTML = ''; return; }
@@ -4039,9 +4039,17 @@ function desenharLidoPF(){
     b.disabled = true; $('pfMsgLido').textContent = 'Salvando e arquivando no Drive…';
     api('pfSalvar', {disciplinaId: PFV.d.id, arquivoId: l.arquivoId, tipo: box.querySelector('[data-pft]').value, tipoAuto: l.tipo, campos: c, grupoId: box.querySelector('[data-pfg]').value})
       .then(function(x){ PFV.lido = null; PFV.r = x; desenharPF(); var a = x.avisoBanca;
-        $('pfMsg').innerHTML = 'Documento salvo na pasta do grupo e planilhas atualizadas.' + (a ? (a.erro ? '<br><span class="t-err">E-mail à banca não enviado: ' + esc(a.erro) + '</span>' : (a.enviado.length ? '<br>✉ E-mail formal enviado a: <b>' + a.enviado.map(esc).join(', ') + '</b>.' : '') + (a.ja ? '<br>✉ Esta banca já tinha recebido o e-mail em ' + esc(a.ja) + ' (não enviei de novo).' : '') + (a.semEmail.length ? '<br><span class="t-err">Sem e-mail cadastrado (não recebeu): ' + a.semEmail.map(esc).join(', ') + '. Cadastre na lista de docentes da Progressão ou na aba "Dados da banca".</span>' : '')) : ''); })
+        $('pfMsg').innerHTML = 'Documento salvo na pasta do grupo e planilhas atualizadas.' + (a ? (a.erro ? '<br><span class="t-err">E-mail à banca não enviado: ' + esc(a.erro) + '</span>' : (a.enviado.length ? '<br>✉ E-mail formal enviado a: <b>' + a.enviado.map(esc).join(', ') + '</b>.' : '') + (a.ja ? '<br>✉ Esta banca já tinha recebido o e-mail em ' + esc(a.ja) + ' (não enviei de novo).' : '') + (a.semEmail.length ? '<br><span class="t-err">Sem e-mail cadastrado (não recebeu): ' + a.semEmail.map(esc).join(', ') + '. Cadastre na lista de docentes da Progressão ou na aba "Dados da banca".</span>' : '')) : '') + msgNotaTurmaPF(x.notaTurma); })
       .catch(function(e){ b.disabled = false; $('pfMsgLido').innerHTML = '<span class="t-err">' + esc(e.message) + '</span>'; });
   });
+}
+
+// a nota da ata de defesa (PF II) lançada na aba Notas da turma (17/12/2026)
+function msgNotaTurmaPF(n){
+  if(!n) return '';
+  if(n.erro) return '<br><span class="t-err">A nota não foi para a aba Notas: ' + esc(n.erro) + '.</span>';
+  return (n.lancados.length ? '<br><span class="ok">✓ Nota ' + esc(String(n.nota).replace('.', ',')) + ' lançada na aba Notas (item "' + esc(n.item) + '") para: <b>' + n.lancados.map(esc).join(', ') + '</b>.</span>' : '') +
+    (n.fora.length ? '<br><span class="t-err">Não achei inscrito(s) nesta disciplina: ' + n.fora.map(esc).join(', ') + ' (lance à mão na aba Notas).</span>' : '');
 }
 
 function bannerPendentes(pend){
