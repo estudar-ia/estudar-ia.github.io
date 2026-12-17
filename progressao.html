@@ -1238,7 +1238,7 @@ var PAC = null;
 function foraDrv(f){ var pl = f.appProperties && f.appProperties.plat; return !!(pl && f.md5Checksum && pl !== f.md5Checksum); }
 function carregarPacote(){
   return api('progPacote').then(function(p){ PAC = p; if(!p.proprio) return; return pastaCicloDrv().then(function(c){ PAC.pasta = c.webViewLink;
-      return drvPasta(PASTA_APROV, c.id).then(function(pa){ return drvListar(pa.id); }).then(function(l){ PAC.aprovadosArqs = l.filter(function(f){ return /^\d+ - /.test(f.name); }).map(function(f){ return {id: f.id, tam: Number(f.size) || 0, md5: f.md5Checksum || '', fora: foraDrv(f), nome: f.name, url: f.webViewLink, em: new Date(f.modifiedTime).toLocaleDateString('pt-BR')}; }).sort(function(a, b){ return a.nome.localeCompare(b.nome, 'pt', {numeric: true}); }); }, function(){})
+      return drvPasta(PASTA_APROV, c.id).then(function(pa){ return drvListar(pa.id); }).then(function(l){ PAC.aprovadosArqs = l.filter(function(f){ return /^\d+ - /.test(f.name); }).map(function(f){ return {id: f.id, tam: Number(f.size) || 0, md5: f.md5Checksum || '', fora: foraDrv(f), nome: f.name, url: f.webViewLink, ms: new Date(f.modifiedTime).getTime() || 0, em: new Date(f.modifiedTime).toLocaleDateString('pt-BR')}; }).sort(function(a, b){ return a.nome.localeCompare(b.nome, 'pt', {numeric: true}); }); }, function(){})
         .then(function(){ return drvListar(c.id); }); }).then(function(fs){ PAC.arquivos = fs.filter(function(f){ return /^[1-6] - /.test(f.name); }).map(function(f){ return {id: f.id, tam: Number(f.size) || 0, mime: f.mimeType, md5: f.md5Checksum || '', fora: foraDrv(f), nome: f.name, url: f.webViewLink, em: new Date(f.modifiedTime).toLocaleDateString('pt-BR'), ms: new Date(f.modifiedTime).getTime(), desc: f.description || ''}; }).sort(function(a, b){ return a.nome.localeCompare(b.nome); }); }).catch(function(e){ PAC.erroDrive = e.message; }); }).then(function(){ desenharPacote(); }).catch(function(e){ var b = $('pacoteBox'); if(b) b.innerHTML = '<h2>📦 Pacote para a CCO</h2><p class="aviso">' + esc(e.message) + '</p>'; });
 }
 function arqDo(n){ return (PAC.arquivos || []).filter(function(a){ return a.nome.indexOf(n + ' - ') === 0; }); }
@@ -1531,8 +1531,10 @@ function htmlFluxoCCO(){
     '<div style="margin-top:8px;line-height:1.7">' + [1, 2, 3, 4, 5, 6].map(linhaN).join('') + extras + '</div>' +
     '<div class="botoes" style="margin-top:6px"><button type="button" id="btAprovOk">✅ Tudo certo: aprovado pela CCO</button></div><div id="msgAprovCCO" style="margin-top:6px"></div>';
   // 5 · SUAP
+  var arqU = unicosAprov(arqA);   // 17/12/2026: cópia repetida na pasta aparecia duas vezes
   var c5 = '<div class="aviso">Baixe os arquivos na ordem e anexe no SUAP, um por um. O SUAP pede documentos externos em PDF (de preferência PDF/A).</div>' +
-    (arqA.length ? '<div style="margin-top:6px;line-height:1.9">' + arqA.map(function(a){ return '<div>' + esc(a.nome) + ' <span class="aviso">' + (a.tam ? (a.tam / 1048576).toFixed(1).replace('.', ',') + ' MB' : '') + '</span> · <a href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">⬇ baixar</a> · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">abrir</a></div>'; }).join('') + '</div>' : '<div class="aviso">A pasta dos aprovados ainda está vazia.</div>') +
+    (arqU.length ? '<div class="botoes" style="margin-top:6px"><button type="button" class="sec" id="btBaixarSuap">⬇ Baixar todos para uma pasta</button></div><div id="msgSuap" style="margin-top:4px"></div>' : '') +
+    (arqU.length ? '<div style="margin-top:6px;line-height:1.9">' + arqU.map(function(a){ return '<div>' + esc(a.nome) + ' <span class="aviso">' + (a.tam ? (a.tam / 1048576).toFixed(1).replace('.', ',') + ' MB' : '') + '</span> · <a href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">⬇ baixar</a> · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">abrir</a></div>'; }).join('') + '</div>' : '<div class="aviso">A pasta dos aprovados ainda está vazia.</div>') +
     '<div class="botoes" style="margin-top:6px"><button type="button" id="btSuapOk">' + (f.suapOk ? '↩ Desmarcar' : '✓ Já enviei pelo SUAP') + '</button></div>';
   return '<h3 style="margin:14px 0 4px">🧭 Andamento com a CCO</h3>' + htmlForaCCO() +
     etapa(0, 'Enviar à CCO', f.enviadoEm, (atual === 2 && !f.semCorrecoes ? '<div class="aviso">O e-mail com os documentos corrigidos está no passo 3.</div>' : emailCCO('envio')) +   // um e-mail só na tela: dois repetiam os ids e o botão do passo 3 não respondia (15/12/2026)
@@ -1542,6 +1544,22 @@ function htmlFluxoCCO(){
     etapa(3, 'Aprovado pela CCO', f.aprovadoOk, c4) +
     etapa(4, 'Enviar à CPPD pelo SUAP', f.suapOk, c5);
 }
+// um arquivo por número ("1 - …", "2 - …"): fica o mais novo; os de número acima de 6 (extras) ficam todos
+function unicosAprov(l){ var vistos = {}, out = [];
+  (l || []).slice().sort(function(a, b){ return (b.ms || 0) - (a.ms || 0); }).forEach(function(a){ var m = /^(\d+) - /.exec(a.nome || ''), k = m ? m[1] : a.id;
+    if(m && Number(k) <= 6 && vistos[k]) return; vistos[k] = 1; out.push(a); });
+  return out.sort(function(a, b){ return a.nome.localeCompare(b.nome, 'pt', {numeric: true}); }); }
+// baixa todos de uma vez: Chrome/Edge no computador gravam soltos numa pasta escolhida; senão, um download por arquivo
+function baixarTodosSuap(b){ var l = unicosAprov(PAC.aprovadosArqs || []), msg = function(t){ $('msgSuap').innerHTML = t; };
+  var umPorUm = function(){ l.forEach(function(a, i){ setTimeout(function(){ var x = document.createElement('a'); x.href = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(a.id); x.target = '_blank'; x.rel = 'noopener'; document.body.appendChild(x); x.click(); x.remove(); }, i * 900); });
+    msg('<span class="aviso">Baixando ' + l.length + ' arquivos para a pasta Downloads. Se o navegador perguntar, permita baixar vários arquivos.</span>'); };
+  if(!proprio() || !window.showDirectoryPicker) return umPorUm();
+  window.showDirectoryPicker({mode: 'readwrite'}).then(function(dir){ b.disabled = true; var i = 0;
+    var prox = function(){ if(i >= l.length){ b.disabled = false; return msg('<span style="color:#1e6b3a">✓ ' + l.length + ' arquivos gravados na pasta "' + esc(dir.name) + '".</span>'); }
+      var a = l[i++]; msg('<span class="giro"></span> ' + i + ' de ' + l.length + ': ' + esc(a.nome));
+      return drv('drive/v3/files/' + encodeURIComponent(a.id) + '?alt=media').then(function(r){ return r.blob(); }).then(function(bl){
+        return dir.getFileHandle(a.nome.replace(/[\\\/:*?"<>|]/g, ''), {create: true}).then(function(fh){ return fh.createWritable(); }).then(function(w){ return w.write(bl).then(function(){ return w.close(); }); }); }).then(prox); };
+    return prox(); }).catch(function(e){ b.disabled = false; if(e && e.name === 'AbortError') return; msg('<span class="erro">' + esc(e.message || String(e)) + '</span>'); }); }
 function apiFluxo(acao, dados){ return api('progFluxoCCO', {acao: acao, dados: dados || {}}); }
 // botão/link das etapas: mostra que está trabalhando, recarrega o pacote e mostra o erro (se houver) no lugar
 function cliqueFluxo(el, acao, dados){
@@ -1605,6 +1623,7 @@ function ligarFluxoCCO(){
     var ap = (PAC.fluxo || {}).aprovados || [], falta = [1, 2, 3, 4, 5, 6].filter(function(n){ return !ap.some(function(a){ return a.n === n; }); }), semAss = ap.filter(function(a){ return a.faltam && a.faltam.length; });
     if((falta.length || semAss.length) && !confirm((falta.length ? 'Ainda falta: ' + falta.map(function(n){ return n + ' (' + NOMES_APROV[n] + ')'; }).join(', ') + '.\n' : '') + (semAss.length ? 'Falta assinatura em: ' + semAss.map(function(a){ return a.nome; }).join(', ') + '.\n' : '') + '\nMarcar como aprovado mesmo assim?')) return;
     cliqueFluxo(bo, 'estado', {campo: 'aprovadoOk', valor: true}); });
+  var bbs = $('btBaixarSuap'); if(bbs) bbs.addEventListener('click', function(){ baixarTodosSuap(bbs); });
   var bsu = $('btSuapOk'); if(bsu) bsu.addEventListener('click', function(){ cliqueFluxo(bsu, 'estado', {campo: 'suapOk', valor: !(PAC.fluxo || {}).suapOk}); });
   // arquivo mexido fora
   var mf = function(h){ var e = $('msgFora'); if(e) e.innerHTML = h; };
