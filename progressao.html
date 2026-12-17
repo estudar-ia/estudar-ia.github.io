@@ -1525,7 +1525,7 @@ function htmlFluxoCCO(){
     return '<div style="color:' + (falta ? '#8a4b00' : '#1e6b3a') + '">' + (falta ? '⚠ ' : '✓ ') + '<a href="' + esc((arq || a).url || '#') + '" target="_blank" rel="noopener">' + esc((arq || a).nome) + '</a>' +
       (a && a.assinantes && a.assinantes.length ? ' <span class="aviso">· assinado por ' + esc(a.assinantes.join(', ')) + '</span>' : '') + (falta ? ' <b>· falta a assinatura de ' + esc(a.faltam.join(', ')) + '</b>' : '') + '</div>'; };
   var extras = ap.filter(function(x){ return x.n > 6; }).map(function(a){ return '<div>✓ <a href="' + esc(a.url || '#') + '" target="_blank" rel="noopener">' + esc(a.nome) + '</a></div>'; }).join('');
-  var c4 = '<div class="aviso">Quando a banca mandar tudo assinado: envie os PDFs aqui (pode ser todos de uma vez). A IA reconhece cada um, confere as assinaturas e guarda na pasta "' + PASTA_APROV + '" (dentro do ciclo), numerados na ordem.</div>' +
+  var c4 = '<div class="aviso">Quando a banca mandar tudo assinado: envie os PDFs aqui (pode ser todos de uma vez). A IA reconhece cada um, confere as assinaturas (no 5, a banca e você; na ata, a banca) e guarda na pasta "' + PASTA_APROV + '" (dentro do ciclo), numerados na ordem.</div>' +
     '<div class="botoes" style="margin-top:6px"><label class="btn" style="margin:0;font-size:14px">📤 Enviar os PDFs assinados pela banca<input type="file" id="arqAprovCCO" multiple accept="application/pdf,image/jpeg,image/png" class="oculto"></label>' +
     '<button type="button" class="sec" id="btMeusAprov">📎 Trazer os que eu assinei (1 a 4)</button></div>' +
     '<div style="margin-top:8px;line-height:1.7">' + [1, 2, 3, 4, 5, 6].map(linhaN).join('') + extras + '</div>' +
