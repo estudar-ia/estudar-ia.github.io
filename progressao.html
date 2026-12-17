@@ -1592,13 +1592,13 @@ function ligarFluxoCCO(){
         .then(function(){ feitos++; um(i + 1); }).catch(function(e){ erros.push(f.name + ': ' + e.message); um(i + 1); }); };
     um(0); });
   var bm = $('btMeusAprov'); if(bm) bm.addEventListener('click', function(){ bm.disabled = true; m4('<span class="giro"></span> Copiando os PDFs que você assinou…');
-    var feito = proprio() ? pastaCicloDrv().then(function(c){ return drvPasta(PASTA_APROV, c.id); }).then(function(pa){
-        var tem = ((PAC.fluxo || {}).aprovados || []).map(function(a){ return a.n; });
+    var feito = proprio() ? pastaCicloDrv().then(function(c){ return drvPasta(PASTA_APROV, c.id); }).then(function(pa){ return drvListar(pa.id).then(function(naPasta){   // 17/12/2026: clique duplo copiava 2 vezes
+        var tem = ((PAC.fluxo || {}).aprovados || []).map(function(a){ return a.n; }).concat([1, 2, 3, 4].filter(function(n){ return (naPasta || []).some(function(x){ return x.name.indexOf(n + ' - ') === 0; }); }));
         var nomes = ['1 - Folha de protocolo (assinada).pdf', '2 - Portaria da última progressão.pdf', '3 - RAD assinada.pdf', '4 - Comprovantes da RAD (assinado).pdf'];
         return Promise.all(nomes.map(function(nm){ var n = Number(nm.charAt(0)), a = (PAC.arquivos || []).filter(function(x){ return x.nome === nm; })[0]; if(!a || tem.indexOf(n) !== -1) return null;
           var novo = n + ' - ' + NOMES_APROV[n] + (n === 2 ? '' : ' (assinado)') + '.pdf';
           return drv('drive/v3/files/' + a.id + '/copy?fields=id,webViewLink', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: novo, parents: [pa.id]})}).then(function(r){ return r.json(); })
-            .then(function(r){ return api('progAprovadoRegistrar', {info: {n: n, nome: novo, titulo: NOMES_APROV[n], assinantes: n === 2 ? [] : [PAC.perfil.nome], faltam: [], url: r.webViewLink, meu: true}}); }); })); })
+            .then(function(r){ return api('progAprovadoRegistrar', {info: {n: n, nome: novo, titulo: NOMES_APROV[n], assinantes: n === 2 ? [] : [PAC.perfil.nome], faltam: [], url: r.webViewLink, meu: true}}); }); })); }); })
       : api('progAprovadosMeus');
     feito.then(carregarPacote).catch(function(e){ bm.disabled = false; m4('<span class="erro">' + esc(e.message) + '</span>'); }); });
   var bo = $('btAprovOk'); if(bo) bo.addEventListener('click', function(){
