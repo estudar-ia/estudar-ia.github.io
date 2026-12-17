@@ -1549,17 +1549,22 @@ function unicosAprov(l){ var vistos = {}, out = [];
   (l || []).slice().sort(function(a, b){ return (b.ms || 0) - (a.ms || 0); }).forEach(function(a){ var m = /^(\d+) - /.exec(a.nome || ''), k = m ? m[1] : a.id;
     if(m && Number(k) <= 6 && vistos[k]) return; vistos[k] = 1; out.push(a); });
   return out.sort(function(a, b){ return a.nome.localeCompare(b.nome, 'pt', {numeric: true}); }); }
-// baixa todos de uma vez: Chrome/Edge no computador gravam soltos numa pasta escolhida; senão, um download por arquivo
+// baixa todos de uma vez, soltos (sem zip): Chrome/Edge no computador gravam na pasta escolhida; nos outros, um download por arquivo
 function baixarTodosSuap(b){ var l = unicosAprov(PAC.aprovadosArqs || []), msg = function(t){ $('msgSuap').innerHTML = t; };
-  var umPorUm = function(){ l.forEach(function(a, i){ setTimeout(function(){ var x = document.createElement('a'); x.href = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(a.id); x.target = '_blank'; x.rel = 'noopener'; document.body.appendChild(x); x.click(); x.remove(); }, i * 900); });
-    msg('<span class="aviso">Baixando ' + l.length + ' arquivos para a pasta Downloads. Se o navegador perguntar, permita baixar vários arquivos.</span>'); };
-  if(!proprio() || !window.showDirectoryPicker) return umPorUm();
-  window.showDirectoryPicker({mode: 'readwrite'}).then(function(dir){ b.disabled = true; var i = 0;
-    var prox = function(){ if(i >= l.length){ b.disabled = false; return msg('<span style="color:#1e6b3a">✓ ' + l.length + ' arquivos gravados na pasta "' + esc(dir.name) + '".</span>'); }
+  var pegar = function(a){ if(proprio()) return drv('drive/v3/files/' + encodeURIComponent(a.id) + '?alt=media').then(function(r){ return r.blob(); });
+    return api('progBaixarAprovado', {id: a.id}).then(function(r){ var bin = atob(r.dados), u = new Uint8Array(bin.length); for(var k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k); return new Blob([u], {type: r.mime || 'application/pdf'}); }); };
+  var limpo = function(n){ return n.replace(/[\\\/:*?"<>|]/g, ''); };
+  var gravar = function(dir){ var i = 0; b.disabled = true;
+    var prox = function(){ if(i >= l.length){ b.disabled = false; return msg('<span style="color:#1e6b3a">✓ ' + l.length + ' arquivos ' + (dir ? 'gravados na pasta "' + esc(dir.name) + '"' : 'baixados para a pasta Downloads') + '.</span>'); }
       var a = l[i++]; msg('<span class="giro"></span> ' + i + ' de ' + l.length + ': ' + esc(a.nome));
-      return drv('drive/v3/files/' + encodeURIComponent(a.id) + '?alt=media').then(function(r){ return r.blob(); }).then(function(bl){
-        return dir.getFileHandle(a.nome.replace(/[\\\/:*?"<>|]/g, ''), {create: true}).then(function(fh){ return fh.createWritable(); }).then(function(w){ return w.write(bl).then(function(){ return w.close(); }); }); }).then(prox); };
-    return prox(); }).catch(function(e){ b.disabled = false; if(e && e.name === 'AbortError') return; msg('<span class="erro">' + esc(e.message || String(e)) + '</span>'); }); }
+      return pegar(a).then(function(bl){
+        if(dir) return dir.getFileHandle(limpo(a.nome), {create: true}).then(function(fh){ return fh.createWritable(); }).then(function(w){ return w.write(bl).then(function(){ return w.close(); }); });
+        var x = document.createElement('a'), u = URL.createObjectURL(bl); x.href = u; x.download = limpo(a.nome); document.body.appendChild(x); x.click(); x.remove();
+        return new Promise(function(ok){ setTimeout(function(){ URL.revokeObjectURL(u); ok(); }, 700); }); }).then(prox); };
+    return prox(); };
+  var falhou = function(e){ b.disabled = false; if(e && e.name === 'AbortError') return; msg('<span class="erro">' + esc((e && e.message) || String(e)) + '</span>'); };
+  if(!window.showDirectoryPicker) return gravar(null).catch(falhou);
+  window.showDirectoryPicker({mode: 'readwrite'}).then(gravar).catch(falhou); }
 function apiFluxo(acao, dados){ return api('progFluxoCCO', {acao: acao, dados: dados || {}}); }
 // botão/link das etapas: mostra que está trabalhando, recarrega o pacote e mostra o erro (se houver) no lugar
 function cliqueFluxo(el, acao, dados){
