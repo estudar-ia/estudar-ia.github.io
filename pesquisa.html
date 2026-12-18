@@ -196,7 +196,8 @@ function htmlLancar(p){
   var opt = function(lista, val){ return lista.map(function(x){ return '<option' + (x === val ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); };
   return '<div class="caixa" id="pqLancar"><h2>' + (cor ? '✎ Corrigir resultado' : '🧪 Lançar resultado') + '</h2>' +
     (cor ? '<p class="aviso">O valor atual vai para o histórico (quem lançou e quando). Nada é apagado.</p>' : '') +
-    (cor ? '' : '<div class="pqBts" style="margin:0 0 12px"><label class="pqArq">📷 Foto do caderno<input type="file" id="pqFoto" accept="image/*"></label><span class="aviso" id="pqMsgFoto">Só a foto basta: a IA lê data, análise, tratamento e repetições. Você confere antes de gravar.</span></div><div id="pqConfFoto"></div>') +
+    (cor ? '' : '<div class="pqBts" style="margin:0 0 12px"><label class="pqArq">📷 Foto do caderno<input type="file" id="pqFoto" accept="image/*"></label><span class="aviso" id="pqMsgFoto">Só a foto basta: a IA lê data, análise, tratamento e repetições. Você confere antes de gravar.</span></div><div id="pqConfFoto"></div>' +
+      '<div class="pqBts" style="margin:0 0 12px"><label class="pqArq">📷 Foto da amostra<input type="file" id="pqFotoAm" accept="image/*"></label><span class="aviso" id="pqMsgAm">Foto da amostra ou do experimento: só fica guardada na 📁 pasta do projeto (não vira resultado) e é anotada no diário.</span></div>') +
     '<div class="pqCampos">' +
     '<div><label class="rot" for="pqAn">Análise</label><select id="pqAn">' + at.map(function(a){ return '<option value="' + esc(a.id) + '"' + (a.id === an.id ? ' selected' : '') + '>' + esc(a.nome) + (a.unidade ? ' (' + esc(a.unidade) + ')' : '') + '</option>'; }).join('') + '</select></div>' +
     (dd.tratamentos.length ? '<div><label class="rot" for="pqTr">Tratamento</label><select id="pqTr">' + opt(dd.tratamentos, v.tratamento) + '</select></div>' : '') +
@@ -480,10 +481,17 @@ function htmlEditor(){
     '<h4>Produção (lotes)</h4><p class="aviso">A data de produção é a base do "dia após a produção" de cada resultado.</p>' + (e.lotes || []).map(function(l, i){ return '<div class="pqLinhaLote" data-lote="' + i + '"><input data-f="nome" value="' + esc(l.nome) + '"><input type="date" data-f="data" value="' + esc(l.data || '') + '"><button class="link" data-tiralote="' + i + '">tirar</button></div>'; }).join('') + '<button class="secundario mini" id="pqMaisLote">+ lote / produção</button>' +
     '<h4>Tratamentos</h4><input id="pqTrats" placeholder="Separe por vírgula (ex.: T1 controle, T2 50%, T3 100%)" value="' + esc((e.tratamentos || []).join(', ')) + '">' +
     '<h4>Análises</h4><p class="aviso">Marque "não será feita" se a equipe decidiu não fazer: fica registrado e a plataforma não cobra.</p>' + (e.analises || []).map(linhaAn).join('') + '<button class="secundario mini" id="pqMaisAn">+ análise</button>' +
-    '<h4>Equipe</h4><p class="aviso">Todos da equipe veem e editam tudo. Sem conta na plataforma? Deixe o e-mail em branco: aparece "sem conta".</p>' + (e.equipe || []).map(function(m, i){
-      return '<div class="pqLinhaEq" data-eq="' + i + '"><input data-f="nome" placeholder="Nome completo" value="' + esc(m.nome) + '"><select data-f="papel">' + papeis.map(function(t){ return '<option' + (t === m.papel ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select><input data-f="email" type="email" placeholder="e-mail (opcional)" value="' + esc(m.email || '') + '"><button class="link" data-tiraeq="' + i + '">tirar</button></div>'; }).join('') +
+    '<h4>Equipe</h4><p class="aviso">Todos da equipe veem e editam tudo. Comece a digitar o nome: aparecem os alunos e docentes já cadastrados. Escolhido da lista, o e-mail da conta entra sozinho ao salvar. Sem conta na plataforma? Deixe o e-mail em branco: aparece "sem conta".</p>' + htmlNomesEq() + (e.equipe || []).map(function(m, i){
+      return '<div class="pqLinhaEq" data-eq="' + i + '"><input data-f="nome" list="pqNomesEq" autocomplete="off" placeholder="Nome completo" value="' + esc(m.nome) + '"><select data-f="papel">' + papeis.map(function(t){ return '<option' + (t === m.papel ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select><input data-f="email" type="email" placeholder="e-mail (opcional)" value="' + esc(m.email || '') + '"><button class="link" data-tiraeq="' + i + '">tirar</button></div>'; }).join('') +
     '<button class="secundario mini" id="pqMaisEq">+ pessoa</button>' +
     '<div class="pqBts" style="margin-top:18px"><button class="secundario" id="pqCancelarEd">Cancelar</button><button id="pqSalvarEd">Salvar projeto</button><span id="pqMsgEd"></span></div></div>';
+}
+// lista de nomes já cadastrados (sugestões ao digitar a equipe); busca uma vez só, ao abrir o editor
+function htmlNomesEq(){
+  if(!S.nomesEq){ S.nomesEq = {pessoas: [], docentes: []}; api('pesqNomes').then(function(r){ S.nomesEq = r; var dl = $('pqNomesEq'); if(dl) dl.outerHTML = htmlNomesEq(); }).catch(function(){}); }
+  var vis = {}, op = S.nomesEq.docentes.map(function(n){ return [n, 'docente']; }).concat(S.nomesEq.pessoas.map(function(n){ return [n, '']; }))
+    .filter(function(x){ var k = x[0].toLowerCase(); if(vis[k]) return false; vis[k] = 1; return true; });
+  return '<datalist id="pqNomesEq">' + op.map(function(x){ return '<option value="' + esc(x[0]) + '"' + (x[1] ? ' label="' + x[1] + '"' : '') + '></option>'; }).join('') + '</datalist>';
 }
 function lerEditor(){
   var e = S.editando;
@@ -614,6 +622,13 @@ function ligarProjeto(){
   };
 }
 function ligarFoto(p){
+  var am = $('pqFotoAm');
+  if(am) am.onchange = function(){ var f = this.files[0]; if(!f) return; var leg = prompt('Legenda da foto (opcional; ex.: "T2, dia 15, antes da secagem"):', '') || '';
+    $('pqMsgAm').textContent = 'Guardando a foto na pasta do projeto…';
+    lerArquivo(f, 2400).then(function(b64){ return api('pesqFotoAmostra', {projetoId: p.id, base64: b64, mime: 'image/jpeg', legenda: leg}); })
+      .then(function(d){ receber(d); var m = $('pqMsgAm'); if(m) m.innerHTML = '<span style="color:var(--verde)">✓ Foto guardada na 📁 pasta do projeto e anotada no diário.</span>'; })
+      .catch(function(x){ $('pqMsgAm').innerHTML = '<span class="pqFora">' + esc(x.message) + '</span>'; });
+  };
   var inp = $('pqFoto'); if(!inp) return;
   inp.onchange = function(){ var f = this.files[0]; if(!f) return; $('pqMsgFoto').innerHTML = 'A IA está lendo a foto… (pode levar até 1 minuto)'; $('pqConfFoto').innerHTML = '';
     lerArquivo(f, 1800).then(function(b64){ ULTIMA_FOTO = b64; return api('pesqLerFoto', {projetoId: p.id, base64: b64, mime: 'image/jpeg'}); })
