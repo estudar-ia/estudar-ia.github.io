@@ -79,7 +79,7 @@
 <div class="wrap">
   <div class="cabecalho">
     <div class="topoFlex">
-      <div><h1>🔬 Pesquisa</h1><p>Projetos de iniciação científica, extensão e TCC: a equipe lança os resultados e a plataforma organiza a planilha, as contas e o histórico.</p></div>
+      <div><h1>🔬 Pesquisa</h1><p>Projetos de iniciação científica, extensão, TCC e novos produtos: a equipe lança os resultados e a plataforma organiza a planilha, as contas e o histórico.</p></div>
       <div id="cabUnico"></div>
     </div>
   </div>
@@ -145,6 +145,7 @@ function carregar(){
 }
 function receber(d){
   S.d = d;
+  if(!S.viuNovo){ S.viuNovo = true; if(/[?&]novo=DNP\b/.test(location.search)){ novoProjeto('DNP'); return; } }
   if(!projAtual()){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1]; var abertos = d.projetos.filter(function(p){ return !p.enc || p.enc.estado !== 'encerrado'; }); S.atual = q && d.projetos.some(function(p){ return p.id === q; }) ? q : (abertos[0] || d.projetos[0] || {}).id || ''; }
   desenhar();
 }
@@ -164,7 +165,7 @@ function desenhar(){
   var p = projAtual(), dd = p.dados;
   var encerrado = function(x){ return x.enc && x.enc.estado === 'encerrado'; }, ativos = d.projetos.filter(function(x){ return !encerrado(x); }), fechados = d.projetos.filter(encerrado);
   var botaoProj = function(x){
-    return '<button class="pqProj' + (x.id === S.atual ? ' pqOn' : '') + '" data-proj="' + esc(x.id) + '"><b>' + esc(x.dados.titulo) + '</b><span class="pqTag">' + esc(x.dados.tipo) + '</span> <span class="aviso">· ' + x.dados.equipe.length + ' pessoa(s)</span></button>'; };
+    return '<button class="pqProj' + (x.id === S.atual ? ' pqOn' : '') + (x.dados.tipo === 'DNP' ? ' dnpMarca' : '') + '" data-proj="' + esc(x.id) + '"><b>' + esc(x.dados.titulo) + '</b><span class="pqTag">' + esc(x.dados.tipo) + '</span> <span class="aviso">· ' + x.dados.equipe.length + ' pessoa(s)</span></button>'; };
   var lista = '<div class="pqLista"><div class="caixa"><h2>Em execução</h2>' + (ativos.length ? ativos.map(botaoProj).join('') : '<p class="aviso">Nenhum projeto em execução.</p>') +
     '<button id="pqNovo" style="width:100%;margin-top:6px">+ Novo projeto</button>' +
     (fechados.length ? '<details style="margin-top:10px"' + (encerrado(p) ? ' open' : '') + '><summary class="aviso">🏁 Projetos encerrados (' + fechados.length + ')</summary>' + fechados.map(botaoProj).join('') + '</details>' : '') + '</div></div>';
@@ -173,6 +174,10 @@ function desenhar(){
   var en = p.enc || {estado: 'aberto'};
   var faixaEnc = en.estado === 'confirmar' ? '<div class="caixa" style="border-color:#B26A00"><p><b>' + esc(en.porNome) + ' encerrou o projeto</b> em ' + esc(en.em) + '. Procede?</p><p class="aviso">Encerrar só tira o projeto da lista "em execução"; nada é apagado e dá para reabrir depois.</p><div class="pqBts"><button id="pqEncSim">Sim, encerrar</button><button class="secundario" id="pqEncNao">Não, reabrir para todos</button></div></div>'
     : en.estado === 'encerrado' ? '<div class="caixa"><p>🏁 <b>Projeto encerrado</b> em ' + esc(en.em) + ' por ' + esc(en.porNome) + '. Continua tudo aqui (resultados, diário, pasta); ele só saiu da lista "em execução".</p><button class="secundario" id="pqReabrir">↩ Reabrir o projeto</button></div>' : '';
+  // DNP: começa na trilha; Resultados só aparece quando chega a etapa de desenvolver (ou se já há resultado)
+  var ehDnp = dd.tipo === 'DNP' && d.dnpEtapas, comRes = !ehDnp || dd.dnp.etapa >= 4 || p.resultados.length || S.verRes === p.id, aba = S.aba;
+  if(ehDnp ? aba === 'res' && S.verRes !== p.id : aba === 'dnp') aba = ehDnp ? 'dnp' : 'res';
+  if(d.dnpEtapas) DNP.estilo();
   var topo = '<div class="caixa"><h2 style="border:0;padding:0;margin-bottom:4px;text-transform:none;font-size:20px;letter-spacing:0;font-weight:400;color:var(--titulo)">' + esc(dd.titulo) + '</h2>' +
     '<div class="aviso"><span class="pqTag">' + esc(dd.tipo) + '</span> ' + (dd.inicio || dd.fim ? 'de ' + (dataBr(dd.inicio) || '?') + ' a ' + (dataBr(dd.fim) || '?') + ' · ' : '') + '<button class="link" id="pqEditar">✏️ editar projeto e datas</button>' + (en.estado === 'aberto' ? ' · <button class="link" id="pqEncerrar">🏁 encerrar projeto</button>' : '') + '</div>' +
     '<div class="aviso" style="margin-top:4px">' + (p.pasta ? '<a class="link" href="' + esc(p.pasta) + '" target="_blank" rel="noopener">📁 Pasta do projeto no Google Drive</a> (planilha sempre em dia e fotos; a equipe vê)' : '') +
@@ -181,11 +186,14 @@ function desenhar(){
       var ini = String(m.nome).split(/\s+/).filter(Boolean); ini = ((ini[0] || '?')[0] + (ini.length > 1 ? ini[ini.length - 1][0] : '')).toUpperCase();
       return '<span class="pqPessoa"><span class="pqIni' + (m.papel === 'aluno' ? ' pqAl' : '') + '">' + esc(ini) + '</span>' + esc(m.nome) + ' · ' + esc(m.papel) +
         (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
-    '<div class="pqAbas">' + [['res', '📊 Resultados'], ['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']].map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (S.aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
-  var miolo = S.aba === 'chat' ? htmlChat(p) : S.aba === 'geral' ? htmlGeral(p) : S.aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
+    '<div class="pqAbas">' + (ehDnp ? [['dnp', '🧭 Trilha']] : []).concat(comRes ? [['res', '📊 Resultados']] : [], [['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']]).map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
+  var fNut = FERRAMENTAS_PESQ.filter(function(f){ return /nutricional/i.test(f[0]); })[0];
+  var miolo = aba === 'dnp' ? DNP.trilha(p, d.dnpEtapas, p.docenteDnp, fNut && fNut[1]) : aba === 'chat' ? htmlChat(p) : aba === 'geral' ? htmlGeral(p) : aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
   if(d.professor) h += htmlOrientandos(d);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + htmlCertIC(p) + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
+  if(aba === 'dnp') DNP.ligarTrilha(p, d.dnpEtapas, {receber: receber, resultados: function(){ S.verRes = p.id; S.aba = 'res'; desenhar(); },
+    chat: function(t){ S.aba = 'chat'; desenhar(); var c = $('pqChatTxt'); if(c){ c.value = t; c.focus(); } }});
 }
 function analisesAtivas(p){ return (p.dados.analises || []).filter(function(a){ return !a.naoFara; }); }
 function htmlLancar(p){
@@ -426,7 +434,7 @@ function htmlInsights(p){
     '<div class="pqBts"><button class="mini secundario" id="pqInsOk">✓ Visto, esconder</button></div></div>';
 }
 function ligarInsights(){
-  var p = projAtual(); if(!p || S.aba !== 'res' && S.aba) return;
+  var p = projAtual(); if(!p || S.aba !== 'res' && S.aba || p.dados.tipo === 'DNP' && S.verRes !== p.id) return;
   S.ins = S.ins || {};
   if(!S.ins[p.id] && !S.insPedido){ S.insPedido = p.id; api('pesqInsights', {projetoId: p.id}).then(function(r){ S.ins[p.id] = r; S.insPedido = ''; if(projAtual() && projAtual().id === p.id) desenhar(); }).catch(function(){ S.ins[p.id] = {insights: [], aprendido: []}; S.insPedido = ''; }); }
   var avaliar = function(txt, nota, com){ api('pesqAvaliarInsight', {projetoId: p.id, texto: txt, nota: nota, comentario: com || ''}).then(function(r){ S.ins[p.id].aprendido = r.aprendido; desenhar(); }).catch(function(e){ erroGeral(e.message); }); };
@@ -483,7 +491,7 @@ function htmlDiario(p){
 
 /* ---------- editor do projeto ---------- */
 function htmlEditor(){
-  var e = S.editando, tipos = ['IC', 'Extensão', 'TCC', 'Outro'], papeis = ['orientador', 'coorientador', 'aluno', 'colaborador'];
+  var e = S.editando, tipos = ['IC', 'Extensão', 'TCC', 'DNP', 'Outro'], papeis = ['orientador', 'coorientador', 'aluno', 'colaborador'];
   var linhaAn = function(a, i){
     return '<div class="pqLinhaEd" data-an="' + i + '"><input data-f="nome" placeholder="Análise (ex.: Acidez titulável)" value="' + esc(a.nome) + '"><input data-f="unidade" placeholder="Unidade" value="' + esc(a.unidade || '') + '">' +
       '<input data-f="dias" placeholder="Dias (ex.: 0, 15, 21)" value="' + esc((a.dias || []).join(', ')) + '"><input data-f="reps" type="number" min="1" max="10" title="Repetições" value="' + esc(a.reps || 3) + '"><button class="link" data-tiraran="' + i + '">tirar</button>' +
@@ -492,12 +500,13 @@ function htmlEditor(){
   return '<div class="caixa"><h2>' + (e.id ? '✏️ Editar projeto' : '+ Novo projeto') + '</h2>' +
     '<div class="pqBts" style="margin:0 0 12px"><button class="secundario" type="button" id="pqPuxarPF">🎤 Puxar do Projeto Final</button><label class="pqArq">📄 Ler o projeto (PDF ou Word)<input type="file" id="pqArqProj" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label><span class="aviso" id="pqMsgProj">A IA preenche título, equipe, tratamentos e análises com os dias de coleta. Você confere e salva.</span></div>' +
     '<div class="pqCampos"><div style="grid-column:1/-1"><label class="rot" for="pqTit">Título</label><input id="pqTit" maxlength="300" value="' + esc(e.titulo || '') + '"></div>' +
-    '<div><label class="rot" for="pqTipo">Tipo</label><select id="pqTipo">' + tipos.map(function(t){ return '<option' + (t === e.tipo ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
+    '<div><label class="rot" for="pqTipo">Tipo</label><select id="pqTipo">' + tipos.map(function(t){ return '<option value="' + t + '"' + (t === e.tipo ? ' selected' : '') + '>' + (t === 'DNP' ? 'DNP (novo produto)' : t) + '</option>'; }).join('') + '</select></div>' +
     '<div><label class="rot" for="pqIni">Início</label><input type="date" id="pqIni" value="' + esc(e.inicio || '') + '"></div><div><label class="rot" for="pqFim">Fim previsto</label><input type="date" id="pqFim" value="' + esc(e.fim || '') + '"></div></div>' +
     '<div style="margin-top:10px"><label class="rot" for="pqObj">Objetivo (opcional)</label><textarea id="pqObj" rows="2" maxlength="2000">' + esc(e.objetivo || '') + '</textarea></div>' +
+    (e.tipo === 'DNP' ? '<p class="aviso">Para o DNP basta o título e a equipe. O resto o grupo faz na trilha, etapa por etapa.</p><details style="margin-top:10px"><summary><b>Lotes, tratamentos e análises</b> (só quando forem testar o produto)</summary>' : '') +
     '<h4>Produção (lotes)</h4><p class="aviso">A data de produção é a base do "dia após a produção" de cada resultado.</p>' + (e.lotes || []).map(function(l, i){ return '<div class="pqLinhaLote" data-lote="' + i + '"><input data-f="nome" value="' + esc(l.nome) + '"><input type="date" data-f="data" value="' + esc(l.data || '') + '"><button class="link" data-tiralote="' + i + '">tirar</button></div>'; }).join('') + '<button class="secundario mini" id="pqMaisLote">+ lote / produção</button>' +
     '<h4>Tratamentos</h4><input id="pqTrats" placeholder="Separe por vírgula (ex.: T1 controle, T2 50%, T3 100%)" value="' + esc((e.tratamentos || []).join(', ')) + '">' +
-    '<h4>Análises</h4><p class="aviso">Marque "não será feita" se a equipe decidiu não fazer: fica registrado e a plataforma não cobra.</p>' + (e.analises || []).map(linhaAn).join('') + '<button class="secundario mini" id="pqMaisAn">+ análise</button>' +
+    '<h4>Análises</h4><p class="aviso">Marque "não será feita" se a equipe decidiu não fazer: fica registrado e a plataforma não cobra.</p>' + (e.analises || []).map(linhaAn).join('') + '<button class="secundario mini" id="pqMaisAn">+ análise</button>' + (e.tipo === 'DNP' ? '</details>' : '') +
     '<h4>Equipe</h4><p class="aviso">Todos da equipe veem e editam tudo. Comece a digitar o nome: aparecem os alunos e docentes já cadastrados. Escolhido da lista, o e-mail da conta entra sozinho ao salvar. Sem conta na plataforma? Deixe o e-mail em branco: aparece "sem conta".</p>' + htmlNomesEq() + (e.equipe || []).map(function(m, i){
       return '<div class="pqLinhaEq" data-eq="' + i + '"><input data-f="nome" list="pqNomesEq" autocomplete="off" placeholder="Nome completo" value="' + esc(m.nome) + '"><select data-f="papel">' + papeis.map(function(t){ return '<option' + (t === m.papel ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select><input data-f="email" type="email" placeholder="e-mail (opcional)" value="' + esc(m.email || '') + '"><button class="link" data-tiraeq="' + i + '">tirar</button></div>'; }).join('') +
     '<button class="secundario mini" id="pqMaisEq">+ pessoa</button>' +
@@ -533,6 +542,7 @@ function ligarEditor(){
     if(a && a.id && !confirm('Tirar a análise "' + a.nome + '" do projeto? Se a equipe só decidiu não fazer, prefira marcar "não será feita" (fica registrado).')) return; e.analises.splice(Number(b.getAttribute('data-tiraran')), 1); desenhar(); }; });
   document.querySelectorAll('[data-tiraeq]').forEach(function(b){ b.onclick = function(){ lerEditor(); e.equipe.splice(Number(b.getAttribute('data-tiraeq')), 1); desenhar(); }; });
   document.querySelectorAll('[data-f=nao]').forEach(function(c){ c.onchange = redesenha; });
+  $('pqTipo').onchange = redesenha;
   $('pqCancelarEd').onclick = function(){ S.editando = null; desenhar(); };
   $('pqPuxarPF').onclick = function(){ var b = this, m = $('pqMsgProj'); b.disabled = true; m.textContent = 'procurando os seus grupos de Projeto Final…';
     api('pesqGruposPF').then(function(r){ b.disabled = false;
@@ -556,7 +566,7 @@ function ligarEditor(){
     bt.disabled = true; $('pqMsgEd').textContent = 'Salvando…';
     api('pesqSalvar', {projeto: e}).then(function(d){ var novo = !e.id; S.editando = null;
       if(novo){ var ids = (S.d.projetos || []).map(function(p){ return p.id; }); var n = d.projetos.filter(function(p){ return ids.indexOf(p.id) === -1; })[0]; if(n) S.atual = n.id; }
-      S.aba = novo ? 'res' : S.aba; receber(d); })
+      S.aba = novo ? (e.tipo === 'DNP' ? 'dnp' : 'res') : S.aba; receber(d); })
       .catch(function(x){ bt.disabled = false; $('pqMsgEd').innerHTML = '<span class="pqFora">' + esc(x.message) + '</span>'; });
   };
 }
@@ -580,7 +590,7 @@ function juntarProjeto(e, l){
   (l.equipe || []).forEach(function(x){ if(!(e.equipe || []).some(function(m){ return m.nome.toLowerCase() === x.nome.toLowerCase(); })) (e.equipe = e.equipe || []).push({nome: x.nome, papel: x.papel, email: ''}); });
 }
 /* ---------- ligações ---------- */
-function novoProjeto(){ S.editando = {titulo: '', tipo: 'IC', lotes: [{nome: 'Lote 1', data: ''}], tratamentos: [], analises: [{nome: '', unidade: '', dias: [], reps: 3}], equipe: []}; desenhar(); }
+function novoProjeto(tipo){ S.editando = {titulo: '', tipo: tipo === 'DNP' ? 'DNP' : 'IC', lotes: [{nome: 'Lote 1', data: ''}], tratamentos: [], analises: [{nome: '', unidade: '', dias: [], reps: 3}], equipe: []}; desenhar(); }
 function editarAtual(){ var p = projAtual(); S.editando = JSON.parse(JSON.stringify(p.dados)); S.editando.id = p.id; desenhar(); }
 function ligarGerais(){
   var nv = $('pqNovo'); if(nv) nv.onclick = novoProjeto;
@@ -597,7 +607,7 @@ function ligarProjeto(){
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
   ligarChat(); ligarInsights(); ligarRelatorio(); ligarReunioes();
   var co = $('pqCertOk'); if(co) co.onclick = function(){ localStorage.setItem('pesq_cert_' + S.atual, '1'); desenhar(); };
-  document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); desenhar(); }; });
+  document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); S.verRes = S.aba === 'res' ? S.atual : ''; desenhar(); }; });
   ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
   var encAcao = function(acao, b){ b.disabled = true; api('pesqEncerrar', {projetoId: S.atual, acao: acao}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); };
   var be = $('pqEncerrar'); if(be) be.onclick = function(){
@@ -749,6 +759,7 @@ document.addEventListener('click', function(e){
 });
 carregar();
 </script>
+<script src="dnp.js?v=1"></script>
 <script src="cabecalho.js?v=10"></script>
 <script src="avisos.js?v=13"></script>
 <script src="ajudar.js?v=19"></script>
