@@ -357,6 +357,16 @@ function aplicarMudancasPesq(dados, ops){
   });
   return {dados: d, feitas: feitas};
 }
+/* 🔔 lembrete pedido no chat (18/12/2026): a IA propõe; a pessoa confere e clica ✓ Criar lembrete (vai para o Diário e a 📅 Agenda da equipe) */
+function htmlLembChatPesq(p, c){
+  var l = c.quem === 'ia' && c.lembrete; if(!l) return '';
+  var feito = (p.dados.lembretes || []).filter(function(x){ return x.texto === l.texto && x.data === l.data; })[0], apl = {}; try{ apl = JSON.parse(localStorage.getItem('pesq_chat_apl') || '{}'); }catch(e){}
+  if(feito || apl[c.id] === 'lemb') return '<div class="aviso">✓ Lembrete criado' + (feito ? ' para <b>' + dataBr(feito.data) + '</b>' : '') + '. Está na 📅 Agenda da equipe e no Diário.</div>';
+  return '<div class="pqProp"><b>Criar este lembrete?</b> <span class="aviso">Confira e corrija se precisar. Vai para a 📅 Agenda de toda a equipe.</span>' +
+    '<div style="margin-top:6px"><label class="rot" for="pqLembT_' + esc(c.id) + '">Lembrar de</label><input id="pqLembT_' + esc(c.id) + '" maxlength="200" style="width:100%" value="' + esc(l.texto || '') + '"></div>' +
+    '<div style="margin-top:6px"><label class="rot" for="pqLembD_' + esc(c.id) + '">Data</label><input type="date" id="pqLembD_' + esc(c.id) + '" value="' + esc(l.data || '') + '"></div>' +
+    '<div class="pqBts"><button class="mini" data-pqlemb="' + esc(c.id) + '">✓ Criar lembrete</button></div></div>';
+}
 function htmlChat(p){
   var chat = p.chat || [], apl = {}; try{ apl = JSON.parse(localStorage.getItem('pesq_chat_apl') || '{}'); }catch(e){}
   var msgs = chat.map(function(c){
@@ -365,7 +375,7 @@ function htmlChat(p){
       var t = aplicarMudancasPesq(p.dados, c.mudancas).feitas;
       prop = apl[c.id] ? '<div class="aviso">' + (apl[c.id] === 'ok' ? '✓ aplicado' : 'ignorado') + '</div>' : t.length ? '<div class="pqProp"><b>Proposta de mudança:</b><ul>' + t.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><div class="pqBts"><button class="mini" data-aplicar="' + esc(c.id) + '">Aplicar</button><button class="mini secundario" data-ignorar="' + esc(c.id) + '">Ignorar</button></div></div>' : '';
     }
-    return '<div class="pqMsg' + (c.quem === 'ia' ? ' pqMsgIa' : '') + '"><div class="aviso">' + (c.quem === 'ia' ? '🤖 IA' : 'Você') + ' · ' + esc(c.em) + '</div>' + esc(c.texto).replace(/\n/g, '<br>') + prop + '</div>';
+    return '<div class="pqMsg' + (c.quem === 'ia' ? ' pqMsgIa' : '') + '"><div class="aviso">' + (c.quem === 'ia' ? '🤖 IA' : 'Você') + ' · ' + esc(c.em) + '</div>' + esc(c.texto).replace(/\n/g, '<br>') + prop + htmlLembChatPesq(p, c) + '</div>';
   }).join('');
   return '<div class="caixa"><h2>💬 Chat do projeto</h2><p class="aviso">Só você vê esta conversa. A IA lê o projeto, os resultados, o diário e o que a equipe escreve no chat. Pedidos de mudança ("a análise de cor não vai ser feita", "mudar o fim do projeto") viram proposta: só valem quando você clica <b>Aplicar</b>, vão para o Diário e dá para desfazer.</p>' +
     (function(){ var r = chat.filter(function(c){ return c.resumo; }).pop(); return r ? '<details style="margin-bottom:8px"><summary><b>📝 Resumo da conversa</b> <span class="aviso">atualizado pela IA a cada resposta</span></summary><div class="pqProp">' + esc(r.resumo).replace(/\n/g, '<br>') + '</div></details>' : ''; })() +
@@ -379,7 +389,11 @@ function ligarChat(){
     api('pesqChat', {projetoId: p.id, texto: t}).then(function(r){ p.chat = r.chat; desenhar(); if(r.reserva) erroGeral('Usando a chave da plataforma (limite diário). Cadastre a sua chave do Gemini para não depender dela.'); var c = $('pqChat'); if(c) c.scrollTop = c.scrollHeight; })
       .catch(function(e){ b.disabled = false; $('pqChatMsg').textContent = ''; erroGeral(e.message); }); };
   var c = $('pqChat'); if(c) c.scrollTop = c.scrollHeight;
-  var marca = function(id, v){ var apl = {}; try{ apl = JSON.parse(localStorage.getItem('pesq_chat_apl') || '{}'); }catch(e){} apl[id] = v; localStorage.setItem('pesq_chat_apl', JSON.stringify(apl)); };
+  var marca = function(id, v){ var apl = {}; try{ apl = JSON.parse(localStorage.getItem('pesq_chat_apl') || '{}'); }catch(e){} apl[id] = v; try{ localStorage.setItem('pesq_chat_apl', JSON.stringify(apl)); }catch(e){} };
+  document.querySelectorAll('[data-pqlemb]').forEach(function(x){ x.onclick = function(){
+    var id = x.getAttribute('data-pqlemb'), t = $('pqLembT_' + id).value.trim(), dt = $('pqLembD_' + id).value;
+    if(t.length < 3) return erroGeral('Escreva do que a equipe deve ser lembrada.'); if(!dt) return erroGeral('Escolha a data do lembrete.');
+    x.disabled = true; api('pesqLembrete', {projetoId: p.id, data: dt, texto: t}).then(function(d){ marca(id, 'lemb'); S.aba = 'chat'; receber(d); }).catch(function(e){ x.disabled = false; erroGeral(e.message); }); }; });
   document.querySelectorAll('[data-ignorar]').forEach(function(x){ x.onclick = function(){ marca(x.getAttribute('data-ignorar'), 'nao'); desenhar(); }; });
   document.querySelectorAll('[data-aplicar]').forEach(function(x){ x.onclick = function(){
     var id = x.getAttribute('data-aplicar'), msg = (p.chat || []).filter(function(m){ return m.id === id; })[0]; if(!msg) return;
@@ -446,6 +460,7 @@ function ligarRelatorio(){
 function ligarReunioes(){
   var p = projAtual(); if(!p) return;
   var m = $('pqReuMarcar'); if(m) m.onclick = function(){ m.disabled = true; api('pesqReuniao', {projetoId: p.id, data: $('pqReuData').value, hora: $('pqReuHora').value, assunto: $('pqReuAss').value}).then(receber).catch(function(e){ m.disabled = false; erroGeral(e.message); }); };
+  document.querySelectorAll('[data-pqtiralemb]').forEach(function(b){ b.onclick = function(){ if(!confirm('Tirar este lembrete da Agenda da equipe?')) return; b.disabled = true; api('pesqLembrete', {projetoId: p.id, apagar: b.getAttribute('data-pqtiralemb')}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
   document.querySelectorAll('[data-desmarcar]').forEach(function(b){ b.onclick = function(){ if(!confirm('Desmarcar esta reunião?')) return; b.disabled = true; api('pesqReuniao', {projetoId: p.id, apagar: b.getAttribute('data-desmarcar')}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
 }
 /* 🎓 certificado de orientação de IC: sai depois da SEPEX; lembra o docente de subir na Progressão (some quando ele marca) */
@@ -461,6 +476,8 @@ function htmlDiario(p){
   var htmlReu = '<div class="caixa"><h2>📅 Reuniões de orientação</h2>' + (reu.length ? '<ul>' + reu.map(function(r){ return '<li><b>' + dataBr(r.data) + (r.hora ? ' às ' + esc(r.hora) : '') + '</b>' + (r.assunto ? ' · ' + esc(r.assunto) : '') + ' <button class="link" data-desmarcar="' + esc(r.id) + '">desmarcar</button></li>'; }).join('') + '</ul>' : '<p class="aviso">Nenhuma reunião marcada.</p>') +
     '<div class="pqLinha" style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end"><div><label class="rot" for="pqReuData">Data</label><input type="date" id="pqReuData"></div><div><label class="rot" for="pqReuHora">Hora</label><input type="time" id="pqReuHora"></div><div style="flex:1;min-width:160px"><label class="rot" for="pqReuAss">Assunto / tarefas</label><input id="pqReuAss" placeholder="ex.: discutir a acidez; trazer as fotos" style="width:100%"></div><button class="mini" id="pqReuMarcar">Marcar</button></div>' +
     '<p class="aviso">Vai para o Diário e para a 📅 Agenda de toda a equipe (e para o Google Agenda de quem sincroniza). As coletas pendentes também aparecem lá.</p></div>';
+  var lembs = (p.dados.lembretes || []).filter(function(r){ return r.data >= hoje; }).sort(function(a, b){ return a.data.localeCompare(b.data); });
+  if(lembs.length) htmlReu += '<div class="caixa"><h2>🔔 Lembretes do projeto</h2><p class="aviso">Criados pelo 💬 Chat do projeto. Estão na 📅 Agenda de toda a equipe.</p><ul>' + lembs.map(function(r){ return '<li><b>' + dataBr(r.data) + '</b> · ' + esc(r.texto) + (r.por ? ' <span class="aviso">(' + esc(r.por) + ')</span>' : '') + ' <button class="link" data-pqtiralemb="' + esc(r.id) + '">tirar</button></li>'; }).join('') + '</ul></div>';
   return htmlReu + '<div class="caixa"><h2>🗂 Diário do projeto</h2>' + (p.diario.length ? '<ul class="pqDiario">' + p.diario.map(function(x){ return '<li><b>' + esc(x.em) + '</b> · ' + esc(x.por) + ' ' + esc(x.texto) + '</li>'; }).join('') + '</ul>' : '<p class="aviso">Nada ainda.</p>') + '</div>';
 }
 
