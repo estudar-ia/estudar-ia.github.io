@@ -1268,7 +1268,7 @@ function htmlAssinado(n){
 var PECAS_ASS = {1: 'Folha de protocolo', 3: 'RAD (todas as abas)', 4: 'Comprovantes da RAD'}, ASS_RESULT = '';
 function baixarB64(nome, b64){ var u8 = Uint8Array.from(atob(b64), function(c){ return c.charCodeAt(0); }), url = URL.createObjectURL(new Blob([u8], {type: 'application/pdf'})), a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 3000); }
 function pecaParaAssinar(n){ return arqDo(n).filter(function(a){ return !/assinad/i.test(a.nome); })[0]; }
-function pdfParaAssinar(n){ return pdfParaAssinar0(n).then(function(r){ return b64EmPdfA(r.dados, PECAS_ASS[n]).then(function(b){ r.dados = b; return r; }); }); }
+function pdfParaAssinar(n){ return pdfParaAssinar0(n).then(function(r){ return b64EmPdfA(r.dados, PECAS_ASS[n]).then(function(b){ r.dados = b; return r; }, function(){ r.semPdfA = true; return r; }); }); }   // a conversão falhou: sai o PDF comum, com aviso
 function pdfParaAssinar0(n){
   var a = pecaParaAssinar(n); if(!a) return Promise.reject(new Error('Gere o passo ' + n + ' antes.'));
   if(!proprio()) return api('progParaAssinar', {qual: String(n)});
@@ -1283,7 +1283,7 @@ function htmlAssinarGov(){
       return '<li style="margin:2px 0"><b>' + n + ' · ' + PECAS_ASS[n] + '</b> — ' + (ass && !velho ? '<span style="color:#1e6b3a;font-weight:bold">✓ assinado</span>' : velho ? '<span style="color:#b3261e;font-weight:bold">✗ assinado, mas DESATUALIZADO: assine de novo</span>' : gerado ? '<span style="color:#8a6100;font-weight:bold">falta assinar</span>' : '<span class="aviso">gere antes (passo ' + n + ')</span>') + '</li>'; }).join('') +
       '</ul><div class="aviso" style="margin-top:3px">Os outros documentos não são assinados por você: a portaria (2) já vem assinada, e o formulário (5) e a ata (6) são assinados pela CCO.</div></div>' +
     '<div style="margin-top:8px"><b>1.</b> Baixe o PDF para assinar: ' + (pecas.length ? pecas.map(function(n){ return '<button type="button" class="sec mini" data-baixarass="' + n + '">⬇ ' + PECAS_ASS[n] + '</button>'; }).join(' ') + (pecas.length > 1 ? ' <button type="button" class="mini" id="btBaixarTodos">⬇ Baixar todos</button>' : '') : '<span class="aviso">gere antes as peças 1, 3 e 4</span>') +
-      '<div class="aviso" style="margin-top:3px">Os arquivos saem em <b>PDF/A</b>, o formato em que as assinaturas não somem no SUAP. A RAD vem com todas as abas e a folha de protocolo já em PDF. Confira antes de assinar e <b>não converta o arquivo depois de assinado</b>.</div><div id="assBaixMsg"></div></div>' +
+      '<div class="aviso" style="margin-top:3px">Os arquivos saem em <b>PDF/A (em teste)</b>, para as assinaturas não sumirem no SUAP: envie um primeiro e confira. A RAD vem com todas as abas e a folha de protocolo já em PDF. Confira antes de assinar e <b>não converta o arquivo depois de assinado</b>.</div><div id="assBaixMsg"></div></div>' +
     '<div style="margin-top:8px"><b>2.</b> <a class="btn sec" style="display:inline-block;margin:0" href="https://assinador.iti.br/assinatura/index.xhtml" target="_blank" rel="noopener">Abrir o assinador gov.br ↗</a>' +
       '<div class="aviso" style="margin-top:3px">Entre com a sua conta gov.br, escolha o(s) PDF(s) baixado(s), posicione a assinatura, digite o código que chega no celular e baixe o(s) PDF(s) assinado(s).</div></div>' +
     '<div style="margin-top:8px"><b>3.</b> <label class="btn sec" style="margin:0;display:inline-block">📤 Enviar o(s) assinado(s)<input type="file" id="assVarios" accept="application/pdf" multiple class="oculto"></label>' +
@@ -1323,9 +1323,9 @@ function htmlRadConferida(rr){
 function ligarAssinarGov(ok){
   var msgB = function(h){ var m = $('assBaixMsg'); if(m) m.innerHTML = h; };
   var baixar = function(lista, bt){
-    if(bt) bt.disabled = true; msgB('<p class="carregando">Preparando o(s) PDF(s)…</p>');
-    return lista.reduce(function(p, n){ return p.then(function(){ return pdfParaAssinar(n).then(function(r){ baixarB64(r.nome, r.dados); return new Promise(function(ok2){ setTimeout(ok2, 700); }); }); }); }, Promise.resolve())
-      .then(function(){ if(bt) bt.disabled = false; msgB('<div class="ok" style="margin-top:4px">✓ Baixado(s): ' + lista.map(function(n){ return PECAS_ASS[n]; }).join(', ') + '. Agora abra o assinador (passo 2).</div>'); })
+    var comuns = []; if(bt) bt.disabled = true; msgB('<p class="carregando">Preparando o(s) PDF(s)…</p>');
+    return lista.reduce(function(p, n){ return p.then(function(){ return pdfParaAssinar(n).then(function(r){ if(r.semPdfA) comuns.push(PECAS_ASS[n]); baixarB64(r.nome, r.dados); return new Promise(function(ok2){ setTimeout(ok2, 700); }); }); }); }, Promise.resolve())
+      .then(function(){ if(bt) bt.disabled = false; msgB('<div class="ok" style="margin-top:4px">✓ Baixado(s): ' + lista.map(function(n){ return PECAS_ASS[n]; }).join(', ') + '. Agora abra o assinador (passo 2).</div>' + (comuns.length ? '<div class="erro">⚠ Não deu para converter em PDF/A: ' + comuns.join(', ') + '. Saiu o PDF comum, e o SUAP pode apagar as assinaturas. Tente baixar de novo antes de assinar.</div>' : '')); })
       .catch(function(e){ if(bt) bt.disabled = false; msgB('<div class="erro">' + esc(e.message) + '</div>'); });
   };
   document.querySelectorAll('[data-baixarass]').forEach(function(b){ b.addEventListener('click', function(){ baixar([Number(b.dataset.baixarass)], b); }); });
