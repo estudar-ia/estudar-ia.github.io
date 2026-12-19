@@ -1320,6 +1320,16 @@ function htmlRadConferida(rr){
     (ruins.length ? '<div>' + ruins.length + ' linha(s) não batem: ' + esc(ruins.slice(0, 6).map(function(l){ return 'linha ' + l.n + (l.obs ? ' (' + l.obs + ')' : ''); }).join('; ')) + '</div>' : '') +
     (rr.totalNoPdf ? '<div>Total no PDF: ' + esc(rr.totalNoPdf) + '</div>' : '') + (!rr.assinatura ? '<div>Não achei a assinatura digital no PDF.</div>' : '') + '</div>';
 }
+// "Gerar PDF (todas as abas)": troca o PDF comum pelo PDF/A, no download e na pasta. A conversão falhou: sai o PDF comum, com aviso;
+// só a troca na pasta falhou: o baixado vale (PDF/A) e o da pasta não
+function radEmPdfA(r){
+  return b64EmPdfA(r.dados, 'RAD (todas as abas)').then(function(b){ r.dados = b; if(proprio()) return r;
+    return api('progRadPdf', {pdf: b}).then(function(g){ r.url = g.url; return r; }, function(){ r.url = ''; r.pastaComum = true; return r; }); }, function(){ r.semPdfA = true; return r; });
+}
+function avisoRadPdfA(r){
+  if(r.semPdfA) return '<div class="erro" style="margin-top:4px">⚠ Não deu para converter em PDF/A: saiu o PDF comum (o baixado e o da pasta), e o SUAP pode apagar a assinatura. Clique de novo em <b>📄 Gerar PDF (todas as abas)</b> antes de assinar.</div>';
+  return r.pastaComum ? '<div class="erro" style="margin-top:4px">⚠ O arquivo baixado está em PDF/A, mas não deu para guardá-lo na pasta do ciclo. Assine o <b>baixado</b>, não o da pasta.</div>' : '';
+}
 function ligarAssinarGov(ok){
   var msgB = function(h){ var m = $('assBaixMsg'); if(m) m.innerHTML = h; };
   var baixar = function(lista, bt){
@@ -1397,10 +1407,10 @@ function desenharPacote(){
   if($('btRadPdf')) $('btRadPdf').addEventListener('click', function(){
     var bt = this, box = $('radPdfMsg'); bt.disabled = true; box.innerHTML = '<p class="carregando">Gerando o PDF com todas as abas da RAD… (uns 20 s)</p>';
     var xl = arqDo(3).filter(function(a){ return /\.xlsx$/i.test(a.nome); })[0];
-    (proprio() && xl ? drvBaixar(xl.id).then(function(a){ return api('progRadPdf', {xlsx: bytesParaB64(a.bytes)}); }) : api('progRadPdf', {})).then(function(r){ return b64EmPdfA(r.dados, 'RAD (todas as abas)').then(function(b){ r.dados = b; return proprio() ? r : api('progRadPdf', {pdf: b}).then(function(g){ r.url = g.url; return r; }); }); }).then(function(r){
+    (proprio() && xl ? drvBaixar(xl.id).then(function(a){ return api('progRadPdf', {xlsx: bytesParaB64(a.bytes)}); }) : api('progRadPdf', {})).then(radEmPdfA).then(function(r){
       var baixar = function(){ var u8 = Uint8Array.from(atob(r.dados), function(c){ return c.charCodeAt(0); }), url = URL.createObjectURL(new Blob([u8], {type: 'application/pdf'})), a = document.createElement('a'); a.href = url; a.download = r.nome; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 2000); };
       baixar();
-      var fim = function(link){ bt.disabled = false; box.innerHTML = '<div class="ok" style="margin-top:6px">✓ PDF gerado com <b>' + (r.paginas || '?') + ' página(s)</b> (todas as abas) e baixado: <b>' + esc(r.nome) + '</b>' + (link ? ' · <a href="' + esc(link) + '" target="_blank" rel="noopener">abrir na pasta</a>' : '') + '. Confira, assine pelo gov.br e envie em "📤 Enviar PDF assinado".</div>'; };
+      var fim = function(link){ bt.disabled = false; box.innerHTML = '<div class="ok" style="margin-top:6px">✓ PDF gerado com <b>' + (r.paginas || '?') + ' página(s)</b> (todas as abas) e baixado: <b>' + esc(r.nome) + '</b>' + (link ? ' · <a href="' + esc(link) + '" target="_blank" rel="noopener">abrir na pasta</a>' : '') + '. Confira, assine pelo gov.br e envie em "📤 Enviar o(s) assinado(s)".</div>' + avisoRadPdfA(r); };
       if(proprio()) return pastaCicloDrv().then(function(c){ return drvSalvar(c.id, r.nome, r.dados, 'application/pdf'); }).then(function(){ fim(''); }).catch(function(){ fim(''); });
       fim(r.url);
     }).catch(function(e){ bt.disabled = false; box.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
