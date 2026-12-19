@@ -1388,6 +1388,12 @@ var EMOJIS_MSG = ['🚨','📣','⚠️','❗','🥳','🎉','🔬','🧪','📅
 // o "👍 Pode fazer" só aparece quando a sugestão é mudança no programa; "✋ Dispensar" (com motivo) aparece em toda sugestão/apontamento
 // tipo (06/12/2026): a própria revisão diz se o item é 'programa', 'voce' ou 'info'; sem tipo (relatórios antigos), a regra antiga pelo texto
 function ehDoPrograma(it){ if(it.tipo) return it.tipo === 'programa' && !!it.sugestao; return !!it.sugestao && !/(apagar ou ligar|ligar (a|à|em) (uma )?aula|na área Estudar|é só mudar|na tela da disciplina|você (mesmo )?(decide|resolve|muda))/i.test(it.sugestao || '') && !/nada (a mudar|para mudar) no (programa|c[oó]digo|sistema)|n[aã]o [eé] (um )?(erro|problema|defeito) (do|no) (programa|c[oó]digo|sistema)|nada a programar|(programa|c[oó]digo|sistema) n[aã]o precisa (mudar|de mudan[cç]a)|configura[cç][aã]o (de rede|do ambiente)|ambiente do Claude/i.test((it.sugestao || '') + ' ' + (it.feito || '')); }
+// situação de uma proposta que não espera decisão (Mensagens e Auditor usam a mesma)
+function prSituacaoTxt(it){
+  return {publicada: '✅ Já publicada (por outro caminho). Não precisa fazer nada.', no_ar: '✅ Já está no ar: a mudança já existia no site. Não precisa fazer nada.',
+    refazendo: '🔄 O código mudou desde esta proposta. Ela está sendo refeita e volta para você aprovar.',
+    refeita: '🔄 Refeita em cima do código atual: aprove a proposta nova' + (it.prNova ? ' (nº ' + Number(it.prNova) + ')' : '') + ', que chegou em Mensagens → Para você.'}[it.prSituacao] || '✖ Fechada sem publicar.';
+}
 function pedidoHTML(rid, it){
   var dc = it.decisao;
   if(dc && dc.decisao === 'dispensada') return '<p class="aviso" style="margin:6px 0 0">✋ Dispensada em ' + esc(dc.em) + (dc.nota ? ': ' + esc(dc.nota) : '') + '</p>';
@@ -1395,7 +1401,7 @@ function pedidoHTML(rid, it){
   var pd = it.pedido;
   if(pd){
     var txt = {liberado: '⏳ Pedido enviado em ' + esc(pd.em) + ': o Claude vai começar em instantes.', andamento: '🛠 O Claude está fazendo agora (pedido de ' + esc(pd.em) + ').',
-      pronto: '✅ Pronto: a proposta chegou em Mensagens para você aprovar.', publicado: '✅ Feito e publicado.', falhou: '⚠ Não deu para fazer: ' + esc(pd.nota || 'sem detalhes') + '.'}[pd.estado] || esc(pd.estado);
+      pronto: '✅ Pronto: a proposta chegou em Mensagens para você aprovar.', publicado: '✅ Feito e publicado.', refazer: '🔄 O código mudou desde a proposta. Ela está sendo refeita e volta para você aprovar.', no_ar: '✅ Já está no ar: a mudança já existia no site.', falhou: '⚠ Não deu para fazer: ' + esc(pd.nota || 'sem detalhes') + '.'}[pd.estado] || esc(pd.estado);
     return '<p class="aviso" style="margin:6px 0 0">' + txt + '</p>';
   }
   var prog = ehDoPrograma(it);
@@ -1444,7 +1450,7 @@ function preencherAuditorMsgs(el){
           (!it._pr && it.sugestao ? '<br><span class="aviso">sugestão: ' + esc(it.sugestao) + '</span>' : '') +
           (!it._pr ? pedidoHTML(r.id, it) : '') +
           (it._pr ? (dec ? '<p class="aviso" style="margin:6px 0 0">' + (dec.decisao === 'aprovada' ? '✅ aprovada' : '❌ recusada') + ' em ' + esc(dec.em) + esc(dec.nota || '') + '</p>'
-            : it.prSituacao ? '<p class="aviso" style="margin:6px 0 0">' + (it.prSituacao === 'publicada' ? '✅ Já publicada (por outro caminho). Não precisa fazer nada.' : '✖ Fechada sem publicar.') + '</p>'
+            : it.prSituacao ? '<p class="aviso" style="margin:6px 0 0">' + prSituacaoTxt(it) + '</p>'
             : '<div class="botoes" style="margin-top:6px"><button type="button" class="mini" data-msgdec="' + esc(r.id + '|' + it._i + '|aprovada') + '">✅ Aprovar e publicar</button><button type="button" class="mini secundario" data-msgdec="' + esc(r.id + '|' + it._i + '|recusada') + '">❌ Recusar</button></div>') : '') +
           '</div>';
       }
@@ -6767,7 +6773,7 @@ function desenharAuditor(res){
           (i.sugestao ? '<details class="aviso"' + (/github\.com/.test(i.sugestao) ? ' open' : '') + '><summary class="link">sugestão de correção</summary><div style="white-space:pre-wrap;font-size:13px">' + esc(i.sugestao).replace(/(https:\/\/github\.com\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') + '</div></details>' : '') +
           (i.sugestao && !/github\.com|auditor\//.test(i.sugestao) ? pedidoHTML(r.id, Object.assign({_i: ix}, i)) : '') +
           (/github\.com|auditor\//.test(i.sugestao || '') ? (i.decisao ? '<div class="aviso">' + (i.decisao.decisao === 'aprovada' ? '✅ Aprovada' : '❌ Recusada') + ' em ' + esc(i.decisao.em) + esc(i.decisao.nota || '') + (i.decisao.decisao === 'aprovada' && !i.decisao.nota ? ' — peça no chat: "publica as correções aprovadas"' : '') + '</div>'
-            : i.prSituacao ? '<div class="aviso">' + (i.prSituacao === 'publicada' ? '✅ Já publicada (por outro caminho).' : '✖ Fechada sem publicar.') + '</div>'
+            : i.prSituacao ? '<div class="aviso">' + prSituacaoTxt(i) + '</div>'
             : '<div class="botoes" style="margin:4px 0"><button type="button" class="mini" data-audec="' + esc(r.id) + '|' + ix + '|aprovada">✅ Aprovar correção</button><button type="button" class="mini secundario" data-audec="' + esc(r.id) + '|' + ix + '|recusada">❌ Recusar</button></div>') : '') + '</div>'; }).join('') +
         (r.correcoes.length ? '<p style="margin:10px 0 2px"><b>Correções feitas na progressão</b></p>' + r.correcoes.map(function(c){
           return '<div style="font-size:13.5px;margin:4px 0">Item ' + esc(c.chave) + ' · <b>' + esc(c.campo) + '</b>: ' + esc(c.antes) + ' → ' + esc(c.depois) + '<br><span class="aviso">' + esc(c.motivo) + '</span> ' +
