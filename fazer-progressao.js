@@ -320,7 +320,7 @@
     var l = base.map(function (it, i) {
       if (!box.querySelector('[data-usar="' + i + '"]').checked) return null;
       var ch = box.querySelector('[data-chave="' + i + '"]').value, dd = Object.assign({}, it.dados);
-      box.querySelectorAll('[data-li="' + i + '"]').forEach(function (x) { var v = x.value.trim(); dd[x.dataset.c] = /^-?\d+([.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : v; });
+      lerLinha(box, i, dd, ch, true);   // a mesma leitura da página (papel e horas de palestra/curso)
       var u = box.querySelector('[data-ixusar="' + i + '"]'); if (u && !u.checked) delete dd.indexacaoId;
       if (ch === 'doc') return { aba: 'doc', chave: 'doc', dados: dd };
       if (/^ori_/.test(ch)) { dd.tipo = Number(ch.slice(4)); return { aba: 'ori', chave: 'ori', dados: dd }; }

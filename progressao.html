@@ -295,7 +295,8 @@ function editarCertificado(id){
   el.querySelectorAll('[data-li="E"]').forEach(function(x){ x.addEventListener('input', function(){ try{ recalcularLinha(el, 'E', tmp); }catch(z){} }); });
   el.querySelector('[data-canceledit]').addEventListener('click', carregarCertificados);
   el.querySelector('[data-salvaredit]').addEventListener('click', function(){ var b = this, dd = {}; b.disabled = true;
-    el.querySelectorAll('[data-li="E"]').forEach(function(x){ var v = x.value.trim(); dd[x.dataset.c] = /^-?\d+([.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : v; });
+    if(tmp.dados && tmp.dados.papel) dd.papel = tmp.dados.papel;
+    lerLinha(el, 'E', dd, sel ? sel.value : tmp.chave, true);
     el.querySelector('[data-msgedit]').innerHTML = '<span class="giro"></span>Salvando…';
     api('progEditarItem', {id: id, campos: dd, chave: sel ? sel.value : ''}).then(function(r){ R = r; carregarCertificados(); }).catch(function(e){ b.disabled = false; el.querySelector('[data-msgedit]').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   });
@@ -500,13 +501,51 @@ function opcoesChave(atual){
   Object.keys(c.cargos).forEach(function(k){ h += '<option value="' + k + '"' + (atual === k ? ' selected' : '') + '>Cargo: ' + esc(c.cargos[k][0]) + '</option>'; });
   return h;
 }
+// 19/12/2026: palestra e curso perguntam COMO o docente participou: quem dá pontua na Extensão (por evento/curso); quem assiste ou faz,
+// em Formação continuada (por hora). A escolha troca o item sozinha. PAPEL_DE = itens em que a pergunta aparece (e o papel de cada um)
+var PAPEL_DE = {ext_palestra: 'palestrante', ext_curso8: 'ministrante', ext_curso30: 'ministrante', comp_formacao: ' '};
+var PAPEIS_EV = [['', 'escolha…'], ['ouvinte', 'Fui ouvinte (palestra, evento)'], ['palestrante', 'Dei a palestra / mesa / workshop'], ['aluno', 'Fiz o curso (aluno)'], ['ministrante', 'Ministrei o curso'], ['apresentador', 'Apresentei trabalho']];
+function avisoPapel(k, p, h){
+  if(!p) return '<span class="warn">⚠ Escolha como você participou: muda o item e os pontos.</span>';
+  if(k === 'comp_formacao') return h > 0 ? 'Conta por hora, em Formação continuada.' : '<span class="warn">⚠ Conta por hora: ponha as horas escritas no certificado. Sem as horas no certificado, a CCO pode não aceitar.</span>';
+  return k !== 'ext_palestra' && h > 0 && h < 8 ? '<span class="warn">⚠ A planilha RAD só pontua curso ministrado a partir de 8 horas. Se foi um workshop, escolha "Dei a palestra / mesa / workshop".</span>' : k === 'ext_palestra' ? 'Conta por evento, em Extensão.' : 'Conta por curso, em Extensão (até 30 h ou acima de 30 h).';
+}
+function blocoPapel(d, k, i){
+  var p = !PAPEL_DE[k] ? '' : k === 'comp_formacao' ? (/^(ouvinte|aluno|apresentador)$/.test(d.papel || '') ? d.papel : '') : d.papel !== undefined ? d.papel : PAPEL_DE[k], h = d.carga || (k === 'comp_formacao' ? d.quantidade : '') || '';
+  return '<div data-papelbox="' + i + '" data-era="' + esc(k) + '"' + (PAPEL_DE[k] ? '' : ' hidden') + '><label style="display:inline-block;margin:0 6px 4px 0;max-width:290px"><b>como você participou?</b><select data-li="' + i + '" data-c="papel">' + PAPEIS_EV.map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === p ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+    '<label style="display:inline-block;margin:0 6px 4px 0;width:150px">horas no certificado<input data-li="' + i + '" data-c="carga" inputmode="decimal" value="' + esc(h) + '"></label><div class="aviso" data-papelaviso="' + i + '">' + avisoPapel(k, p, Number(String(h).replace(',', '.')) || 0) + '</div></div>';
+}
+// o docente mexeu no papel, nas horas, na quantidade ou no item: os quatro ficam de acordo
+var PAPEL_MUDANDO = false;
+function acertarPapel(box, i, oque){
+  var q = function(c){ return box.querySelector('[data-li="' + i + '"][data-c="' + c + '"]'); }, sel = box.querySelector('[data-chave="' + i + '"]'), cx = box.querySelector('[data-papelbox="' + i + '"]'), pp = q('papel'), ch = q('carga'), qt = q('quantidade');
+  if(!sel || !cx || !pp || !qt) return; var n = function(x){ return Number(String(x.value || '').replace(',', '.')) || 0; }, era = cx.dataset.era || '', k = sel.value;
+  if(oque === 'chave'){ if(PAPEL_DE[k] && k !== 'comp_formacao') pp.value = PAPEL_DE[k]; else if(k === 'comp_formacao' && /palestrante|ministrante/.test(pp.value)) pp.value = pp.value === 'ministrante' ? 'aluno' : 'ouvinte'; }
+  else if(!PAPEL_DE[k]) return;
+  if(oque === 'papel' || oque === 'carga'){ var p = pp.value; k = p === 'palestrante' ? 'ext_palestra' : p === 'ministrante' ? (n(ch) > 30 ? 'ext_curso30' : 'ext_curso8') : p ? 'comp_formacao' : k; sel.value = k; }
+  if(k === 'comp_formacao'){ if(oque === 'quantidade') ch.value = qt.value; else qt.value = ch.value; } else if(era === 'comp_formacao') qt.value = 1;   // as horas não viram quantidade de outro item
+  if(/^ext_curso/.test(k) && oque !== 'quantidade') qt.value = n(ch) > 0 && n(ch) < 8 ? 0 : n(qt) || 1;
+  cx.hidden = !PAPEL_DE[k]; cx.dataset.era = k; box.querySelector('[data-papelaviso="' + i + '"]').innerHTML = avisoPapel(k, pp.value, n(ch));
+  PAPEL_MUDANDO = true; try { sel.dispatchEvent(new Event('change', {bubbles: true})); } finally { PAPEL_MUDANDO = false; }   // recalcula os pontos pelo caminho de sempre
+}
+['input', 'change'].forEach(function(ev){ document.addEventListener(ev, function(e){
+  var t = e.target; if(PAPEL_MUDANDO || !t || !t.closest || !t.dataset) return; var ln = t.closest('[data-linha]'); if(!ln) return;
+  if(t.dataset.chave !== undefined){ if(ev === 'change') acertarPapel(ln, ln.dataset.linha, 'chave'); }
+  else if(ev === 'input' && /^(papel|carga|quantidade)$/.test(t.dataset.c || '')) acertarPapel(ln, ln.dataset.linha, t.dataset.c);
+}); });
+// lê os campos da linha para dentro de d (numero = troca "2,5" por 2.5); a pergunta escondida não conta, e o papel de evento não sobra em outro item
+function lerLinha(box, i, d, k, numero){
+  box.querySelectorAll('[data-li="' + i + '"]').forEach(function(x){ if(!PAPEL_DE[k] && x.closest('[data-papelbox]')) return; var v = numero ? x.value.trim() : x.value; d[x.dataset.c] = numero && /^-?\d+([.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : v; });
+  if(!PAPEL_DE[k] && PAPEIS_EV.some(function(o){ return o[0] && o[0] === d.papel; })) d.papel = '';
+  return d;
+}
 function linhaEditavel(it, i){
   var d = it.dados || {}, k = it.aba === 'doc' ? 'doc' : it.aba === 'ori' ? 'ori_' + d.tipo : it.chave, inp = function(c, rot, w){ return '<label style="display:inline-block;margin:0 6px 4px 0;width:' + (w || 110) + 'px">' + rot + '<input data-li="' + i + '" data-c="' + c + '" value="' + esc(d[c] === undefined ? '' : d[c]) + '"></label>'; };
   var campos = it.aba === 'doc' ? inp('disciplina', 'disciplina', 200) + inp('semestre', 'semestre', 80) + inp('nivel', 'nível', 60) + inp('ch', 'h-a/sem', 70) + inp('duracao', 'duração', 80) + inp('alunos', 'alunos', 70) + inp('docentes', 'docentes', 70)
     : it.aba === 'ori' ? inp('nome', 'aluno', 200) + inp('orientadores', 'nº orient.', 80) + inp('inicio', 'início', 100) + inp('fim', 'fim', 100)
     : R.catalogo.cargos[k] ? inp('descricao', 'descrição', 220) + inp('carga', 'h/semana', 80) + inp('semanas', 'semanas no período', 120)
-    : inp('descricao', 'descrição', 220) + inp('quantidade', 'quantidade', 80) + inp('inicio', 'início', 100) + inp('fim', 'fim', 100) + (/_pub|_anais/.test(k) ? inp('doi', 'DOI (ex.: 10.34117/…; se a IA não achou)', 220) : '');
-  return '<div style="border-top:1px dashed var(--linha);padding:6px 0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="checkbox" data-usar="' + i + '" checked style="width:18px;height:18px">' +
+    : inp('descricao', 'descrição', 220) + inp('quantidade', 'quantidade', 80) + inp('inicio', 'início', 100) + inp('fim', 'fim', 100) + (/_pub|_anais/.test(k) ? inp('doi', 'DOI (ex.: 10.34117/…; se a IA não achou)', 220) : blocoPapel(d, k, i));
+  return '<div data-linha="' + i + '" style="border-top:1px dashed var(--linha);padding:6px 0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="checkbox" data-usar="' + i + '" checked style="width:18px;height:18px">' +
     '<select data-chave="' + i + '" style="max-width:420px">' + opcoesChave(k) + '</select><b data-pts="' + i + '">' + num(it.pts, 3) + ' pts</b>' + (it.info && it.info.semCal ? ' <span class="aviso">(sem o calendário deste semestre: considerei o semestre inteiro)</span>' : '') + '</div><div style="margin:4px 0 0 26px">' + campos + '</div>' + blocoIndexacao(it, i) + '</div>';
 }
 // conta dos pontos de uma linha (igual à do servidor), para atualizar na hora quando a pessoa muda algo
@@ -555,13 +594,14 @@ function editarItem(id){
   el.querySelectorAll('[data-li="E"]').forEach(function(x){ x.addEventListener('input', function(){ recalcularLinha(el, 'E', tmp); }); });
   el.querySelector('[data-canceledit]').addEventListener('click', function(){ $('listaItensBox').innerHTML = listaItens(); ligarListas(); });
   el.querySelector('[data-salvaredit]').addEventListener('click', function(){ var b = this, d = {}; b.disabled = true;
-    el.querySelectorAll('[data-li="E"]').forEach(function(x){ var v = x.value.trim(); d[x.dataset.c] = /^-?\d+([.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : v; });
+    if(tmp.dados && tmp.dados.papel) d.papel = tmp.dados.papel;
+    lerLinha(el, 'E', d, sel ? sel.value : tmp.chave, true);
     el.querySelector('[data-msgedit]').innerHTML = '<span class="giro"></span>Salvando…';
     api('progEditarItem', {id: id, campos: d, chave: sel ? sel.value : ''}).then(function(r){ atualizarParcial(r); }).catch(function(e){ b.disabled = false; el.querySelector('[data-msgedit]').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; }); });
 }
 function recalcularLinha(box, i, it){
   var k = box.querySelector('[data-chave="' + i + '"]').value, d = JSON.parse(JSON.stringify(it.dados || {}));
-  box.querySelectorAll('[data-li="' + i + '"]').forEach(function(x){ d[x.dataset.c] = x.value; });
+  lerLinha(box, i, d, k);
   var el = box.querySelector('[data-pts="' + i + '"]'); if(el){ el.textContent = num(ptsLinha(k, d, it.info), 3) + ' pts'; el.classList.add('mudou'); setTimeout(function(){ el.classList.remove('mudou'); }, 900); }
 }
 // comprovante de indexação/Qualis de uma publicação (print colado ou arquivo)
@@ -599,7 +639,7 @@ function desenharLido(proximo){
     return l.itens.map(function(it, i){
       if(!box.querySelector('[data-usar="' + i + '"]').checked) return null;
       var k = box.querySelector('[data-chave="' + i + '"]').value, d = JSON.parse(JSON.stringify(it.dados || {}));
-      box.querySelectorAll('[data-li="' + i + '"]').forEach(function(x){ var v = x.value.trim(); d[x.dataset.c] = /^-?\d+([.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : v; });
+      lerLinha(box, i, d, k, true);
       var ix = it.indexacaoNova ? it.indexacaoNova.id : (it.indexacao && box.querySelector('[data-ixusar="' + i + '"]') && box.querySelector('[data-ixusar="' + i + '"]').checked ? it.indexacao.id : ''); if(ix) d.indexacaoId = ix;
       if(k === 'doc') return {aba: 'doc', chave: 'doc', dados: d};
       if(/^ori_/.test(k)){ d.tipo = Number(k.slice(4)); return {aba: 'ori', chave: 'ori', dados: d}; }
@@ -2537,7 +2577,7 @@ abrir();
 <script src="cabecalho.js?v=10"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=13"></script>
-<script src="fazer-progressao.js?v=4"></script>
+<script src="fazer-progressao.js?v=5"></script>
 <script src="fazer-anual.js?v=4"></script>
 <script src="ajudar.js?v=19"></script>
 </body>
