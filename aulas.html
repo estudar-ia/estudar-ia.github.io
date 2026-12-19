@@ -3811,12 +3811,15 @@ function camposPF(c, tipoSel){
     '<div class="pfCampos" style="grid-template-columns:1fr"><div><label>Título do projeto</label><textarea data-pfc="titulo" rows="2">' + esc(c.titulo || '') + '</textarea></div></div>' +
     '<div class="pfCampos"><div><label>Banca (sem o orientador) · separe com vírgula</label><input data-pfc="banca" value="' + esc((c.banca || []).join(', ')) + '"></div>' +
     (tipoSel !== undefined ? '<div><label>Nota lida (0 a 10)</label><input data-pfc="nota" type="number" min="0" max="10" step="0.1" value="' + (c.nota === null || c.nota === undefined ? '' : c.nota) + '"></div>' : '') + '</div>';
+  // 18/12/2026: ata de defesa com nota diferente para cada aluno — cada nota vai para a aba Notas do aluno; a do grupo vira a média
+  if(tipoSel !== undefined) h += '<div data-pfnotasal style="display:' + (tipoSel === 'B' ? 'block' : 'none') + '"><p class="aviso" style="margin:4px 0 0">Nota de cada aluno, como está na ata (deixe em branco quando todos tiverem a mesma nota):</p><div class="pfCampos">' + al.map(function(a, i){
+    return '<div><label>Nota do aluno ' + (i + 1) + '</label><input data-pfc="notaA' + i + '" type="number" min="0" max="10" step="0.1" value="' + (a.nota === null || a.nota === undefined ? '' : a.nota) + '"></div>'; }).join('') + '</div></div>';
   return h;
 }
 function lerCamposPF(box){
   var v = function(k){ var x = box.querySelector('[data-pfc="' + k + '"]'); return x ? x.value.trim() : ''; };
   var lista = function(t){ return t.split(',').map(function(x){ return x.trim(); }).filter(Boolean); };
-  var alunos = [0, 1, 2].map(function(i){ return {nome: v('nome' + i), matricula: v('mat' + i)}; }).filter(function(a){ return a.nome; });
+  var alunos = [0, 1, 2].map(function(i){ return {nome: v('nome' + i), matricula: v('mat' + i), nota: v('notaA' + i)}; }).filter(function(a){ return a.nome; });
   return {alunos: alunos, orientador: v('orientador'), coorientadores: lista(v('coor')), titulo: v('titulo'), banca: lista(v('banca')), nota: v('nota')};
 }
 // prazos do regulamento do TCC (art. 17): 3 vias à banca 25 dias antes da defesa; apresentação de 20 a 40 min + arguição
@@ -3878,7 +3881,7 @@ function desenharPF(){
   if(!r.grupos.length) h += '<p class="aviso">Nenhum grupo ainda. Envie a proposta (Apêndice A) de cada grupo.</p>';
   h += r.grupos.map(function(g){
     var docs = (e2 ? ['A', 'C', 'F', 'J', 'B', 'PN'] : ['A', 'C', 'F', 'J', 'B']).map(function(k){ var x = g.docs[k]; return x ? '<a class="tag t-ok" style="text-decoration:none;margin:0 3px 3px 0" href="' + esc(x.url) + '" target="_blank" rel="noopener" title="' + esc(x.nome + ' · ' + x.em) + '">' + k + ' ✓</a>' : '<span class="tag t-cinza" style="margin:0 3px 3px 0">' + k + '</span>'; }).join('');
-    return '<div class="pfLinha"><div><b>' + g.alunos.map(function(a){ return esc(a.nome) + (a.matricula ? ' <span class="aviso">' + esc(a.matricula) + '</span>' : '') + (a.inscrito ? '' : ' <span class="tag t-cinza">não inscrito</span>'); }).join('<br>') + '</b>' +
+    return '<div class="pfLinha"><div><b>' + g.alunos.map(function(a){ return esc(a.nome) + (a.matricula ? ' <span class="aviso">' + esc(a.matricula) + '</span>' : '') + (e2 && a.nota !== null && a.nota !== undefined ? ' <span class="tag t-azul">nota ' + esc(String(a.nota).replace('.', ',')) + '</span>' : '') + (a.inscrito ? '' : ' <span class="tag t-cinza">não inscrito</span>'); }).join('<br>') + '</b>' +
       '<div class="aviso">Orient.: ' + esc(g.orientador || '—') + (g.coorientadores.length ? ' · coorient.: ' + esc(g.coorientadores.join(', ')) : '') + '</div>' +
       (g.titulo ? '<div class="aviso" style="font-style:italic">' + esc(g.titulo) + '</div>' : '<div class="aviso t-warn">sem título</div>') +
       (e2 && g.banca.length ? '<div class="aviso">Banca: ' + esc(g.banca.join(' · ')) + '</div>' : '') +
@@ -4037,7 +4040,7 @@ function desenharLidoPF(){
     (PFV.r && PFV.r.etapa === 2 && PFV.r.podeEnviar ? '<label id="pfAvisarLbl" style="display:' + (l.tipo === 'J' ? 'flex' : 'none') + ';gap:6px;align-items:center;margin:4px 0 8px;font-weight:normal"><input type="checkbox" id="pfAvisarBanca" checked style="width:auto"> ✉ Ao salvar, enviar e-mail formal aos membros da banca (as respostas chegam no seu e-mail e aparecem como aviso aqui)</label>' : '') +
     '<div class="botoes" style="margin:0"><button type="button" class="mini" id="pfSalvar">✓ Confirmar e salvar</button><button type="button" class="mini secundario" id="pfDescartar">Descartar</button></div><div id="pfMsgLido" class="aviso"></div></div>';
   $('pfDescartar').addEventListener('click', function(){ api('pfDescartar', {disciplinaId: PFV.d.id, arquivoId: l.arquivoId}).catch(function(){}); PFV.lido = null; box.innerHTML = ''; });
-  var selT = box.querySelector('[data-pft]'); if(selT && $('pfAvisarLbl')) selT.addEventListener('change', function(){ $('pfAvisarLbl').style.display = selT.value === 'J' ? 'flex' : 'none'; });
+  var selT = box.querySelector('[data-pft]'); if(selT) selT.addEventListener('change', function(){ if($('pfAvisarLbl')) $('pfAvisarLbl').style.display = selT.value === 'J' ? 'flex' : 'none'; var na = box.querySelector('[data-pfnotasal]'); if(na) na.style.display = selT.value === 'B' ? 'block' : 'none'; });
   $('pfSalvar').addEventListener('click', function(){
     var b = this, c = lerCamposPF(box);
     if($('pfAvisarBanca')) c.avisarBanca = box.querySelector('[data-pft]').value === 'J' && $('pfAvisarBanca').checked;
@@ -4054,6 +4057,8 @@ function desenharLidoPF(){
 function msgNotaTurmaPF(n){
   if(!n) return '';
   if(n.erro) return '<br><span class="t-err">A nota não foi para a aba Notas: ' + esc(n.erro) + '.</span>';
+  if(n.porAluno && n.porAluno.length) return '<br><span class="ok">✓ Notas lançadas na aba Notas (item "' + esc(n.item) + '"), uma para cada aluno: <b>' + n.porAluno.map(function(p){ return esc(p.nome) + ' ' + esc(String(p.nota).replace('.', ',')); }).join(' · ') + '</b>.</span>' +
+    (n.fora.length ? '<br><span class="t-err">Não achei inscrito(s) nesta disciplina: ' + n.fora.map(esc).join(', ') + ' (lance à mão na aba Notas).</span>' : '');
   return (n.lancados.length ? '<br><span class="ok">✓ Nota ' + esc(String(n.nota).replace('.', ',')) + ' lançada na aba Notas (item "' + esc(n.item) + '") para: <b>' + n.lancados.map(esc).join(', ') + '</b>.</span>' : '') +
     (n.fora.length ? '<br><span class="t-err">Não achei inscrito(s) nesta disciplina: ' + n.fora.map(esc).join(', ') + ' (lance à mão na aba Notas).</span>' : '');
 }
