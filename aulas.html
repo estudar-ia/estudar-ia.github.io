@@ -821,7 +821,7 @@ function iniciar(){
     if(r.professor) chipIAForte();
     // "já vi" das Configurações fica na conta (vale em todo aparelho): junta o do servidor com o deste aparelho antes de acender a bolinha
     if(r.professor) api('cfgVistoLer').then(function(sv){ var v = vistoCfg(); Object.keys(sv || {}).forEach(function(k){ v[k] = sv[k]; }); try { localStorage.setItem('cfgVisto', JSON.stringify(v)); } catch(e){} }, function(){})
-      .then(function(){ return api('auditorListar'); }).then(function(a){
+      .then(function(){ return ESPERA_PRINCIPAL; }).then(function(){ return api('auditorListar'); }).then(function(a){
       var l = (a && a.relatorios) || [], pub = a && a.publicacao;
       var venc = ((a && a.tokens) || []).filter(function(t){ return t.dias <= 30; });
       var l0 = l.filter(function(x){ return x.relevante !== false; })[0];
@@ -3779,9 +3779,14 @@ function ligarImportarAudios(){
   });
 }
 
+// 20/12/2026: o que é de fundo (alertas de temas, bolinha das Configurações) espera o conteúdo principal chegar, para não disputar o servidor com ele (no máximo 12 s)
+var conteudoPrincipalOk, ESPERA_PRINCIPAL = new Promise(function(ok){ conteudoPrincipalOk = ok; setTimeout(ok, 12000); });
 function abrirDarAula(){
   // a área de questões não é apagada: as questões abertas continuam guardadas (aparecem na disciplina delas)
   $('aulaTopo').innerHTML = '<div class="caixa"><p class="carregando">Verificando aula em andamento…</p></div>';
+  // 20/12/2026: a lista de aulas já é pedida junto (antes só depois da verificação: uns 7 s a mais)
+  var dPre = DISC && discPorId(DISC) && discPorId(DISC).ativa ? DISC : '';
+  G.preAulas = dPre ? {disc: dPre, t: Date.now(), p: api('aulasDaDisciplina', {disciplinaId: dPre})} : null; if(G.preAulas) G.preAulas.p.catch(function(){});
   Promise.all([api('aulaAtual'), idbTodos()]).then(function(r){
     var pac = r[0], pend = r[1];
     if(pac){ desenharRetomar(pac, pend); return; }
@@ -4186,7 +4191,8 @@ function listarAulas(){
   var el = $('aulaLista');
   if(!G.disc){ el.innerHTML = ''; return; }
   el.innerHTML = '<div class="caixa"><h2>Aulas desta disciplina</h2><p class="carregando">Carregando…</p></div>';
-  api('aulasDaDisciplina', {disciplinaId: G.disc}).then(function(lista){
+  var pre = G.preAulas && G.preAulas.disc === G.disc && Date.now() - G.preAulas.t < 30000 ? G.preAulas.p : null; G.preAulas = null;   // só a pedida ao abrir, e recente
+  (pre || api('aulasDaDisciplina', {disciplinaId: G.disc})).then(function(lista){ conteudoPrincipalOk();
     el.innerHTML = '<div class="caixa"><h2>Aulas desta disciplina</h2>' + (lista.length ? lista.map(function(a){
       return '<div class="linha"><div><b>Aula ' + a.numero + '</b> ' + (a.tema ? '· ' + esc(a.tema) : '') + ' <span class="aviso">' + esc(a.data) + '</span></div><div class="botoes" style="margin:0">' + statusAula(a) +
         (a.status === 'encerrada' ? ' <button type="button" class="secundario mini" data-qaula="' + esc(a.id) + '">Questões</button>' : '') + '</div></div>';
@@ -5562,7 +5568,7 @@ function carregarPainelApostila(){
 
 /* ================= TEMAS DA DISCIPLINA ================= */
 function carregarAlertasTemas(){
-  api('alertasTemas').then(function(l){
+  ESPERA_PRINCIPAL.then(function(){ return api('alertasTemas'); }).then(function(l){
     var el = $('alertasTemas'); if(!el || !l.length) return;
     el.innerHTML = '<div class="erro" style="margin-bottom:14px"><b>⚠ Tema(s) importante(s) com a turma indo mal</b> ' + ajuda('Aparece quando um tema marcado como ⭐ importante tem desempenho da turma abaixo de 50%, com pelo menos 5 respostas corrigidas. Vale retomar em sala; ele também tende a cair nas questões de revisão.') +
       l.map(function(a){ return '<br>• <b>' + esc(a.tema) + '</b> · ' + esc(a.disciplina) + ' · ' + a.nota + '% (' + a.respostas + ' respostas)'; }).join('') + '<br><span style="font-weight:normal">Vale retomar em sala.</span></div>';
