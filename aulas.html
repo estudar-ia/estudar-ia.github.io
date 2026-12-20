@@ -703,6 +703,12 @@ function api(acao, dados, tentativa){
       if(j.erro === 'OCUPADO') throw new Error('Muita gente usando ao mesmo tempo. Tente de novo em alguns segundos.');
       throw new Error(j.erro || 'Não deu para concluir.');
     }
+    // 20/12/2026: com o Google sobrecarregado a resposta às vezes chega só com {ok:true}, sem o resultado (a página quebrava
+    // com "reading 'logado'"). Nas consultas, tenta de novo; nas gravações não (poderia gravar duas vezes)
+    if(!('resultado' in j) && ACOES_SO_LEITURA.indexOf(acao) !== -1){
+      if(tentativa < 3) return esperar(1500 + Math.random() * 1500).then(function(){ return api(acao, dados, tentativa + 1); });
+      throw new Error('O servidor está demorando para responder. Tente de novo em alguns segundos.');
+    }
     return j.resultado;
   })
   .catch(function(e){
