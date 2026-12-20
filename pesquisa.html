@@ -173,7 +173,11 @@ function carregar(){
   api('pesqAbrir').then(function(d){ receber(d); }).catch(function(e){ erroGeral(e.message); $('corpo').innerHTML = ''; });
 }
 function receber(d){
-  S.d = d; EntrevistaCampo.iniciar(d.email); if(d.professor && !S.viuChip){ S.viuChip = true; chipIAForte(); }
+  if(d.parcial && S.d){   // veio só o projeto mexido: troca só ele (os outros continuam como estavam)
+    var novo = d.projetos[0], ps = S.d.projetos.filter(function(p){ return p.id !== d.parcial || novo; }).map(function(p){ return p.id === d.parcial ? novo : p; });
+    d = Object.assign({}, S.d, d, {projetos: ps}); delete d.parcial;
+  }
+  S.d = d; EntrevistaCampo.iniciar(d.email); if(!window.EXEMPLO && !S.filaVista){ S.filaVista = true; setTimeout(function(){ filaMostrar(); filaEnviar(); }, 500); } if(d.professor && !S.viuChip){ S.viuChip = true; chipIAForte(); }
   if(!S.viuNovo){ S.viuNovo = true; var nv = novoPedido(); if(nv){ novoProjeto(nv, true); return; } }
   if(!projAtual()){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1]; var abertos = d.projetos.filter(function(p){ return !p.enc || p.enc.estado !== 'encerrado'; }); S.atual = q && d.projetos.some(function(p){ return p.id === q; }) ? q : (abertos[0] || d.projetos[0] || {}).id || ''; }
   desenhar();
@@ -726,9 +730,39 @@ function ligarProjeto(){
     bt.disabled = true; msg.textContent = 'Gravando…';
     lancarPesq(dados).then(function(d){ S.ultimo = S.corrigindo ? S.ultimo : {analise: dados.analise, tratamento: dados.tratamento, lote: dados.lote, dataAnalise: dados.dataAnalise}; S.corrigindo = ''; receber(d);
       var m = $('pqMsgLanc'); if(m) m.innerHTML = '<div class="pqAlerta" style="background:#e8f5ec;border-color:#b9dcc6;color:var(--verde)">✓ Gravado' + (d.lancado && d.lancado.dia != null ? ' (dia ' + d.lancado.dia + ')' : '') + '. Está na planilha abaixo.</div>'; })
-      .catch(function(e){ bt.disabled = false; msg.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+      .catch(function(e){ bt.disabled = false;
+        if(/^Sem conexão/.test(e.message) && !dados.id){ filaGuardar(dados); S.ultimo = {analise: dados.analise, tratamento: dados.tratamento, lote: dados.lote, dataAnalise: dados.dataAnalise}; desenhar(); var m2 = $('pqMsgLanc'); if(m2) m2.innerHTML = '<div class="pqAlerta">📶 Sem internet: o resultado ficou guardado neste aparelho e sobe sozinho quando a internet voltar. Não feche o navegador sem antes ele subir.</div>'; return; }
+        msg.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
   };
 }
+/* ---------- 📶 sem internet no laboratório (20/12/2026): o resultado digitado fica neste aparelho e sobe sozinho quando a conexão voltar.
+   Só sai da fila depois que o servidor confirma. Repetido ou com problema: fica esperando a pessoa decidir. ---------- */
+var FILA_K = 'pqFilaRes';
+function filaLer(){ try { return JSON.parse(localStorage.getItem(FILA_K) || '[]') || []; } catch(e){ return []; } }
+function filaGravar(l){ try { if(l.length) localStorage.setItem(FILA_K, JSON.stringify(l)); else localStorage.removeItem(FILA_K); } catch(e){} filaMostrar(); }
+function filaGuardar(x){ var l = filaLer(); x = Object.assign({}, x); delete x.token; l.push({k: Date.now() + '' + Math.random(), x: x, quem: (S.d || {}).email || ''}); filaGravar(l); }
+function filaMinha(){ var e = (S.d || {}).email; return filaLer().filter(function(i){ return !i.quem || i.quem === e; }); }
+function filaMostrar(){
+  var b = $('pqFila'), l = filaMinha(); if(!b){ b = document.createElement('div'); b.id = 'pqFila'; var c = $('corpo'); if(!c) return; c.parentNode.insertBefore(b, c); }
+  if(!l.length){ b.innerHTML = ''; return; }
+  var nome = function(i){ var p = (S.d.projetos || []).filter(function(q){ return q.id === i.x.projetoId; })[0], a = p && p.dados.analises.filter(function(q){ return q.id === i.x.analise; })[0]; return (a ? a.nome : 'resultado') + (i.x.tratamento ? ' · ' + i.x.tratamento : '') + ': ' + i.x.reps.join(' · ') + (p ? ' (' + p.dados.titulo + ')' : ''); };
+  b.innerHTML = '<div class="pqAlerta"><b>📶 ' + l.length + ' resultado(s) guardado(s) neste aparelho</b>, esperando internet.' + (S.filaEnviando ? ' Enviando…' : ' <button class="secundario" data-filax="enviar">Enviar agora</button>') +
+    l.map(function(i){ return '<div style="margin-top:6px">• ' + esc(nome(i)) + (i.problema ? '<br><span class="pqFora">' + esc(i.problema) + '</span><br>' + (i.repetida ? '<button class="secundario" data-filax="manter" data-k="' + esc(i.k) + '">Gravar também</button> ' : '') + '<button class="secundario" data-filax="tirar" data-k="' + esc(i.k) + '">Descartar</button>' : '') + '</div>'; }).join('') + '</div>';
+  b.querySelectorAll('[data-filax]').forEach(function(x){ x.onclick = function(){ var a = x.getAttribute('data-filax'), k = x.getAttribute('data-k'), t = filaLer();
+    if(a === 'enviar') return filaEnviar(true);
+    if(a === 'tirar' && !confirm('Descartar este resultado guardado no aparelho? Ele não foi gravado na plataforma.')) return;
+    filaGravar(t.filter(function(i){ return i.k !== k || a === 'manter'; }).map(function(i){ if(i.k === k && a === 'manter'){ i.x.repetir = true; delete i.problema; delete i.repetida; } return i; })); if(a === 'manter') filaEnviar(true); }; });
+}
+function filaEnviar(agora){
+  if(S.filaEnviando || !S.d) return; var l = filaMinha().filter(function(i){ return agora || !i.problema; }); if(!l.length) return;
+  S.filaEnviando = true; filaMostrar(); var ultimo = null;
+  l.reduce(function(pr, i){ return pr.then(function(){ return api('pesqLancar', Object.assign({}, i.x)).then(function(d){ ultimo = d; filaGravar(filaLer().filter(function(q){ return q.k !== i.k; })); planilhaDepois(i.x.projetoId); })
+    .catch(function(e){ if(/^Sem conexão|sessão expirou/.test(e.message)) throw e;   // sem internet de novo: para e tenta depois
+      var j = String(e.message).indexOf('JA_TEM: ') === 0; filaGravar(filaLer().map(function(q){ if(q.k === i.k){ q.problema = j ? 'Já existe: ' + e.message.slice(8) : e.message; q.repetida = j; } return q; })); }); }); }, Promise.resolve())
+    .catch(function(){}).then(function(){ S.filaEnviando = false; if(ultimo) receber(ultimo); filaMostrar(); });
+}
+window.addEventListener('online', function(){ filaEnviar(); });
+setInterval(function(){ if(navigator.onLine !== false) filaEnviar(); }, 30000);
 function ligarFoto(p){
   var am = $('pqFotoAm');
   if(am) am.onchange = function(){ var f = this.files[0]; if(!f) return; var leg = prompt('Legenda da foto (opcional; ex.: "T2, dia 15, antes da secagem"):', '') || '';
