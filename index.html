@@ -79,7 +79,7 @@ if (/[?&]embed=trilha\b/.test(location.search)) document.documentElement.classLi
 
   label{display:block;font-size:13px;font-weight:bold;color:var(--titulo);
         margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em}
-  textarea,input[type=text],input[type=email]{
+  textarea,input[type=text],input[type=email],input[type=password]{
     width:100%;padding:11px 12px;font-family:inherit;font-size:15px;color:var(--navy);
     border:2px solid var(--azul);border-radius:12px;background:var(--branco)}
   textarea{min-height:150px;resize:vertical;line-height:1.5}
@@ -467,7 +467,7 @@ if (/[?&]embed=trilha\b/.test(location.search)) document.documentElement.classLi
     <div class="botoes" id="voltarExt" style="display:none">
       <button class="link" onclick="location.href='extensao.html'">&larr; Voltar ao Sistema de Extensão</button>
     </div>
-    <div id="erroAuth" class="erro oculto"></div>
+    <div id="erroAuth" class="erro oculto" role="alert"></div>
   </div>
 
   <!-- instituição (primeiro acesso) -->
@@ -978,8 +978,10 @@ function carregarGoogle(){
 }
 
 function erroAuth(e){
-  var el = document.getElementById('erroAuth');
-  el.textContent = e.message; el.classList.remove('oculto');
+  // o erro aparece logo acima do botão do formulário aberto (Entrar ou Criar conta), não no fim da página
+  var el = document.getElementById('erroAuth'), bt = document.querySelector('#formEntrar:not(.oculto) > .botoes, #formCriar:not(.oculto) > .botoes');
+  if(bt){ bt.parentNode.insertBefore(el, bt); el.style.marginTop = '12px'; }
+  el.textContent = e.message; el.classList.remove('oculto'); el.scrollIntoView({block: 'nearest'});
 }
 
 function logou(r){
@@ -1080,6 +1082,7 @@ function abrirArea(){
 }
 
 function trocarAba(qual){
+  document.getElementById('erroAuth').classList.add('oculto');
   document.getElementById('formCriar').classList.toggle('oculto', qual !== 'criar');
   document.getElementById('formEntrar').classList.toggle('oculto', qual !== 'entrar');
   document.getElementById('formRecuperar').classList.toggle('oculto', qual !== 'recuperar');
@@ -1128,6 +1131,7 @@ function redefinirSenha(){
 }
 
 function criarConta(){
+  document.getElementById('erroAuth').classList.add('oculto');
   api('cadastrar', {
     nome: document.getElementById('cNome').value,
     email: document.getElementById('cEmail').value,
@@ -1136,6 +1140,7 @@ function criarConta(){
 }
 
 function entrarConta(){
+  document.getElementById('erroAuth').classList.add('oculto');
   api('entrar', {
     email: document.getElementById('eEmail').value,
     senha: document.getElementById('eSenha').value
