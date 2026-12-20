@@ -72,6 +72,7 @@
     .pqLinhaEd,.pqLinhaEq{grid-template-columns:1fr 1fr}
     .pqTabela{overflow-x:auto}
   }
+  .pqVit{display:block;background:#FFF3C4;border:1.5px solid #E0A800;border-radius:10px;padding:10px 14px;margin-bottom:14px;color:#4A3800;font-weight:bold;text-decoration:none}.pqVit:hover{background:#FFEDA6}.pqVitAb{font-weight:normal;padding:16px}.pqVitAb:hover{background:#FFF3C4}.pqVitAb>b{font-size:19px}.pqVitAb p{margin:4px 0 0}.pqVitAb .pqBts a{background:#fff;border:1.5px solid #C99700;border-radius:6px;padding:8px 12px;color:#4A3800;text-decoration:none;font-weight:bold;font-size:14px}.pqVitAb .pqBts a.pqVitBt{background:#4A3800;color:#fff;font-size:16px;padding:12px 18px}
   .pqChat{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto}.pqMsg{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:8px 10px;align-self:flex-end;max-width:90%}.pqMsgIa{background:#EEF7F1;border-color:#b7dcc5;align-self:flex-start}.pqProp{border:1px dashed #0B6B3A;border-radius:8px;padding:6px 10px;margin-top:6px;background:#fff}
 </style>
 </head>
@@ -86,11 +87,11 @@
   <div id="erroGeral" class="erro oculto"></div>
   <div id="corpo"><div class="caixa"><p>Carregando…</p></div></div>
 </div>
-<script src="dnp.js?v=5"></script>
+<script src="dnp.js?v=6"></script>
 <script src="dnp-ferramentas.js?v=2"></script>
 <script src="quadro.js?v=3"></script>
 <script src="gravar-entrevista.js?v=5"></script>
-<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=1"><\/script>');</script>
+<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=2"><\/script>');</script>
 <script>
 var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
 function tokenSalvo(){
@@ -167,18 +168,24 @@ function chipIAForte(){
   }).catch(function(){});
 }
 function carregar(){
-  if(!token && !window.EXEMPLO){ irParaLogin(); return; }
+  if(!token && !window.EXEMPLO){ var nv = novoPedido(); if(nv) try{ sessionStorage.setItem('pesq_novo', nv); }catch(e){} irParaLogin(); return; }
   api('pesqAbrir').then(function(d){ receber(d); }).catch(function(e){ erroGeral(e.message); $('corpo').innerHTML = ''; });
 }
 function receber(d){
   S.d = d; EntrevistaCampo.iniciar(d.email); if(d.professor && !S.viuChip){ S.viuChip = true; chipIAForte(); }
-  if(!S.viuNovo){ S.viuNovo = true; if(/[?&]novo=DNP\b/.test(location.search)){ novoProjeto('DNP'); return; } }
+  if(!S.viuNovo){ S.viuNovo = true; var nv = novoPedido(); if(nv){ novoProjeto(nv, true); return; } }
   if(!projAtual()){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1]; var abertos = d.projetos.filter(function(p){ return !p.enc || p.enc.estado !== 'encerrado'; }); S.atual = q && d.projetos.some(function(p){ return p.id === q; }) ? q : (abertos[0] || d.projetos[0] || {}).id || ''; }
   desenhar();
 }
 
 /* ---------- desenho ---------- */
-function linkExemplo(){ return window.EXEMPLO ? '' : '<p style="margin:10px 0 0">📘 Ver um exemplo pronto:<br><a class="link" href="pesquisa.html?exemplo=1&p=PJEXIC" target="_blank" rel="noopener">Iniciação científica</a> · <a class="link" href="pesquisa.html?exemplo=1&p=PJEXDNP" target="_blank" rel="noopener">Novo produto (DNP)</a></p>'; }
+// vitrine com um projeto pronto: minimizada para quem já tem projeto, aberta para quem ainda não tem. Abre o exemplo no mesmo lugar (exemplo-pesquisa.js).
+function htmlVitrine(aberta){
+  if(window.EXEMPLO) return ''; var u = 'pesquisa.html?exemplo=1' + (S.d.professor ? '&doc=1' : '') + '&p=PJEXIC', t = '✨ Veja o que dá pra fazer nesta plataforma';
+  if(!aberta) return '<a class="pqVit" href="' + u + '">▶ ' + t + '</a>';
+  return '<div class="pqVit pqVitAb"><b>' + t + '</b><p>Abra um projeto todo preenchido e mexa à vontade.</p><div class="pqBts"><a class="pqVitBt" href="' + u + '&v=visita">▶ Fazer a visita guiada (2 min)</a></div><div class="pqBts">' +
+    [['foto', '📷 Foto do caderno vira tabela'], ['contas', '📊 Média e desvio sozinhos'], ['coleta', '📅 Aviso no dia da coleta'], ['ideias', '👥 O grupo junto, ao mesmo tempo'], ['ia', '💬 IA que leu o seu projeto'], ['relatorio', '📄 Relatório quase pronto']].map(function(x){ return '<a href="' + u + '&v=' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div><p style="margin:10px 0 0">Vai criar um produto? <a class="link" href="' + u.replace('PJEXIC', 'PJEXDNP') + '">Veja o exemplo de novo produto (DNP)</a></p></div>';
+}
 function desenhar(){
   erroGeral(''); Quadro.parar();
   var d = S.d, h = '';
@@ -186,8 +193,8 @@ function desenhar(){
     d.pendentes.map(function(x){ return '<tr><td>' + esc(x.titulo) + '</td><td>' + esc(x.nome) + '<br><span class="aviso">' + esc(x.email) + '</span></td><td>' + esc(x.nomeConta) + '</td><td><button class="mini" data-confirmar="' + esc(x.projetoId) + '|' + esc(x.email) + '">Confirmar</button></td></tr>'; }).join('') + '</table></div>';
   if(S.editando){ $('corpo').innerHTML = h + htmlEditor(); ligarEditor(); ligarGerais(); return; }
   if(!d.projetos.length){
-    $('corpo').innerHTML = h + '<div class="caixa"><h2>Comece um projeto</h2><p>Cadastre um projeto de iniciação científica, extensão ou TCC. Todos da equipe veem e editam tudo: a planilha de resultados, as médias e o desvio padrão, e o diário com quem fez o quê.</p>' +
-      '<p class="aviso">Ninguém da equipe tem conta ainda? Pode colocar só o nome: aparece "sem conta" até a pessoa entrar na plataforma.</p><button id="pqNovo">+ Novo projeto</button>' + linkExemplo() + '</div>';
+    $('corpo').innerHTML = h + htmlVitrine(true) + '<div class="caixa"><h2>Comece um projeto</h2><p>Cadastre um projeto de iniciação científica, extensão ou TCC. Todos da equipe veem e editam tudo: a planilha de resultados, as médias e o desvio padrão, e o diário com quem fez o quê.</p>' +
+      '<p class="aviso">Ninguém da equipe tem conta ainda? Pode colocar só o nome: aparece "sem conta" até a pessoa entrar na plataforma.</p><button id="pqNovo">+ Novo projeto</button></div>';
     ligarGerais(); return;
   }
   var p = projAtual(), dd = p.dados;
@@ -195,9 +202,9 @@ function desenhar(){
   var botaoProj = function(x){
     return '<button class="pqProj' + (x.id === S.atual ? ' pqOn' : '') + (x.dados.tipo === 'DNP' ? ' dnpMarca' : '') + '" data-proj="' + esc(x.id) + '"><b>' + esc(x.dados.titulo) + '</b><span class="pqTag">' + esc(x.dados.tipo) + '</span> <span class="aviso">· ' + x.dados.equipe.length + ' pessoa(s)</span></button>'; };
   var lista = '<div class="pqLista"><div class="caixa"><h2>Em execução</h2>' + (ativos.length ? ativos.map(botaoProj).join('') : '<p class="aviso">Nenhum projeto em execução.</p>') +
-    '<button id="pqNovo" style="width:100%;margin-top:6px">+ Novo projeto</button>' + linkExemplo() +
+    '<button id="pqNovo" style="width:100%;margin-top:6px">+ Novo projeto</button>' +
     (fechados.length ? '<details style="margin-top:10px"' + (encerrado(p) ? ' open' : '') + '><summary class="aviso">🏁 Projetos encerrados (' + fechados.length + ')</summary>' + fechados.map(botaoProj).join('') + '</details>' : '') + '</div></div>';
-  var sel = '<div class="pqSelProj"><label class="rot">Projeto</label><select id="pqSelProj">' + d.projetos.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.atual ? ' selected' : '') + '>' + esc(x.dados.titulo) + ' (' + esc(x.dados.tipo) + ')</option>'; }).join('') + '<option value="__novo">+ Novo projeto</option></select>' + linkExemplo() + '</div>';
+  var sel = '<div class="pqSelProj"><label class="rot">Projeto</label><select id="pqSelProj">' + d.projetos.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.atual ? ' selected' : '') + '>' + esc(x.dados.titulo) + ' (' + esc(x.dados.tipo) + ')</option>'; }).join('') + '<option value="__novo">+ Novo projeto</option></select></div>';
   sel = sel.replace(/<option value="([^"]+)"( selected)?>/g, function(m, id, s){ var x = d.projetos.filter(function(y){ return y.id === id; })[0]; return x && encerrado(x) ? '<option value="' + id + '"' + (s || '') + '>🏁 ' : m; });
   var en = p.enc || {estado: 'aberto'};
   var faixaEnc = en.estado === 'confirmar' ? '<div class="caixa" style="border-color:#B26A00"><p><b>' + esc(en.porNome) + ' encerrou o projeto</b> em ' + esc(en.em) + '. Procede?</p><p class="aviso">Encerrar só tira o projeto da lista "em execução"; nada é apagado e dá para reabrir depois.</p><div class="pqBts"><button id="pqEncSim">Sim, encerrar</button><button class="secundario" id="pqEncNao">Não, reabrir para todos</button></div></div>'
@@ -217,7 +224,7 @@ function desenhar(){
     '<div class="pqAbas">' + (ehDnp ? [['dnp', '🧭 Trilha']] : []).concat(comRes ? [['res', '📊 Resultados']] : [], [['ent', '🎙 Entrevistas'], ['quadro', '🗒 Quadro'], ['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']]).map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
   var fNut = FERRAMENTAS_PESQ.filter(function(f){ return /nutricional/i.test(f[0]); })[0];
   var miolo = aba === 'ent' ? '<div id="etvRaiz"></div>' : aba === 'quadro' ? '<div id="qdrRaiz"></div>' : aba === 'dnp' && S.ferr === p.id + ':' + S.ferrQual ? '<div id="dnxRaiz"></div>' : aba === 'dnp' ? DNP.trilha(p, d.dnpEtapas, p.docenteDnp, fNut && fNut[1]) : aba === 'chat' ? htmlChat(p) : aba === 'geral' ? htmlGeral(p) : aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
-  if(d.professor) h += htmlOrientandos(d);
+  h = htmlVitrine(false) + h; if(d.professor) h += htmlOrientandos(d);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + htmlCertIC(p) + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
   if(window.EXEMPLO) EXEMPLO.depois(aba);
@@ -530,7 +537,7 @@ function htmlEditor(){
       '<input data-f="dias" placeholder="Dias (ex.: 0, 15, 21)" value="' + esc((a.dias || []).join(', ')) + '"><input data-f="reps" type="number" min="1" max="10" title="Repetições" value="' + esc(a.reps || 3) + '"><button class="link" data-tiraran="' + i + '">tirar</button>' +
       '<label class="pqNao"><input type="checkbox" data-f="nao"' + (a.naoFara ? ' checked' : '') + '> não será feita' + (a.naoFara ? '<input type="text" data-f="motivo" placeholder="motivo" value="' + esc(a.naoFara.motivo || '') + '">' : '') + '</label></div>';
   };
-  return '<div class="caixa"><h2>' + (e.id ? '✏️ Editar projeto' : '+ Novo projeto') + '</h2>' +
+  return '<div class="caixa"><h2>' + (e.id ? '✏️ Editar projeto' : '+ Novo projeto') + '</h2>' + (e.deModelo ? '<div class="pqAlerta" style="margin:0 0 12px">🚀 Este é um modelo. Escreva o título e troque as análises, os dias e os tratamentos pelos seus. Nada é criado antes de você salvar.</div>' : '') +
     '<div class="pqBts" style="margin:0 0 12px"><button class="secundario" type="button" id="pqPuxarPF">🎤 Puxar do Projeto Final</button><label class="pqArq">📄 Ler o projeto (PDF ou Word)<input type="file" id="pqArqProj" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label><span class="aviso" id="pqMsgProj">A IA preenche título, equipe, tratamentos e análises com os dias de coleta. Você confere e salva.</span></div>' +
     '<div class="pqCampos"><div style="grid-column:1/-1"><label class="rot" for="pqTit">Título</label><input id="pqTit" maxlength="300" value="' + esc(e.titulo || '') + '"></div>' +
     '<div><label class="rot" for="pqTipo">Tipo</label><select id="pqTipo">' + tipos.map(function(t){ return '<option value="' + t + '"' + (t === e.tipo ? ' selected' : '') + '>' + (t === 'DNP' ? 'DNP (novo produto)' : t) + '</option>'; }).join('') + '</select></div>' +
@@ -623,7 +630,12 @@ function juntarProjeto(e, l){
   (l.equipe || []).forEach(function(x){ if(!(e.equipe || []).some(function(m){ return m.nome.toLowerCase() === x.nome.toLowerCase(); })) (e.equipe = e.equipe || []).push({nome: x.nome, papel: x.papel, email: ''}); });
 }
 /* ---------- ligações ---------- */
-function novoProjeto(tipo){ S.editando = {titulo: '', tipo: tipo === 'DNP' ? 'DNP' : 'IC', lotes: [{nome: 'Lote 1', data: ''}], tratamentos: [], analises: [{nome: '', unidade: '', dias: [], reps: 3}], equipe: []}; desenhar(); }
+// pesquisa.html?novo=IC|DNP: o pedido sobrevive ao login (fica só nesta aba)
+function novoPedido(){ var n = (location.search.match(/[?&]novo=(IC|DNP)\b/) || [])[1] || ''; try{ n = n || sessionStorage.getItem('pesq_novo') || ''; sessionStorage.removeItem('pesq_novo'); }catch(e){} return window.EXEMPLO ? '' : n; }
+// modelo de iniciação científica (do exemplo): análises, dias e tratamentos para trocar
+function novoProjeto(tipo, modelo){
+  if(tipo === 'IC' && modelo === true){ S.editando = {titulo: '', tipo: 'IC', lotes: [{nome: 'Lote 1', data: ''}], tratamentos: ['Controle', 'Tratamento 1', 'Tratamento 2'], analises: [['pH', ''], ['Acidez', '% ácido lático'], ['Sinérese', '%']].map(function(a){ return {nome: a[0], unidade: a[1], dias: [0, 7, 14, 21], reps: 3}; }), equipe: [], deModelo: true}; desenhar(); return; }
+  S.editando = {titulo: '', tipo: tipo === 'DNP' ? 'DNP' : 'IC', lotes: [{nome: 'Lote 1', data: ''}], tratamentos: [], analises: [{nome: '', unidade: '', dias: [], reps: 3}], equipe: []}; desenhar(); }
 function editarAtual(){ var p = projAtual(); S.editando = JSON.parse(JSON.stringify(p.dados)); S.editando.id = p.id; desenhar(); }
 function ligarGerais(){
   var nv = $('pqNovo'); if(nv) nv.onclick = novoProjeto;
