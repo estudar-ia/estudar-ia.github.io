@@ -143,11 +143,27 @@ var Quadro = (function(){
       if(pendente){ pendente = false; desenharNotas(); } };
     b.onpointercancel = function(){ arrasta = null; pendente = false; desenharNotas(); };
   }
-  function lugar(area){
-    var a = modelo().areas.filter(function(q){ return q[0] === area; })[0] || modelo().areas[0], n = vivas().filter(function(q){ return q.area === a[0]; }).length, cols = Math.max(1, Math.floor((a[4] * W - 10) / 166)), lin = Math.max(1, Math.floor((a[5] * H - 78) / 100)), i = n % (cols * lin), z = Math.floor(n / (cols * lin)) * 12;
+  function lugar(area, m, lista){
+    m = m || modelo(); lista = lista || vivas();
+    var a = m.areas.filter(function(q){ return q[0] === area; })[0] || m.areas[0], n = lista.filter(function(q){ return q.area === a[0]; }).length, cols = Math.max(1, Math.floor((a[4] * W - 10) / 166)), lin = Math.max(1, Math.floor((a[5] * H - 78) / 100)), i = n % (cols * lin), z = Math.floor(n / (cols * lin)) * 12;
     return prende(a[2] * W + 8 + (i % cols) * 166 + z, a[3] * H + 74 + Math.floor(i / cols) * 100 + z);
   }
   function criar(texto, area, pos){ var p = pos || lugar(area); return col('notas').add(assina({tela: telaAtual, texto: String(texto).slice(0, 300), cor: cor, area: area.slice(0, 60), x: p.x, y: p.y, apagada: false, criador: C.uid, criadorNome: C.nome})).catch(falha); }
+  // cola vários post-its sem abrir o quadro (entrevistas); cria o quadro do modelo se ainda não existe
+  function colar(pid, m, itens){
+    return conectar(pid).then(function(){ return col('telas').where('modelo', '==', m).get(); }).then(function(s){
+      var t = s.docs.map(dados).filter(function(q){ return !q.apagada; }).sort(function(a, b){ return a.titulo.localeCompare(b.titulo, 'pt-BR'); })[0], lote = C.db.batch(), tid = t && t.id;
+      if(!tid){ var r = col('telas').doc(); tid = r.id; lote.set(r, assina({titulo: MODELOS[m].nome, modelo: m, apagada: false})); }
+      return (t ? col('notas').where('tela', '==', tid).limit(400).get() : Promise.resolve({docs: []})).then(function(n){
+        var lista = n.docs.map(dados).filter(function(q){ return !q.apagada; });
+        itens.forEach(function(i){
+          if(lista.some(function(q){ return q.texto === i.texto; })) return; var p = lugar(i.area, MODELOS[m], lista), x = {tela: tid, texto: String(i.texto).slice(0, 300), cor: i.cor || 'azul', area: i.area.slice(0, 60), x: p.x, y: p.y, apagada: false, criador: C.uid, criadorNome: C.nome};
+          lista.push(x); lote.set(col('notas').doc(), assina(Object.assign({}, x)));
+        });
+        return lote.commit();
+      });
+    }).catch(function(e){ throw new Error(msgErro(e)); });
+  }
   function editar(id, area, pos){
     var n = id ? notas.filter(function(q){ return q.id === id; })[0] : null, antes = n ? n.texto : '', corN = n ? n.cor : cor, arN = n ? n.area : area, j = document.createElement('div'), volta = document.activeElement; if(id && !n) return;
     var velho = document.getElementById('qdrJanela'); if(velho) velho.remove();
@@ -178,5 +194,5 @@ var Quadro = (function(){
     if(fim) d.scrollTop = d.scrollHeight;
   }
   var larg = 0; window.addEventListener('resize', function(){ var c = celular(); if(el && telas && larg !== c){ larg = c; desenhar(); } });
-  return {montar: montar, parar: parar, MODELOS: MODELOS};
+  return {montar: montar, parar: parar, colar: colar, MODELOS: MODELOS};
 })();

@@ -56,6 +56,7 @@ var DNP = (function(){
     return '<div class="dnpCaixa" id="dnpTrilha"><div class="dnpAj">Etapa ' + n + ' de ' + etapas.length + '</div><h3>' + et.icone + ' ' + esc(et.nome) + '</h3>' + barra(etapas, n) +
       '<div class="dnpTres"><div><b>👉 O que fazer agora</b>' + esc(et.agora) + '</div><div><b>🎯 Próxima meta</b>' + (mt ? esc(mt.texto) + '<br>' + prazo(mt) : 'Nenhuma meta em aberto.') + '</div><div><b>💬 Último recado</b>' + (rc ? linhas(rc.texto) + '<br><span class="dnpAj">' + esc(rc.por) + '</span>' : 'Nenhum recado ainda.') + '</div></div>' +
       et.passos.map(function(q){ return htmlPasso(q, x, p.id); }).join('') +
+      (n === 1 || n === 5 ? '<div class="dnpPasso"><b>🎙 Gravem as entrevistas no celular</b><div class="dnpAj">A IA só ouve e transcreve. Depois sugere post-its para o quadro.</div><div class="dnpBts"><button type="button" class="mini" id="dnpEntrev">🎙 Entrevistas</button></div></div>' : '') +
       (QUADROS[n] ? '<div class="dnpPasso"><b>🗒 Pensem juntos no quadro</b><div class="dnpAj">Post-its que todos do grupo veem e mexem ao mesmo tempo.</div><div class="dnpBts">' + QUADROS[n].map(function(m){ return '<button type="button" class="mini secundario" data-dnp-quadro="' + m + '">' + Quadro.MODELOS[m].icone + ' ' + esc(Quadro.MODELOS[m].nome) + '</button>'; }).join('') + '</div></div>' : '') +
       '<div class="dnpBts"><button type="button" class="mini secundario" id="dnpIA">🤖 Pedir ajuda da IA nesta etapa</button>' + (n === 4 ? '<button type="button" class="mini secundario" id="dnpRes">📊 Lançar resultados das análises</button>' + (ferr ? '<a class="link" href="' + esc(ferr) + '" target="_blank" rel="noopener">🧮 Fazer a tabela nutricional</a>' : '') : '') + '</div>' +
       '<div class="dnpErro" id="dnpMsg" role="alert"></div>' +
@@ -110,6 +111,7 @@ var DNP = (function(){
       };
     });
     raiz.querySelectorAll('[data-dnp-quadro]').forEach(function(b){ b.onclick = function(){ ac.quadro(b.getAttribute('data-dnp-quadro')); }; });
+    var en = document.getElementById('dnpEntrev'); if(en) en.onclick = ac.entrevistas;
     var px = document.getElementById('dnpProximo'); if(px) px.onclick = function(){
       var ps = etapas[n - 1].passos, sujo = ps.some(function(q){ return rasc[p.id + ':' + q.id]; }), falta = ps.filter(function(q){ return !(passos[q.id] || {}).texto; });
       if(sujo){ erro('Há um texto que ainda não foi salvo. Clique em Salvar antes de avançar.'); return; }

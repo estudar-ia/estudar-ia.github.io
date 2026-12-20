@@ -86,8 +86,9 @@
   <div id="erroGeral" class="erro oculto"></div>
   <div id="corpo"><div class="caixa"><p>Carregando…</p></div></div>
 </div>
-<script src="dnp.js?v=2"></script>
-<script src="quadro.js?v=1"></script>
+<script src="dnp.js?v=3"></script>
+<script src="quadro.js?v=2"></script>
+<script src="gravar-entrevista.js?v=1"></script>
 <script>
 var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
 function tokenSalvo(){
@@ -105,6 +106,7 @@ var token = tokenSalvo();
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function irParaLogin(){
+  if(EntrevistaCampo.gravando()) return;   // trocar de página cortaria a gravação; o áudio fica no aparelho e é enviado depois do login
   var agora = Date.now(), ult = 0;
   try{ ult = Number(sessionStorage.getItem('ip_redir') || 0); }catch(e){}
   if(agora - ult > 15000){ try{ sessionStorage.setItem('ip_redir', String(agora)); }catch(e){} location.replace('index.html?voltar=pesquisa'); return; }
@@ -145,8 +147,8 @@ function diaCalc(loteNome, dataIso){
 function chipIAForte(){
   api('claudeConfig').then(function(c){
     if(!c || !c.permitido || $('chipIAForte')) return;
-    var b = document.createElement('button'); b.type = 'button'; b.id = 'chipIAForte'; b.className = 'mini secundario'; b.style.marginTop = '10px';
-    document.querySelector('.cabecalho').appendChild(b);
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'chipIAForte'; b.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9999;border:1px solid #c9d3e3;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:normal;background:#fff;color:#1f2a44;box-shadow:0 2px 8px rgba(0,0,0,.15);cursor:pointer';
+    document.body.appendChild(b);   // no canto, embaixo do Posso ajudar? (igual às outras páginas)
     var pintar = function(x){
       c = x; b.disabled = false; var so = x.usarClaude !== x.usarGemini;
       b.innerHTML = '🧠 IA forte: <b>' + (x.preferir === 'claude' ? 'Claude' : 'Gemini') + '</b>' + (so ? ' (só este)' : ' ⇄');
@@ -165,7 +167,7 @@ function carregar(){
   api('pesqAbrir').then(function(d){ receber(d); }).catch(function(e){ erroGeral(e.message); $('corpo').innerHTML = ''; });
 }
 function receber(d){
-  S.d = d; if(d.professor && !S.viuChip){ S.viuChip = true; chipIAForte(); }
+  S.d = d; EntrevistaCampo.iniciar(d.email); if(d.professor && !S.viuChip){ S.viuChip = true; chipIAForte(); }
   if(!S.viuNovo){ S.viuNovo = true; if(/[?&]novo=DNP\b/.test(location.search)){ novoProjeto('DNP'); return; } }
   if(!projAtual()){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1]; var abertos = d.projetos.filter(function(p){ return !p.enc || p.enc.estado !== 'encerrado'; }); S.atual = q && d.projetos.some(function(p){ return p.id === q; }) ? q : (abertos[0] || d.projetos[0] || {}).id || ''; }
   desenhar();
@@ -207,15 +209,17 @@ function desenhar(){
       var ini = String(m.nome).split(/\s+/).filter(Boolean); ini = ((ini[0] || '?')[0] + (ini.length > 1 ? ini[ini.length - 1][0] : '')).toUpperCase();
       return '<span class="pqPessoa"><span class="pqIni' + (m.papel === 'aluno' ? ' pqAl' : '') + '">' + esc(ini) + '</span>' + esc(m.nome) + ' · ' + esc(m.papel) +
         (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
-    '<div class="pqAbas">' + (ehDnp ? [['dnp', '🧭 Trilha']] : []).concat(comRes ? [['res', '📊 Resultados']] : [], [['quadro', '🗒 Quadro'], ['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']]).map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
+    '<div class="pqAbas">' + (ehDnp ? [['dnp', '🧭 Trilha']] : []).concat(comRes ? [['res', '📊 Resultados']] : [], [['ent', '🎙 Entrevistas'], ['quadro', '🗒 Quadro'], ['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']]).map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
   var fNut = FERRAMENTAS_PESQ.filter(function(f){ return /nutricional/i.test(f[0]); })[0];
-  var miolo = aba === 'quadro' ? '<div id="qdrRaiz"></div>' : aba === 'dnp' ? DNP.trilha(p, d.dnpEtapas, p.docenteDnp, fNut && fNut[1]) : aba === 'chat' ? htmlChat(p) : aba === 'geral' ? htmlGeral(p) : aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
+  var miolo = aba === 'ent' ? '<div id="etvRaiz"></div>' : aba === 'quadro' ? '<div id="qdrRaiz"></div>' : aba === 'dnp' ? DNP.trilha(p, d.dnpEtapas, p.docenteDnp, fNut && fNut[1]) : aba === 'chat' ? htmlChat(p) : aba === 'geral' ? htmlGeral(p) : aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
   if(d.professor) h += htmlOrientandos(d);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + htmlCertIC(p) + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
   if(aba === 'quadro'){ var qm = S.modeloQuadro; S.modeloQuadro = ''; Quadro.montar($('qdrRaiz'), {projetoId: p.id, modelo: qm, sugeridos: ehDnp ? DNP.QUADROS[dd.dnp.etapa] : []}); }
-  if(aba === 'dnp') DNP.ligarTrilha(p, d.dnpEtapas, {receber: receber, quadro: function(m){ S.modeloQuadro = m; S.aba = 'quadro'; desenhar(); }, resultados: function(){ S.verRes = p.id; S.aba = 'res'; desenhar(); },
-    chat: function(t){ S.aba = 'chat'; desenhar(); var c = $('pqChatTxt'); if(c){ c.value = t; c.focus(); } }});
+  var irQuadro = function(m){ S.modeloQuadro = m; S.aba = 'quadro'; desenhar(); }, irChat = function(t){ S.aba = 'chat'; desenhar(); var c = $('pqChatTxt'); if(c){ c.value = t; c.focus(); } };
+  if(aba === 'ent') EntrevistaCampo.montar($('etvRaiz'), {projetoId: p.id, dnp: !!ehDnp, quadro: irQuadro, chat: irChat});
+  if(aba === 'dnp') DNP.ligarTrilha(p, d.dnpEtapas, {receber: receber, quadro: irQuadro, entrevistas: function(){ S.aba = 'ent'; desenhar(); $('etvRaiz').scrollIntoView({block: 'start'}); }, resultados: function(){ S.verRes = p.id; S.aba = 'res'; desenhar(); },
+    chat: irChat});
 }
 function analisesAtivas(p){ return (p.dados.analises || []).filter(function(a){ return !a.naoFara; }); }
 function htmlLancar(p){
