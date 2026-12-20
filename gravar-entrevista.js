@@ -4,7 +4,7 @@
 var EntrevistaCampo = (function(){
   var TRECHO = 300, MODELO = 'empatia';
   var R = null, el = null, op = {}, conta = '', dados = {}, db = null, memoria = {}, enviando = false, travaTela = null, relogio = null, transc = {}, tentou = {}, organizando = {};
-  var tela = '', rot = {}, aberto = {}, edita = null, titulo = '', msg = '', statusEnvio = '', fila = 0, reenvio = null;
+  var tela = '', rot = {}, aberto = {}, edita = null, titulo = '', pessoas = 1, msg = '', statusEnvio = '', fila = 0, reenvio = null;
   function id$(i){ return document.getElementById(i); }
   function br(t){ return esc(t).replace(/\n/g, '<br>'); }
   function mmss(s){ s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + s % 60).slice(-2); }
@@ -27,7 +27,7 @@ var EntrevistaCampo = (function(){
   }
   function telaAviso(){
     var t = id$('etvTela'); if(!t) return;
-    t.textContent = travaTela ? '☀️ A tela não vai apagar sozinha. Só não aperte o botão de bloquear.' : semTrava ? '⚠️ Este celular não deixou manter a tela acesa. Desligue a economia de bateria ou aumente o tempo de tela nas configurações, e toque na tela de vez em quando.' : '';
+    t.textContent = travaTela ? '☀️ A tela não vai apagar sozinha. Só não aperte o botão de bloquear.' : semTrava ? '⚠️ Este aparelho não deixou manter a tela acesa. Desligue a economia de bateria ou aumente o tempo de tela nas configurações, e toque na tela de vez em quando.' : '';
     t.className = travaTela ? 'etvPeq' : 'etvSem';
   }
   function apagaTela(){ if(travaTela){ try{ travaTela.release(); }catch(e){} travaTela = null; } }
@@ -49,14 +49,14 @@ var EntrevistaCampo = (function(){
     var pid = op.projetoId; avisa('Ligando o microfone…');
     microfone().then(function(s){
       if(R){ s.getTracks().forEach(function(t){ t.stop(); }); return; }
-      R = {id: novoId(), pid: pid, titulo: tit, ordem: 0, ultimo: 0, acum: 0, desde: Date.now(), pausado: false, comecou: Date.now()};
+      R = {id: novoId(), pid: pid, titulo: tit, pessoas: pessoas, ordem: 0, ultimo: 0, acum: 0, desde: Date.now(), pausado: false, comecou: Date.now()};
       ligaMic(s); grava(); faixa(); acende(); batida(); clearInterval(relogio); relogio = setInterval(tique, 500); tela = ''; titulo = ''; avisa(''); desenha();
     }).catch(function(e){
       avisa(e && e.name === 'NotAllowedError' ? 'O microfone está bloqueado. Toque no cadeado ao lado do endereço, permita o microfone e tente de novo.' : e && e.name === 'NotFoundError' ? 'Nenhum microfone foi encontrado neste aparelho.' : 'Não deu para ligar o microfone: ' + (e && e.message || e)); });
   }
   function grava(){
     var o = {audioBitsPerSecond: 32000}, m = mime(), ini = seg(), partes = [], cur = R; if(m) o.mimeType = m;
-    R.ordem++; var it = {k: R.id + '|' + ('0' + R.ordem).slice(-2), conta: conta, pid: R.pid, eid: R.id, titulo: R.titulo, comecou: R.comecou, ordem: R.ordem, inicio: ini, seg: 0, mime: m, pronto: false};
+    R.ordem++; var it = {k: R.id + '|' + ('0' + R.ordem).slice(-2), conta: conta, pid: R.pid, eid: R.id, titulo: R.titulo, pessoas: R.pessoas, comecou: R.comecou, ordem: R.ordem, inicio: ini, seg: 0, mime: m, pronto: false};
     var r = new MediaRecorder(R.stream, o);
     var junta = function(){ it.mime = r.mimeType || m || 'audio/webm'; it.blob = new Blob(partes, {type: it.mime}); };
     r.ondataavailable = function(e){ if(!e.data || !e.data.size) return; partes.push(e.data); if(r.state === 'inactive') return; it.seg = seg() - ini; junta(); guarda(it); };
@@ -115,7 +115,7 @@ var EntrevistaCampo = (function(){
       return todos().then(function(l){
         l = l.filter(function(x){ return x.pronto; }).sort(function(a, b){ return a.k < b.k ? -1 : 1; }); fila = l.filter(function(x){ return !x.fim; }).length; var it = l.filter(function(x){ return !pulou[x.eid]; })[0]; if(!it){ if(falhou) throw falhou; statusEnvio = ''; return; }   // "|fim" vem depois dos números
         statusEnvio = it.fim ? '' : 'Enviando o áudio… não feche a página.'; pinta();
-        return (it.fim ? chama({op: 'terminar', entId: it.eid, total: it.total}, it.pid) : b64(it.blob).then(function(d){ return chama({op: 'trecho', entId: it.eid, titulo: it.titulo, comecou: it.comecou, ordem: it.ordem, inicio: it.inicio, seg: it.seg, mime: it.mime, dados: d}, it.pid); }))
+        return (it.fim ? chama({op: 'terminar', entId: it.eid, total: it.total}, it.pid) : b64(it.blob).then(function(d){ return chama({op: 'trecho', entId: it.eid, titulo: it.titulo, pessoas: it.pessoas, comecou: it.comecou, ordem: it.ordem, inicio: it.inicio, seg: it.seg, mime: it.mime, dados: d}, it.pid); }))
           .catch(function(e){ if(/ENTREVISTA_APAGADA/.test(e.message)) return; throw e; })
           .then(function(){ return tira(it.k).then(function(){ desenha(); transcrever(it.pid); }); }, function(e){ if(/Sem conexão/.test(e.message)) throw e; pulou[it.eid] = 1; falhou = e; })   // uma entrevista com problema não segura as outras
           .then(rodada);
@@ -160,7 +160,7 @@ var EntrevistaCampo = (function(){
   function htmlTexto(t){ return t.split('\n').map(function(l){ var m = /^(Entrevistador|Entrevistado(?: \d)?): ?/.exec(l); return m ? '<p' + (m[1] === 'Entrevistador' ? ' class="etvPerg"' : '') + '><b>' + m[1] + ':</b> ' + esc(l.slice(m[0].length)) + '</p>' : '<p>' + esc(l) + '</p>'; }).join(''); }
   function htmlEntrev(e){
     var dur = e.trechos.reduce(function(s, t){ return s + t.seg; }, 0), a = e.analise, falta = e.trechos.filter(function(t){ return t.st !== 'feito'; }), erro = (falta.filter(function(t){ return t.erro; })[0] || {}).erro, soltos = a ? a.postits.filter(function(p){ return !p.colado; }).length : 0, agora = transc[op.projetoId] && transc[op.projetoId].indexOf(e.id) === 0;
-    return '<details class="etvItem" data-etv-item="' + e.id + '"' + (aberto[e.id] ? ' open' : '') + '><summary><b>' + esc(e.titulo) + '</b> <span class="etvAj">· ' + mmss(dur) + ' · ' + esc(e.em) + ' · ' + esc(e.porNome) + '</span><br><span class="etvAj" data-etv-sit="' + e.id + '">' + esc(situacao(e)) + '</span></summary>' +
+    return '<details class="etvItem" data-etv-item="' + e.id + '"' + (aberto[e.id] ? ' open' : '') + '><summary><b>' + esc(e.titulo) + '</b> <span class="etvAj">· ' + mmss(dur) + ' · ' + (e.pessoas > 1 ? e.pessoas + ' pessoas · ' : '') + esc(e.em) + ' · ' + esc(e.porNome) + '</span><br><span class="etvAj" data-etv-sit="' + e.id + '">' + esc(situacao(e)) + '</span></summary>' +
       (a ? '<p style="margin:10px 0 4px">' + br(a.resumo) + '</p>' + (a.postits.length ? '<b>🗒 Post-its sugeridos</b> <span class="etvAj">Vão para o Mapa de empatia do quadro.</span><p class="etvAj" style="margin:4px 0">⚠️ A IA pode ouvir errado (até perder um “não”). Confiram as frases entre aspas com o áudio antes de colar.</p>' +
         a.postits.map(function(p, i){ return '<div class="etvPost"><span>' + esc(p.texto) + '<br><span class="etvAj">' + esc(p.area) + '</span></span>' + (p.colado ? '<span class="etvAj">✓ no quadro</span>' : '<button type="button" class="mini" data-etv-cola="' + e.id + '|' + i + '">+ colar</button>') + '</div>'; }).join('') +
         '<div class="etvBts">' + (soltos > 1 ? '<button type="button" class="mini" data-etv-cola="' + e.id + '|todos">+ Colar os ' + soltos + '</button>' : '') + '<button type="button" class="mini secundario" data-etv-quadro="1">Abrir o quadro →</button></div>' : '') : '') +
@@ -172,6 +172,7 @@ var EntrevistaCampo = (function(){
           (ed ? '<textarea class="etvCampo" id="etvCor" rows="10" aria-label="Transcrição">' + esc(edita.texto) + '</textarea><div class="etvBts"><button type="button" class="mini" id="etvCorOk">Salvar</button><button type="button" class="mini secundario" id="etvCorNao">Cancelar</button></div>' : '<div class="etvTexto">' + (t.texto ? htmlTexto(t.texto) : '<p class="etvAj">(nenhuma fala nesta parte)</p>') + '</div>'); }).join('') + '</details>' : '') +
       '<div class="etvBts">' + (completa(e) && e.trechos.some(function(t){ return t.texto; }) && organizando[e.id] !== 1 ? '<button type="button" class="link" data-etv-organiza="' + e.id + '">🤖 ' + (a ? 'Refazer o resumo e os post-its' : 'Resumir e sugerir post-its') + '</button>' : '') + (e.podeApagar && !(R && R.id === e.id) ? '<button type="button" class="link" data-etv-apaga="' + e.id + '">🗑 Apagar a entrevista</button>' : '') + '</div></details>';
   }
+  function rotSim(){ return pessoas > 1 ? '✓ Todas autorizaram. 🔴 Gravar' : '✓ A pessoa autorizou. 🔴 Gravar'; }
   function desenha(){
     if(!el || !document.body.contains(el)) return;
     var d = dados[op.projetoId], pid = op.projetoId, foco = document.activeElement, fi = foco && el.contains(foco) && foco.id, sel = fi && 'selectionStart' in foco ? [foco.selectionStart, foco.selectionEnd] : null;
@@ -179,9 +180,11 @@ var EntrevistaCampo = (function(){
     var r = d.roteiro || {}, rt = rot[pid], grav = R && R.pid === pid;
     el.innerHTML = '<div class="caixa"><h2>🎙 Entrevistas</h2>' +
       (tela === 'aut' && !R ? '<label for="etvTit"><b>Como chamar esta entrevista?</b></label><input class="etvCampo" id="etvTit" maxlength="80" value="' + esc(titulo) + '" placeholder="Ex.: Entrevista 3, cantina"><p class="etvAj" style="margin-top:4px">Não usem o nome da pessoa.</p>' +
-          '<p style="margin-bottom:0"><b>Leiam para a pessoa antes de gravar:</b></p><div class="etvFala">“Posso gravar a nossa conversa? É para um trabalho da faculdade. Uma inteligência artificial vai transcrever o áudio. Só a nossa equipe e os professores vão ouvir, o seu nome não vai aparecer e você pode parar quando quiser.”</div>' +
+          '<label for="etvPess"><b>Quantas pessoas vão responder?</b></label><select class="etvCampo" id="etvPess" style="margin-bottom:10px">' + [1, 2, 3, 4, 5, 6].map(function(n){ return '<option value="' + n + '"' + (n === pessoas ? ' selected' : '') + '>' + n + (n > 1 ? ' pessoas' : ' pessoa') + '</option>'; }).join('') + '</select>' +
+          '<p class="etvAj" id="etvGrupo"' + (pessoas > 1 ? '' : ' hidden') + '>Peçam para falar uma de cada vez. Todas precisam autorizar. A IA separa pela voz e pode trocar quem é quem: confiram na transcrição.</p>' +
+          '<p style="margin-bottom:0"><b>Leiam em voz alta antes de gravar:</b></p><div class="etvFala">“Posso gravar a nossa conversa? É para um trabalho da faculdade. Uma inteligência artificial vai transcrever o áudio. Só a nossa equipe e os professores vão ouvir, o seu nome não vai aparecer e você pode parar quando quiser.”</div>' +
           '<p class="etvAj">Entrevistem só maiores de 18 anos.' + (op.dnp ? '' : ' Em IC, TCC e extensão, perguntem antes ao orientador se a pesquisa precisa do Comitê de Ética.') + '</p>' +
-          '<div class="etvBts"><button type="button" class="etvGrande" id="etvSim">✓ A pessoa autorizou. 🔴 Gravar</button><button type="button" class="link" id="etvNao">Cancelar</button></div>'
+          '<div class="etvBts"><button type="button" class="etvGrande" id="etvSim">' + rotSim() + '</button><button type="button" class="link" id="etvNao">Cancelar</button></div>'
         : R ? '<p><b>🔴 ' + (grav ? 'Gravando “' + esc(R.titulo) + '”.' : 'Há uma entrevista sendo gravada em outro projeto.') + '</b> Deixe o celular perto de quem fala.</p>'
         : '<p>O celular grava a conversa; a IA só ouve e transcreve. Depois ela sugere post-its para o quadro.</p><button type="button" class="etvGrande" id="etvNova">🎙 Gravar entrevista</button>') +
       '<p class="etvErro" id="etvMsg" role="alert">' + esc(msg) + '</p><p class="etvAj" id="etvEnvio" role="status">' + esc(statusEnvio) + '</p>' +
@@ -195,8 +198,9 @@ var EntrevistaCampo = (function(){
     var um = function(i, f){ var b = id$(i); if(b) b.onclick = f; }, cada = function(at, f){ el.querySelectorAll('[' + at + ']').forEach(function(b){ b.onclick = function(){ f(b, b.getAttribute(at)); }; }); };
     var manda = function(b, o, depois){ b.disabled = true; avisa(''); return chama(o, pid).then(function(){ if(depois) depois(); desenha(); }).catch(function(e){ b.disabled = false; avisa(e.message); }); }, qual = function(id){ return d.entrevistas.filter(function(e){ return e.id === id; })[0]; };
     el.querySelectorAll('[data-etv-item]').forEach(function(q){ q.addEventListener('toggle', function(){ aberto[q.getAttribute('data-etv-item')] = q.open; }); });
-    um('etvNova', function(){ tela = 'aut'; msg = ''; titulo = 'Entrevista ' + (d.entrevistas.length + 1); desenha(); });
+    um('etvNova', function(){ tela = 'aut'; pessoas = 1; msg = ''; titulo = 'Entrevista ' + (d.entrevistas.length + 1); desenha(); });
     um('etvNao', function(){ tela = ''; desenha(); }); um('etvSim', function(){ comecar((id$('etvTit').value.trim() || titulo || 'Entrevista').slice(0, 80)); });
+    var pe = id$('etvPess'); if(pe) pe.onchange = function(){ pessoas = +pe.value; id$('etvGrupo').hidden = pessoas < 2; id$('etvSim').textContent = rotSim(); };
     var ti = id$('etvTit'); if(ti) ti.oninput = function(){ titulo = ti.value; };
     var t = id$('etvRot'); t.oninput = function(){ if(t.value === (r.texto || '')) delete rot[pid]; else rot[pid] = {texto: t.value, antes: rot[pid] ? rot[pid].antes : r.texto || ''}; id$('etvRotOk').style.display = rot[pid] ? '' : 'none'; };
     um('etvRotOk', function(){ var v = rot[pid]; if(v) manda(this, {op: 'roteiro', texto: v.texto, antes: v.antes}, function(){ if(rot[pid] && rot[pid].texto === v.texto) delete rot[pid]; }); });
