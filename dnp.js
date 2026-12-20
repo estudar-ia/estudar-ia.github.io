@@ -1,6 +1,8 @@
 /* 🧭 DNP (Desenvolvimento de Novos Produtos): trilha do grupo (pesquisa.html) e quadro dos grupos no Dar aula (aulas.html).
    Usa esc() e api() da página. As etapas e os passos vêm do servidor (DNP_ETAPAS). Classes e ids começam com dnp. */
 var DNP = (function(){
+  // modelos do quadro (quadro.js) que combinam com cada etapa da trilha
+  var QUADROS = {1: ['empatia', 'persona', 'jornada'], 2: ['ideias'], 3: ['impacto', 'swot', 'valor'], 5: ['empatia'], 6: ['valor']};
   var painelDados = null, painelEl = null, rasc = {};
   try{ rasc = JSON.parse(sessionStorage.getItem('dnp_rasc') || '{}') || {}; }catch(e){}
   function guardaRasc(){ try{ sessionStorage.setItem('dnp_rasc', JSON.stringify(rasc)); }catch(e){} }
@@ -54,6 +56,7 @@ var DNP = (function(){
     return '<div class="dnpCaixa" id="dnpTrilha"><div class="dnpAj">Etapa ' + n + ' de ' + etapas.length + '</div><h3>' + et.icone + ' ' + esc(et.nome) + '</h3>' + barra(etapas, n) +
       '<div class="dnpTres"><div><b>👉 O que fazer agora</b>' + esc(et.agora) + '</div><div><b>🎯 Próxima meta</b>' + (mt ? esc(mt.texto) + '<br>' + prazo(mt) : 'Nenhuma meta em aberto.') + '</div><div><b>💬 Último recado</b>' + (rc ? linhas(rc.texto) + '<br><span class="dnpAj">' + esc(rc.por) + '</span>' : 'Nenhum recado ainda.') + '</div></div>' +
       et.passos.map(function(q){ return htmlPasso(q, x, p.id); }).join('') +
+      (QUADROS[n] ? '<div class="dnpPasso"><b>🗒 Pensem juntos no quadro</b><div class="dnpAj">Post-its que todos do grupo veem e mexem ao mesmo tempo.</div><div class="dnpBts">' + QUADROS[n].map(function(m){ return '<button type="button" class="mini secundario" data-dnp-quadro="' + m + '">' + Quadro.MODELOS[m].icone + ' ' + esc(Quadro.MODELOS[m].nome) + '</button>'; }).join('') + '</div></div>' : '') +
       '<div class="dnpBts"><button type="button" class="mini secundario" id="dnpIA">🤖 Pedir ajuda da IA nesta etapa</button>' + (n === 4 ? '<button type="button" class="mini secundario" id="dnpRes">📊 Lançar resultados das análises</button>' + (ferr ? '<a class="link" href="' + esc(ferr) + '" target="_blank" rel="noopener">🧮 Fazer a tabela nutricional</a>' : '') : '') + '</div>' +
       '<div class="dnpErro" id="dnpMsg" role="alert"></div>' +
       (n < etapas.length ? '<button type="button" class="dnpProx" id="dnpProximo">Próximo passo: ' + esc(etapas[n].nome) + ' →</button>' : '<p class="dnpOk" style="margin-top:14px"><b>🎉 Esta é a última etapa.</b></p>') +
@@ -106,6 +109,7 @@ var DNP = (function(){
           .catch(function(e){ b.disabled = false; b.textContent = 'Salvar'; if(/mudou este texto/.test(e.message)) api('pesqAbrir').then(pronto).catch(function(x){ erro(x.message); }); else erro(e.message); });
       };
     });
+    raiz.querySelectorAll('[data-dnp-quadro]').forEach(function(b){ b.onclick = function(){ ac.quadro(b.getAttribute('data-dnp-quadro')); }; });
     var px = document.getElementById('dnpProximo'); if(px) px.onclick = function(){
       var ps = etapas[n - 1].passos, sujo = ps.some(function(q){ return rasc[p.id + ':' + q.id]; }), falta = ps.filter(function(q){ return !(passos[q.id] || {}).texto; });
       if(sujo){ erro('Há um texto que ainda não foi salvo. Clique em Salvar antes de avançar.'); return; }
@@ -125,7 +129,7 @@ var DNP = (function(){
       (g.respostas.length ? (g.resumo && !g.resumo.velho ? '' : '<div class="dnpBts"><button type="button" class="mini secundario" data-dnp-resumo="' + g.id + '">' + (g.resumo ? 'Atualizar resumo' : 'Resumir o que o grupo fez') + '</button></div>') : '<p class="dnpAj">O grupo ainda não escreveu nada na trilha.</p>') + '</div>' +
       '<div class="dnpDuas"><div><h4>📝 Respostas mais avançadas do grupo</h4>' + (ult.length ? ult.map(resp).join('') : '<p class="dnpAj">Nada ainda.</p>') + (resto.length ? '<details><summary>Ver as outras ' + resto.length + '</summary>' + resto.map(resp).join('') + '</details>' : '') + '</div>' +
       '<div><h4>🎯 Metas</h4>' + listaMetas(g, g.id, true) + '</div><div><h4>💬 Recados para o grupo</h4>' + listaRecados(g, g.id, true) + '</div>' +
-      '<div><h4>👥 Participação <span class="dnpAj">(só você vê)</span></h4>' + (g.participacao.length ? '<table class="dnpTab"><tr><th>Aluno</th><th>Registros</th><th>Chat com a IA</th><th>Última vez</th></tr>' + g.participacao.map(function(m){ return '<tr><td>' + esc(m.nome) + '</td>' + (m.semConta ? '<td colspan="3" class="dnpAj">sem conta na plataforma</td>' : '<td>' + m.acoes + '</td><td>' + m.perguntas + '</td><td>' + (esc(m.ultima) || '—') + '</td>') + '</tr>'; }).join('') + '</table><p class="dnpAj">Conta o que foi feito dentro da plataforma. Quem trabalha fora dela ou ao lado do colega aparece com menos.</p>' : '<p class="dnpAj">Nenhum aluno na equipe.</p>') + '</div></div>' +
+      '<div><h4>👥 Participação <span class="dnpAj">(só você vê)</span></h4>' + (g.participacao.length ? '<table class="dnpTab"><tr><th>Aluno</th><th>Registros</th><th>Post-its</th><th>Chat com a IA</th><th>Última vez</th></tr>' + g.participacao.map(function(m){ return '<tr><td>' + esc(m.nome) + '</td>' + (m.semConta ? '<td colspan="4" class="dnpAj">sem conta na plataforma</td>' : '<td>' + m.acoes + '</td><td>' + (m.postits == null ? '—' : m.postits) + '</td><td>' + m.perguntas + '</td><td>' + (esc(m.ultima) || '—') + '</td>') + '</tr>'; }).join('') + '</table><p class="dnpAj">Conta o que foi feito dentro da plataforma. Quem trabalha fora dela ou ao lado do colega aparece com menos.</p>' : '<p class="dnpAj">Nenhum aluno na equipe.</p>') + '</div></div>' +
       '<div class="dnpBts">' + selEtapa(etapas, g.etapa, g.id) + '</div><div class="dnpErro" role="alert" data-dnp-erro="' + g.id + '"></div></details>';
   }
   function desenharPainel(){
@@ -146,5 +150,5 @@ var DNP = (function(){
       painelEl.innerHTML = '<div class="caixa"><h2>🧭 Projetos dos grupos (DNP)</h2><div class="dnpErro">Não deu para carregar: ' + esc(e.message) + '</div></div>'; });
   }
   function painel(el){ estilo(); painelEl = el; if(painelDados){ desenharPainel(); return; } el.innerHTML = '<div class="caixa"><p class="carregando">Carregando os grupos…</p></div>'; buscar(); }
-  return {trilha: trilha, ligarTrilha: ligarTrilha, painel: painel, ehDisciplina: ehDisciplina, estilo: estilo};
+  return {trilha: trilha, ligarTrilha: ligarTrilha, painel: painel, ehDisciplina: ehDisciplina, QUADROS: QUADROS, estilo: estilo};
 })();

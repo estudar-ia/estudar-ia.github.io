@@ -86,7 +86,8 @@
   <div id="erroGeral" class="erro oculto"></div>
   <div id="corpo"><div class="caixa"><p>Carregando…</p></div></div>
 </div>
-<script src="dnp.js?v=1"></script>
+<script src="dnp.js?v=2"></script>
+<script src="quadro.js?v=1"></script>
 <script>
 var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
 function tokenSalvo(){
@@ -153,7 +154,7 @@ function receber(d){
 
 /* ---------- desenho ---------- */
 function desenhar(){
-  erroGeral('');
+  erroGeral(''); Quadro.parar();
   var d = S.d, h = '';
   if(d.admin && d.pendentes.length) h += '<div class="caixa"><h2>Contas para confirmar (só você vê)</h2><p class="aviso">O e-mail é de uma conta, mas o nome digitado na equipe é outro. Confirme se é a mesma pessoa; só então ela vê o projeto.</p><table><tr><th>Projeto</th><th>Na equipe</th><th>Conta</th><th></th></tr>' +
     d.pendentes.map(function(x){ return '<tr><td>' + esc(x.titulo) + '</td><td>' + esc(x.nome) + '<br><span class="aviso">' + esc(x.email) + '</span></td><td>' + esc(x.nomeConta) + '</td><td><button class="mini" data-confirmar="' + esc(x.projetoId) + '|' + esc(x.email) + '">Confirmar</button></td></tr>'; }).join('') + '</table></div>';
@@ -187,13 +188,14 @@ function desenhar(){
       var ini = String(m.nome).split(/\s+/).filter(Boolean); ini = ((ini[0] || '?')[0] + (ini.length > 1 ? ini[ini.length - 1][0] : '')).toUpperCase();
       return '<span class="pqPessoa"><span class="pqIni' + (m.papel === 'aluno' ? ' pqAl' : '') + '">' + esc(ini) + '</span>' + esc(m.nome) + ' · ' + esc(m.papel) +
         (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
-    '<div class="pqAbas">' + (ehDnp ? [['dnp', '🧭 Trilha']] : []).concat(comRes ? [['res', '📊 Resultados']] : [], [['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']]).map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
+    '<div class="pqAbas">' + (ehDnp ? [['dnp', '🧭 Trilha']] : []).concat(comRes ? [['res', '📊 Resultados']] : [], [['quadro', '🗒 Quadro'], ['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']]).map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
   var fNut = FERRAMENTAS_PESQ.filter(function(f){ return /nutricional/i.test(f[0]); })[0];
-  var miolo = aba === 'dnp' ? DNP.trilha(p, d.dnpEtapas, p.docenteDnp, fNut && fNut[1]) : aba === 'chat' ? htmlChat(p) : aba === 'geral' ? htmlGeral(p) : aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
+  var miolo = aba === 'quadro' ? '<div id="qdrRaiz"></div>' : aba === 'dnp' ? DNP.trilha(p, d.dnpEtapas, p.docenteDnp, fNut && fNut[1]) : aba === 'chat' ? htmlChat(p) : aba === 'geral' ? htmlGeral(p) : aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
   if(d.professor) h += htmlOrientandos(d);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + htmlCertIC(p) + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
-  if(aba === 'dnp') DNP.ligarTrilha(p, d.dnpEtapas, {receber: receber, resultados: function(){ S.verRes = p.id; S.aba = 'res'; desenhar(); },
+  if(aba === 'quadro'){ var qm = S.modeloQuadro; S.modeloQuadro = ''; Quadro.montar($('qdrRaiz'), {projetoId: p.id, modelo: qm, sugeridos: ehDnp ? DNP.QUADROS[dd.dnp.etapa] : []}); }
+  if(aba === 'dnp') DNP.ligarTrilha(p, d.dnpEtapas, {receber: receber, quadro: function(m){ S.modeloQuadro = m; S.aba = 'quadro'; desenhar(); }, resultados: function(){ S.verRes = p.id; S.aba = 'res'; desenhar(); },
     chat: function(t){ S.aba = 'chat'; desenhar(); var c = $('pqChatTxt'); if(c){ c.value = t; c.focus(); } }});
 }
 function analisesAtivas(p){ return (p.dados.analises || []).filter(function(a){ return !a.naoFara; }); }
