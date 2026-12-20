@@ -18,9 +18,17 @@ var EntrevistaCampo = (function(){
   function tira(k){ delete memoria[k]; return opera('readwrite', function(s){ return s.delete(k); }).catch(function(){}); }
   function todos(){ return opera('readonly', function(s){ return s.getAll(); }).catch(function(){ return []; }).then(function(l){ l = (l || []).filter(function(x){ return !memoria[x.k]; }); Object.keys(memoria).forEach(function(k){ l.push(memoria[k]); }); return l.filter(function(x){ return x.conta === conta; }); }); }
   /* ---------- tela acesa ---------- */
+  // a trava impede o celular de apagar a tela por inatividade; se ele a solta (economia de bateria, troca de app), pede de novo a cada 5 s
+  var pedindo = false, semTrava = false;
   function acende(){
-    if(!R || travaTela || document.hidden || !navigator.wakeLock) return;
-    navigator.wakeLock.request('screen').then(function(l){ if(!R){ l.release(); return; } travaTela = l; l.addEventListener('release', function(){ if(travaTela === l) travaTela = null; }); }).catch(function(){});
+    if(!R || travaTela || pedindo || document.hidden) return; if(!navigator.wakeLock){ semTrava = true; telaAviso(); return; } pedindo = true;
+    navigator.wakeLock.request('screen').then(function(l){ pedindo = false; if(!R || travaTela){ l.release(); return; } travaTela = l; semTrava = false; telaAviso(); l.addEventListener('release', function(){ if(travaTela === l) travaTela = null; telaAviso(); setTimeout(acende, 1000); }); })
+      .catch(function(){ pedindo = false; semTrava = true; telaAviso(); });
+  }
+  function telaAviso(){
+    var t = id$('etvTela'); if(!t) return;
+    t.textContent = travaTela ? '☀️ A tela não vai apagar sozinha. Só não aperte o botão de bloquear.' : semTrava ? '⚠️ Este celular não deixou manter a tela acesa. Desligue a economia de bateria ou aumente o tempo de tela nas configurações, e toque na tela de vez em quando.' : '';
+    t.className = travaTela ? 'etvPeq' : 'etvSem';
   }
   function apagaTela(){ if(travaTela){ try{ travaTela.release(); }catch(e){} travaTela = null; } }
   /* ---------- gravação ---------- */
@@ -83,7 +91,7 @@ var EntrevistaCampo = (function(){
   function batida(){ try{ localStorage.setItem('etv_vivo', R.id + '|' + Date.now()); }catch(e){} }
   var conta10 = 0;
   function tique(){
-    if(!R) return; if(++conta10 % 10 === 0) batida();
+    if(!R) return; if(++conta10 % 10 === 0){ batida(); acende(); }
     if(!R.caiu && (!R.stream.active || R.rec.state === 'inactive')) { caiu(); return; }
     if(!R.pausado && seg() - R.ini >= TRECHO) vira();
     var n = R.pausado ? 0 : nivel(); if(n > 6 || R.pausado) R.somEm = Date.now();
@@ -94,8 +102,8 @@ var EntrevistaCampo = (function(){
     var f = id$('etvFaixa'); if(!R){ if(f) f.remove(); return; } estilo();
     if(!f){ f = document.createElement('div'); f.id = 'etvFaixa'; f.setAttribute('role', 'region'); f.setAttribute('aria-label', 'Gravação da entrevista'); document.body.insertBefore(f, document.body.firstChild); }
     f.innerHTML = '<div class="etvLinha"><span class="etvPonto' + (R.pausado ? ' etvParado' : '') + '"></span><b id="etvTempo">' + mmss(seg()) + '</b><span class="etvMedida" aria-hidden="true"><i id="etvNivel"></i></span><button type="button" id="etvPausa">' + (R.pausado ? '▶ Continuar' : '⏸ Pausar') + '</button><button type="button" id="etvFim">⏹ Terminar</button></div>' +
-      '<div class="etvPeq">' + (R.caiu ? '' : R.pausado ? 'Pausada. ' : 'Gravando. ') + 'Pode abrir as outras abas do projeto; só não feche esta página.</div><div id="etvAviso" role="alert">' + (R.caiu ? '⚠️ O microfone parou (ligação ou outro app). O que foi gravado está guardado. Toque em Continuar.' : '') + '</div>';
-    id$('etvPausa').onclick = pausa; id$('etvFim').onclick = terminar;
+      '<div class="etvPeq">' + (R.caiu ? '' : R.pausado ? 'Pausada. ' : 'Gravando. ') + 'Pode abrir as outras abas do projeto; só não feche esta página.</div><div id="etvTela" class="etvPeq"></div><div id="etvAviso" role="alert">' + (R.caiu ? '⚠️ O microfone parou (ligação ou outro app). O que foi gravado está guardado. Toque em Continuar.' : '') + '</div>';
+    id$('etvPausa').onclick = pausa; id$('etvFim').onclick = terminar; telaAviso();
   }
   /* ---------- envio e transcrição ---------- */
   function chama(o, pid){ o.projetoId = pid; return api('pesqEntrev', o).then(function(r){ dados[pid] = r; if(/Sem conexão/.test(msg)) msg = ''; return r; }); }
@@ -134,7 +142,7 @@ var EntrevistaCampo = (function(){
   function estilo(){
     if(id$('etvEstilo')) return; var s = document.createElement('style'); s.id = 'etvEstilo';
     s.textContent = '#etvFaixa{position:sticky;top:0;z-index:8000;background:#3B0D0D;color:#fff;border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:15px;box-shadow:0 3px 10px rgba(0,0,0,.3)}.etvLinha{display:flex;align-items:center;gap:8px}#etvTempo{font-size:19px;font-variant-numeric:tabular-nums}#etvFaixa button{min-height:40px;padding:6px 10px;font-size:14px;background:#fff;color:#3B0D0D;border:0;box-shadow:none;white-space:nowrap}' +
-      '.etvPonto{width:13px;height:13px;flex:none;border-radius:50%;background:#FF4D4D;animation:etvPisca 1.2s infinite}.etvParado{background:#C9A9A9;animation:none}@keyframes etvPisca{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){.etvPonto{animation:none}}.etvMedida{flex:1;min-width:20px;height:8px;background:#6B2B2B;border-radius:4px;overflow:hidden}.etvMedida i{display:block;height:100%;width:0;background:#7BE0A0}.etvPeq{font-size:12.5px;margin-top:4px;color:#F1D9D9}#etvAviso{font-size:14px;font-weight:bold;color:#FFD98A}' +
+      '.etvPonto{width:13px;height:13px;flex:none;border-radius:50%;background:#FF4D4D;animation:etvPisca 1.2s infinite}.etvParado{background:#C9A9A9;animation:none}@keyframes etvPisca{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){.etvPonto{animation:none}}.etvMedida{flex:1;min-width:20px;height:8px;background:#6B2B2B;border-radius:4px;overflow:hidden}.etvMedida i{display:block;height:100%;width:0;background:#7BE0A0}.etvPeq{font-size:12.5px;margin-top:4px;color:#F1D9D9}#etvAviso,.etvSem{font-size:14px;font-weight:bold;color:#FFD98A}' +
       '.etvAj{font-size:13.5px;color:#4A5C54}.etvBts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.etvGrande{width:100%;font-size:17px;padding:14px}.etvErro{color:#B00020;font-size:14.5px}.etvCampo{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 10px;border:1.5px solid #B9CDBF;border-radius:8px}' +
       '.etvFala{background:#FFF8DC;border-left:4px solid #F5C518;padding:10px 12px;border-radius:6px;margin:8px 0;font-size:16px}.etvItem{border:1.5px solid #C9D6CE;border-radius:12px;padding:12px;margin-top:10px;overflow-wrap:anywhere}.etvItem>summary{cursor:pointer}.etvPost{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#FFF3A3;border-radius:6px;padding:8px 10px;margin-top:6px;font-size:14.5px}.etvPost button{flex:none}.etvTexto p{margin:0 0 8px}.etvTexto .etvPerg{color:#4A5C54}';
     document.head.appendChild(s);
