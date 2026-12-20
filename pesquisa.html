@@ -92,7 +92,7 @@
 <script src="dnp-ferramentas.js?v=6"></script>
 <script src="quadro.js?v=3"></script>
 <script src="gravar-entrevista.js?v=5"></script>
-<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=7"><\/script>');</script>
+<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=8"><\/script>');</script>
 <script>
 var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
 function tokenSalvo(){
@@ -240,6 +240,7 @@ function analisesAtivas(p){ return (p.dados.analises || []).filter(function(a){ 
 function htmlLancar(p){
   var dd = p.dados, at = analisesAtivas(p), cor = S.corrigindo ? p.resultados.filter(function(r){ return r.id === S.corrigindo; })[0] : null, v = cor ? cor.dados : (S.ultimo || {});
   if(!at.length) return '<div class="caixa"><h2>🧪 Lançar resultado</h2><p>Este projeto ainda não tem análises. Em <button class="link" id="pqEditar2">✏️ editar projeto</button>, cadastre as análises (ex.: acidez, pH), os dias de coleta e o número de repetições.</p></div>';
+  if(cor && !at.some(function(a){ return a.id === v.analise; })) at = at.concat((dd.analises || []).filter(function(a){ return a.id === v.analise; }));   // corrigindo uma análise que virou "não será feita"
   var an = at.filter(function(a){ return a.id === v.analise; })[0] || at[0], reps = cor ? cor.dados.reps : [];
   var nRep = Math.max(an.reps || 3, reps.length);
   var opt = function(lista, val){ return lista.map(function(x){ return '<option' + (x === val ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); };
@@ -249,7 +250,7 @@ function htmlLancar(p){
       '<div class="pqBts" style="margin:0 0 12px"><label class="pqArq">📷 Foto da amostra<input type="file" id="pqFotoAm" accept="image/*"></label><span class="aviso" id="pqMsgAm">Foto da amostra ou do experimento: só fica guardada na 📁 pasta do projeto (não vira resultado) e é anotada no diário.</span></div>') +
     '<div class="pqCampos">' +
     '<div><label class="rot" for="pqAn">Análise</label><select id="pqAn">' + at.map(function(a){ return '<option value="' + esc(a.id) + '"' + (a.id === an.id ? ' selected' : '') + '>' + esc(a.nome) + (a.unidade ? ' (' + esc(a.unidade) + ')' : '') + '</option>'; }).join('') + '</select></div>' +
-    (dd.tratamentos.length ? '<div><label class="rot" for="pqTr">Tratamento</label><select id="pqTr">' + opt(dd.tratamentos, v.tratamento) + '</select></div>' : '') +
+    (dd.tratamentos.length ? '<div><label class="rot" for="pqTr">Tratamento</label><select id="pqTr">' + opt(cor && v.tratamento && dd.tratamentos.indexOf(v.tratamento) === -1 ? dd.tratamentos.concat(v.tratamento) : dd.tratamentos, v.tratamento) + '</select></div>' : '') +
     (dd.lotes.length ? '<div><label class="rot" for="pqLo">Lote</label><select id="pqLo">' + opt(dd.lotes.map(function(l){ return l.nome; }), v.lote) + '</select></div>' : '') +
     '<div><label class="rot" for="pqData">Data da análise</label><input type="date" id="pqData" value="' + esc(v.dataAnalise || '') + '"></div>' +
     '<div><label class="rot" for="pqDia">Dia após a produção</label><input type="number" id="pqDia" min="0" value="' + esc(v.dia != null ? v.dia : '') + '"><span class="aviso" id="pqDiaMsg"></span></div>' +
@@ -264,10 +265,11 @@ function seriesPesq(p, anId){
   p.resultados.forEach(function(r){ var x = r.dados; if(x.analise !== anId || x.dia == null || !isFinite(x.dia)) return;
     var v = (x.reps || []).map(Number).filter(isFinite); if(!v.length) return;
     var nome = [x.tratamento, multiLote ? x.lote : ''].filter(Boolean).join(' · ') || 'Resultado';
+    var ja = (ser[nome] || {})[x.dia]; if(ja) v = ja.v.concat(v);   // duas medições do mesmo ponto: junta as repetições
     var n = v.length, m = v.reduce(function(a, b){ return a + b; }, 0) / n, dp = n > 1 ? Math.sqrt(v.reduce(function(a, b){ return a + (b - m) * (b - m); }, 0) / (n - 1)) : 0;
-    (ser[nome] = ser[nome] || {})[x.dia] = {m: m, dp: dp, n: n};
+    (ser[nome] = ser[nome] || {})[x.dia] = {m: m, dp: dp, n: n, v: v};
   });
-  return Object.keys(ser).sort().map(function(k){ return {nome: k, pts: Object.keys(ser[k]).map(Number).sort(function(a, b){ return a - b; }).map(function(d){ return Object.assign({dia: d}, ser[k][d]); })}; });
+  return Object.keys(ser).sort().map(function(k){ return {nome: k, pts: Object.keys(ser[k]).map(Number).sort(function(a, b){ return a - b; }).map(function(d){ var q = Object.assign({dia: d}, ser[k][d]); delete q.v; return q; })}; });
 }
 var CORES_PESQ = ['#0B6B3A', '#C2410C', '#1D4ED8', '#7E22CE', '#B45309', '#0E7490', '#BE185D', '#4D7C0F'];
 function svgPesq(ser, tipo){
@@ -276,7 +278,7 @@ function svgPesq(ser, tipo){
   var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
   if(tipo === 'barras'){ y0 = Math.min(0, y0); x0 -= 0.5; x1 += 0.5; } if(x1 === x0){ x0 -= 1; x1 += 1; } if(y1 === y0){ y0 -= 1; y1 += 1; } var fol = (y1 - y0) * 0.08; if(tipo !== 'barras' || y0 < 0) y0 -= fol; y1 += fol;
   var X = function(v){ return mE + (v - x0) / (x1 - x0) * (W - mE - mD); }, Y = function(v){ return mT + (y1 - v) / (y1 - y0) * (H - mT - mB); };
-  var fmt = function(v){ return Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2); };
+  var fmt = function(v){ return (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)).replace('.', ','); };
   var g = '';
   for(var i = 0; i <= 4; i++){ var v = y0 + (y1 - y0) * i / 4; g += '<line x1="' + mE + '" x2="' + (W - mD) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e5e7eb"/><text x="' + (mE - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="11" fill="#6b7280">' + fmt(v) + '</text>'; }
   xs.filter(function(v, i, l){ return l.indexOf(v) === i; }).forEach(function(d){ g += '<text x="' + X(d) + '" y="' + (H - mB + 16) + '" text-anchor="middle" font-size="11" fill="#6b7280">' + d + '</text>'; });
@@ -284,10 +286,10 @@ function svgPesq(ser, tipo){
   if(tipo === 'barras'){ var dl = xs.filter(function(v, i, l){ return l.indexOf(v) === i; }).sort(function(a, b){ return a - b; }), bw = Math.max(4, Math.min(26, (W - mE - mD) / (dl.length * ser.length + dl.length) )); }
   ser.forEach(function(s, k){ var c = cores[k % cores.length];
     if(tipo === 'barras'){ s.pts.forEach(function(q){ var x = X(q.dia) - bw * ser.length / 2 + k * bw, yb = Y(Math.max(y0, 0)), yt = Y(q.m);
-      g += '<rect x="' + x + '" y="' + Math.min(yt, yb) + '" width="' + (bw - 2) + '" height="' + Math.abs(yb - yt) + '" fill="' + c + '"><title>' + esc(s.nome) + ' · dia ' + q.dia + ': ' + fmt(q.m) + ' ± ' + fmt(q.dp) + ' (n=' + q.n + ')</title></rect>' + (q.dp ? '<line x1="' + (x + bw / 2 - 1) + '" x2="' + (x + bw / 2 - 1) + '" y1="' + Y(q.m - q.dp) + '" y2="' + Y(q.m + q.dp) + '" stroke="#111"/>' : ''); }); return; }
+      g += '<rect x="' + x + '" y="' + Math.min(yt, yb) + '" width="' + (bw - 2) + '" height="' + Math.abs(yb - yt) + '" fill="' + c + '" class="pqPt"><title>' + esc(s.nome) + ' · dia ' + q.dia + ': ' + fmt(q.m) + ' ± ' + fmt(q.dp) + ' (n=' + q.n + ')</title></rect>' + (q.dp ? '<line x1="' + (x + bw / 2 - 1) + '" x2="' + (x + bw / 2 - 1) + '" y1="' + Y(q.m - q.dp) + '" y2="' + Y(q.m + q.dp) + '" stroke="#111"/>' : ''); }); return; }
     g += '<polyline fill="none" stroke="' + c + '" stroke-width="2" points="' + s.pts.map(function(q){ return X(q.dia) + ',' + Y(q.m); }).join(' ') + '"/>';
     s.pts.forEach(function(q){ if(q.dp) g += '<line x1="' + X(q.dia) + '" x2="' + X(q.dia) + '" y1="' + Y(q.m - q.dp) + '" y2="' + Y(q.m + q.dp) + '" stroke="' + c + '"/>';
-      g += '<circle cx="' + X(q.dia) + '" cy="' + Y(q.m) + '" r="4" fill="' + c + '"><title>' + esc(s.nome) + ' · dia ' + q.dia + ': ' + fmt(q.m) + ' ± ' + fmt(q.dp) + ' (n=' + q.n + ')</title></circle>'; }); });
+      g += '<circle cx="' + X(q.dia) + '" cy="' + Y(q.m) + '" r="4" fill="' + c + '"><title>' + esc(s.nome) + ' · dia ' + q.dia + ': ' + fmt(q.m) + ' ± ' + fmt(q.dp) + ' (n=' + q.n + ')</title></circle><circle class="pqPt" cx="' + X(q.dia) + '" cy="' + Y(q.m) + '" r="15" fill="transparent" style="cursor:pointer"><title>' + esc(s.nome) + ' · dia ' + q.dia + ': ' + fmt(q.m) + ' ± ' + fmt(q.dp) + ' (n=' + q.n + ')</title></circle>'; }); });
   return g;
 }
 function graficoPedido(p, o){
@@ -314,40 +316,48 @@ function htmlGrafico(p){
     '<label class="rot" for="pqGrafAn">Análise</label><select id="pqGrafAn">' + ans.map(function(a){ return '<option value="' + esc(a.id) + '"' + (a.id === an.id ? ' selected' : '') + '>' + esc(a.nome) + (a.unidade ? ' (' + esc(a.unidade) + ')' : '') + '</option>'; }).join('') + '</select>' +
     '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;margin-top:8px" role="img" aria-label="Gráfico de ' + esc(an.nome) + '">' + g + '</svg>' +
     '<div class="aviso">' + ser.map(function(s, k){ return '<span style="white-space:nowrap;margin-right:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + cores[k % cores.length] + '"></span> ' + esc(s.nome) + '</span>'; }).join('') + '</div>' +
-    '<p class="aviso">Barras = desvio padrão das repetições (n−1). Toque num ponto para ver o valor.</p>' + htmlGrafIA(p) + '</details></div>';
+    '<p class="aviso">Barras = desvio padrão das repetições (n−1). Toque num ponto para ver o valor.</p><p id="pqPtVal" role="status" style="font-weight:bold;min-height:1.5em;margin:0"></p>' + htmlGrafIA(p) + '</details></div>';
+}
+function htmlDescartados(p){
+  var l = p.descartados || []; if(!l.length) return '';
+  return '<details style="margin-top:8px"><summary><b>Resultados descartados (' + l.length + ')</b> <span class="aviso">não entram nas contas</span></summary>' + l.map(function(r){ var x = r.dados, q = x.descartado; return '<div style="padding:6px 0;border-bottom:1px solid var(--linha)">' + esc(x.analiseNome) + (x.tratamento ? ' · ' + esc(x.tratamento) : '') + (x.dia != null ? ' · dia ' + x.dia : '') + ': ' + esc((x.reps || []).map(function(v){ return num(v); }).join(' · ')) + '<br><span class="aviso">' + esc(q.motivo) + ' (' + esc(q.por) + ', ' + esc(q.em) + ')</span> <button class="link" data-voltares="' + esc(r.id) + '">voltar a usar</button></div>'; }).join('') + '</details>';
 }
 function htmlPlanilha(p){
   var rs = p.resultados.slice().sort(function(a, b){
     return String(a.dados.analiseNome).localeCompare(String(b.dados.analiseNome)) || (a.dados.dia || 0) - (b.dados.dia || 0) || String(a.dados.tratamento).localeCompare(String(b.dados.tratamento)); });
-  if(!rs.length) return '<div class="caixa"><h2>📋 Planilha do projeto</h2><p class="aviso">Nenhum resultado ainda. Os resultados lançados aparecem aqui com média, desvio padrão e quem lançou.</p></div>';
+  if(!rs.length) return '<div class="caixa"><h2>📋 Planilha do projeto</h2><p class="aviso">Nenhum resultado ainda. Os resultados lançados aparecem aqui com média, desvio padrão e quem lançou.</p>' + htmlDescartados(p) + '</div>';
   var alertas = [];
   var linhas = rs.map(function(r){
     var x = r.dados, e = estat(x.reps || []), alto = e.cv != null && e.cv >= 5;
     if(alto) alertas.push('<b>' + esc(x.analiseNome) + (x.tratamento ? ' · ' + esc(x.tratamento) : '') + (x.dia != null ? ' · dia ' + x.dia : '') + '</b>: repetições bem diferentes entre si (CV ' + num(e.cv, 1) + '%). Vale conferir o equipamento ou repetir.');
-    var hist = S.histAberto[r.id] ? '<tr><td colspan="7" style="background:#fafcfb"><b>Histórico</b>' + r.historico.map(function(h){ return '<div class="aviso">' + esc(h.em) + ' · ' + esc(h.por) + ': ' + esc((h.dados.reps || []).map(function(v){ return num(v); }).join(' · ')) + (h.dados.dia != null ? ' (dia ' + h.dados.dia + ')' : '') + '</div>'; }).join('') + '</td></tr>' : '';
+    var hist = S.histAberto[r.id] ? '<tr><td colspan="5" style="background:#fafcfb"><b>Histórico</b>' + r.historico.map(function(h){ return '<div class="aviso">' + esc(h.em) + ' · ' + esc(h.por) + ': ' + esc((h.dados.reps || []).map(function(v){ return num(v); }).join(' · ')) + (h.dados.dia != null ? ' (dia ' + h.dados.dia + ')' : '') + '</div>'; }).join('') + '</td></tr>' : '';
     return '<tr><td>' + esc(x.analiseNome) + (x.unidade ? ' <span class="aviso">(' + esc(x.unidade) + ')</span>' : '') + '</td><td class="pqNum">' + (x.dia != null ? x.dia : '—') + '</td><td>' + esc(x.tratamento || '') + (x.lote ? '<br><span class="aviso">' + esc(x.lote) + '</span>' : '') + '</td>' +
-      '<td class="pqNum' + (alto ? ' pqFora' : '') + '">' + num(e.media) + (e.dp != null ? ' ± ' + num(e.dp) : '') + (alto ? ' ⚠' : '') + '<br><span class="aviso">' + esc((x.reps || []).map(function(v){ return num(v); }).join(' · ')) + '</span></td>' +
-      '<td>' + esc(r.porNome) + '<br><span class="aviso">' + esc(r.em) + '</span>' + (x.fotoId ? '<br><a class="link" href="https://drive.google.com/file/d/' + esc(x.fotoId) + '/view" target="_blank" rel="noopener">📷 foto</a>' : '') + '</td><td>' + (r.historico.length ? '<button class="link" data-hist="' + esc(r.id) + '">✎ ' + r.historico.length + '</button>' : '') + '</td><td><button class="link" data-corrigir="' + esc(r.id) + '">corrigir</button></td></tr>' + hist;
+      '<td class="pqNum' + (alto ? ' pqFora' : '') + '">' + num(e.media) + (e.dp != null ? ' ± ' + num(e.dp) : '') + (alto ? ' ⚠' : '') + '<br><span class="aviso">' + esc((x.reps || []).map(function(v){ return num(v); }).join(' · ')) + '</span><div style="white-space:normal"><button class="link" data-corrigir="' + esc(r.id) + '">corrigir</button> · <button class="link" data-descartar="' + esc(r.id) + '">descartar</button>' + (r.historico.length ? ' · <button class="link" data-hist="' + esc(r.id) + '" aria-label="Ver o histórico">✎ ' + r.historico.length + '</button>' : '') + '</div></td>' +
+      '<td>' + esc(r.porNome) + '<br><span class="aviso">' + esc(r.em) + '</span>' + (x.fotoId ? '<br><a class="link" href="https://drive.google.com/file/d/' + esc(x.fotoId) + '/view" target="_blank" rel="noopener">📷 foto</a>' : '') + '</td></tr>' + hist;
   }).join('');
-  return '<div class="caixa"><h2>📋 Planilha do projeto <span class="aviso" style="text-transform:none;letter-spacing:0;font-weight:normal">· ' + rs.length + ' registro(s)</span></h2><div class="pqTabela"><table><tr><th>Análise</th><th>Dia</th><th>Tratamento</th><th>Média ± DP</th><th>Quem</th><th></th><th></th></tr>' + linhas + '</table></div>' +
+  return '<div class="caixa"><h2>📋 Planilha do projeto <span class="aviso" style="text-transform:none;letter-spacing:0;font-weight:normal">· ' + rs.length + ' registro(s)</span></h2><div class="pqTabela"><table><tr><th>Análise</th><th>Dia</th><th>Tratamento</th><th>Média ± DP</th><th>Quem</th></tr>' + linhas + '</table></div>' +
     (alertas.length ? '<div class="pqAlerta">⚠ ' + alertas.join('<br>⚠ ') + '</div>' : '') +
-    '<p class="aviso" style="margin:8px 0 0">DP = desvio padrão amostral (n − 1). ✎ = valor corrigido; clique para ver o histórico. Nada é apagado.</p><div class="pqBts"><button class="secundario mini" id="pqCsv">⬇ Baixar planilha (Excel/CSV)</button></div></div>';
+    '<p class="aviso" style="margin:8px 0 0">DP = desvio padrão amostral (n − 1). ✎ = valor corrigido; clique para ver o histórico. Nada é apagado.</p>' + htmlDescartados(p) + '<div class="pqBts"><button class="secundario mini" id="pqCsv">⬇ Baixar planilha (Excel/CSV)</button></div></div>';
+}
+// tratamentos que ainda faltam na coleta (mesma regra do servidor: faltaColetaPesq_)
+function faltaColeta(p, an, lote, dia){
+  var dd = p.dados, um = (dd.lotes || []).length === 1, l = p.resultados.map(function(r){ return r.dados; }).filter(function(x){ return x.analise === an.id && x.dia != null && Number(x.dia) === Number(dia) && ((x.lote || '') === lote || um && !x.lote); }), tr = dd.tratamentos || [];
+  if(!tr.length || l.some(function(x){ return !x.tratamento; })) return l.length ? [] : [''];
+  return tr.filter(function(t){ return !l.some(function(x){ return x.tratamento === t; }); });
 }
 /* 📅 coletas: data da produção do lote + dia da análise. Aparece aberto na véspera e no dia; pendentes dos últimos 3 dias também. Análise "não será feita" não entra. */
 function coletasPesq(p, hoje){
-  var dd = p.dados, feitos = {}, lista = [];
+  var dd = p.dados, lista = [];
   if(p.enc && p.enc.estado !== 'aberto') return lista;
   hoje = hoje || new Date(); hoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-  p.resultados.forEach(function(r){ feitos[r.dados.analise + '|' + (r.dados.lote || '') + '|' + r.dados.dia] = true; });
   (dd.lotes || []).forEach(function(l){
     var x = String(l.data || '').split('-'); if(x.length !== 3) return;
     (dd.analises || []).forEach(function(a){ if(a.naoFara) return;
       (a.dias || []).forEach(function(n){
         var dt = new Date(+x[0], +x[1] - 1, +x[2] + n), dif = Math.round((dt - hoje) / 86400000);
         if(dif < -3 || dif > 7) return;
-        var feito = feitos[a.id + '|' + l.nome + '|' + n] || (dd.lotes.length === 1 && feitos[a.id + '||' + n]);
-        if(feito) return;
-        lista.push({dif: dif, quando: dif === 0 ? 'hoje' : dif === 1 ? 'amanhã' : dif < 0 ? 'atrasada ' + (-dif) + ' dia(s)' : 'em ' + dif + ' dias', data: dt.toLocaleDateString('pt-BR'), analise: a.nome, lote: l.nome, dia: n});
+        var falta = faltaColeta(p, a, l.nome, n); if(!falta.length) return;
+        lista.push({dif: dif, quando: dif === 0 ? 'hoje' : dif === 1 ? 'amanhã' : dif < 0 ? 'atrasada ' + (-dif) + ' dia(s)' : 'em ' + dif + ' dias', data: dt.toLocaleDateString('pt-BR'), analise: a.nome, lote: l.nome, dia: n, falta: falta[0] && falta.length < dd.tratamentos.length ? falta : []});
       });
     });
   });
@@ -357,8 +367,8 @@ function htmlColetas(p){
   var l = coletasPesq(p); if(!l.length) return '';
   var urg = l.some(function(c){ return c.dif <= 1; });
   return '<div class="caixa"' + (urg ? ' style="border-color:#B26A00"' : '') + '><details' + (urg ? ' open' : '') + '><summary><b>📅 Próximas coletas (' + l.length + ')</b>' + (urg ? ' · tem coleta hoje ou amanhã' : '') + '</summary>' +
-    '<table><tr><th>Quando</th><th>Análise</th><th>Lote</th><th>Dia</th></tr>' + l.map(function(c){ return '<tr><td' + (c.dif <= 1 ? ' style="font-weight:700"' : '') + '>' + esc(c.quando) + '<br><span class="aviso">' + esc(c.data) + '</span></td><td>' + esc(c.analise) + '</td><td>' + esc(c.lote) + '</td><td>' + c.dia + '</td></tr>'; }).join('') + '</table>' +
-    '<p class="aviso">Calculado pela data de produção do lote + o dia da análise. Some daqui quando o resultado é lançado; análise marcada como "não será feita" não aparece.</p></details></div>';
+    '<table><tr><th>Quando</th><th>Análise</th><th>Lote</th><th>Dia</th></tr>' + l.map(function(c){ return '<tr><td' + (c.dif <= 1 ? ' style="font-weight:700"' : '') + '>' + esc(c.quando) + '<br><span class="aviso">' + esc(c.data) + '</span></td><td>' + esc(c.analise) + (c.falta.length ? '<br><span class="aviso">falta: ' + esc(c.falta.join(', ')) + '</span>' : '') + '</td><td>' + esc(c.lote) + '</td><td>' + c.dia + '</td></tr>'; }).join('') + '</table>' +
+    '<p class="aviso">Calculado pela data de produção do lote + o dia da análise. Some daqui quando todos os tratamentos são lançados; análise marcada como "não será feita" não aparece.</p></details></div>';
 }
 /* 🧰 ferramentas do site (catálogo engalimentos.com.br/programas) que combinam com o projeto: por palavras, sem IA */
 var FERRAMENTAS_PESQ = [["Formulação de presunto e apresuntado","https://script.google.com/macros/s/AKfycbyrPbGKjMHNGu29BIWXuyfMCAtozmDSRh3SDVp-d9zhKxrPC4jTsznLiUc_l2AZaGRG/exec","presunto,apresuntado,embutido,carne suina,cura"],["Formulação de salsicha","https://script.google.com/macros/s/AKfycbxi8-2DnI0PaPmWiv5-5MP7qM4W4mYWGeEFvwuS9MvsQAxv_dJPogDEwhTCQ9ZzPVZalg/exec","salsicha,embutido,emulsao carnea,mortadela"],["Programa para controle de qualidade de leite cru (recepção)","https://script.google.com/macros/s/AKfycbywkDlv5M3W84dQ7_lXD3FoxcIOH8z3LIn0WppIVoj7L1FYb-CkvH61dK8RcWu2DnvOzQ/exec","leite cru,recepcao do leite,qualidade do leite,crioscopia,dornic"],["Padronização de gordura do leite para queijo","https://script.google.com/macros/s/AKfycby7_axy57_KOjQ_B8GVC_UqgPrq_Bw-8TzQkWJdjrcsQOW7mrO6ThrkuO2Ff0gSd46NWg/exec","padronizacao,gordura do leite,queijo"],["Rendimento de queijo","https://script.google.com/macros/s/AKfycbzRhKmfSqjQYPnTfXpsFqIrSwikst1D7ojzulNLTNAC6M4UYKwmv66IeynS6mMN-4aJPQ/exec","rendimento de queijo,queijo"],["Programa para rendimento de queijo (completo)","https://script.google.com/macros/s/AKfycbzV1EAI4NCDWFmjahdVXk5mW6C7nVsaZs1xDZP42UjdgmXhsHYmoxhfjZJZ-BDbyqPaSQ/exec","rendimento de queijo,queijo,coalhada"],["Formulação de doce de leite","https://script.google.com/macros/s/AKfycbz1N5-eVR1vUutIbauS27AWhglF5EwB_bWfJn1IQlxEVfuLTw9DZK43ehOXzf2TzY61/exec","doce de leite"],["Formulação de sorvete","https://script.google.com/macros/s/AKfycbyoQh7k1c4wBPKMvYKiPoyGTCSjCqid5QT9DpQmk3ogWBzbs32H_QsLiSIDoWjxLFoONQ/exec","sorvete,gelado,overrun"],["Consulta de legislação com IA","https://www.engalimentos.com.br/ialegislacao","legislacao,rdc,anvisa,regulamento tecnico,padrao de identidade"],["Avaliação de rótulo","https://script.google.com/macros/s/AKfycbxoNDK2xHlBfseMcDD68DMZS17mgm7GmGOg5br6RyID9Ex2t6XF7IcmHnkN2IEYUoiGOg/exec","rotulo,rotulagem"],["Faça a tabela nutricional (RDC 429/IN 75)","https://estudar-ia.github.io/tabela-nutricional.html","tabela nutricional,composicao centesimal,rotulagem nutricional,valor energetico,informacao nutricional"],["Cálculo de pasteurizador a placas","https://script.google.com/macros/s/AKfycbw-Uo6j3wSmi-joiF5Fi20SmVhzfBRjutgwUvzSHnWqIBIcIVWLzy91Yw4a_BUA8Zkg/exec","pasteurizador,pasteurizacao,trocador de calor"],["Cálculo de F₀ e letalidade","https://script.google.com/macros/s/AKfycbw7D0qgZu_5XTwDZ-dfat-wi8EfpIh3daROlxFPlthH6qWTDpZxYUIAAQ3u6HzdG9Z61w/exec","esterilizacao,letalidade,f0,autoclave,tratamento termico,apertizacao,conserva"],["Parâmetros D, z e redução decimal","https://script.google.com/macros/s/AKfycbw7D0qgZu_5XTwDZ-dfat-wi8EfpIh3daROlxFPlthH6qWTDpZxYUIAAQ3u6HzdG9Z61w/exec","valor d,valor z,reducao decimal,inativacao termica"],["Carta psicrométrica interativa","https://script.google.com/macros/s/AKfycbzhDfWoMUl_uEGssaRtAnfYRxf2nIOUxqWBDQoa54jeu6QoZ-tcpk3KHH-CuIMGuUZM1Q/exec","secagem,psicrometria,umidade relativa,secador,desidratacao"],["Comparativo dos métodos de conservação","https://script.google.com/macros/s/AKfycbz2JnYD5FbFf84Lf3C7_v2b80IoqTWzF5XrEWrbNLgqyKEivAYo-KEaJHHO0hurrNcmoQ/exec","metodos de conservacao,conservacao"],["Vida de prateleira acelerada (científico)","https://script.google.com/macros/s/AKfycbz5jxH1ySDhlYd5ZsDnm0VtWsvmIYti6UUHiQUXk-HNSNHVWRHjPoVFLoXVT538_B7Y/exec","vida de prateleira,vida util,shelf life,estabilidade,armazenamento,arrhenius,q10,acelerado,acelerada"],["Vida de prateleira acelerada (simplificado/empírico)","https://script.google.com/macros/s/AKfycbyvPzIvAaTJHjdH_6hSikH4kYtOlhal_VzbeOnPduE6jC6BRB6yyY9ZhCHkaUpZr6KQ9g/exec","vida de prateleira,vida util,shelf life,estabilidade,armazenamento"],["Histórico térmico: estimativa da validade com oscilação de temperatura","https://script.google.com/macros/s/AKfycby-0VF4-vMVhJOJ1KGUMFjvyKNA0aNNDoPPVyasrBaXT4SrjmpOqsUvJbDHbWETHBnj/exec","oscilacao de temperatura,cadeia do frio"],["Programa para análise sensorial","https://sites.google.com/view/analisesensorial","sensorial,aceitacao,provadores,hedonica,intencao de compra"],["Programa para análise de cor (L*a*b*)","https://script.google.com/macros/s/AKfycbyuE4hEMAJlhcY9Sbqs3aVJ59Bttd3cE3naAwJhmz3oFW5y0xDkID-JR7SCNZ2CxKjhPg/exec","cor,colorimetria,colorimetro,l*,escurecimento"],["Correção de °Brix e ratio de sucos","https://script.google.com/macros/s/AKfycbxvuS5rgIxAN_db0jaqhM5UbsKiVbEmpoFrLxjzDrrMPZARNVjot-ahMKQ6P2i2GzcB/exec","brix,ratio,solidos soluveis,acidez titulavel"],["Formulação de suco, néctar e refrescos","https://script.google.com/macros/s/AKfycbxvuS5rgIxAN_db0jaqhM5UbsKiVbEmpoFrLxjzDrrMPZARNVjot-ahMKQ6P2i2GzcB/exec","suco,nectar,refresco,polpa,bebida"]];
@@ -375,11 +385,11 @@ function htmlFerramentas(p){
     '<p class="aviso">Escolhidas pelas palavras do título, do objetivo, da metodologia e das análises. Todas em <a class="link" href="https://www.engalimentos.com.br/programas" target="_blank" rel="noopener">engalimentos.com.br/programas</a>.</p></details>';
 }
 function htmlGeral(p){
-  var dd = p.dados, feitos = {};
-  p.resultados.forEach(function(r){ feitos[r.dados.analise + '|' + r.dados.dia] = true; });
+  var dd = p.dados, lts = dd.lotes.length ? dd.lotes.map(function(l){ return l.nome; }) : [''], porDia = Math.max(1, dd.tratamentos.length) * lts.length;
+  var diaGeral = function(a, n){ var f = lts.reduce(function(s, l){ return s + faltaColeta(p, a, l, n).length; }, 0); return !f ? '<span style="color:var(--verde)">' + n + ' ✓</span>' : f < porDia ? '<b>' + n + '</b> <span class="aviso">(' + (porDia - f) + ' de ' + porDia + ')</span>' : n; };
   var cal = (dd.analises || []).map(function(a){
     if(a.naoFara) return '<tr><td class="pqRisc">' + esc(a.nome) + '</td><td colspan="2" class="aviso">✕ não será feita — ' + esc(a.naoFara.por) + ' em ' + esc(a.naoFara.em) + (a.naoFara.motivo ? ': ' + esc(a.naoFara.motivo) : '') + '. A plataforma não cobra mais.</td></tr>';
-    return '<tr><td>' + esc(a.nome) + '</td><td>' + (a.dias.length ? a.dias.map(function(n){ return feitos[a.id + '|' + n] ? '<span style="color:var(--verde)">' + n + ' ✓</span>' : n; }).join(' · ') : '<span class="aviso">sem dias definidos</span>') + '</td><td>' + a.reps + '</td></tr>';
+    return '<tr><td>' + esc(a.nome) + '</td><td>' + (a.dias.length ? a.dias.map(function(n){ return diaGeral(a, n); }).join(' · ') : '<span class="aviso">sem dias definidos</span>') + '</td><td>' + a.reps + '</td></tr>';
   }).join('');
   return '<div class="caixa"><h2>Visão geral</h2>' + (dd.objetivo ? '<h4>Objetivo</h4><p>' + esc(dd.objetivo) + '</p>' : '') +
     '<h4>Datas</h4><p>Projeto: ' + (dataBr(dd.inicio) || '?') + ' a ' + (dataBr(dd.fim) || '?') + (dd.lotes.length ? '<br>Produção: ' + dd.lotes.map(function(l){ return esc(l.nome) + ' em ' + (dataBr(l.data) || '?'); }).join(' · ') : '') + '</p>' +
@@ -396,7 +406,8 @@ function aplicarMudancasPesq(dados, ops){
   (ops || []).forEach(function(o){ var a = o.analise ? achaAnPesq(d, o.analise) : null;
     if(o.tipo === 'naoFara' && a && !a.naoFara){ a.naoFara = {motivo: String(o.motivo || '').slice(0, 300)}; feitas.push('"' + a.nome + '" não será feita' + (o.motivo ? ' (' + o.motivo + ')' : '')); }
     else if(o.tipo === 'refazer' && a && a.naoFara){ a.naoFara = null; feitas.push('"' + a.nome + '" volta a ser feita'); }
-    else if(o.tipo === 'novaAnalise' && o.nome && !achaAnPesq(d, o.nome)){ d.analises.push({nome: String(o.nome).slice(0, 80), unidade: String(o.unidade || '').slice(0, 30), dias: dias(o.dias), reps: Math.max(1, Math.min(10, Math.round(Number(o.reps) || 3))), naoFara: null}); feitas.push('nova análise "' + o.nome + '"' + (dias(o.dias).length ? ' nos dias ' + dias(o.dias).join(', ') : '')); }
+    else if(o.tipo === 'novaAnalise' && o.nome && !d.analises.some(function(q){ return semAcento(q.nome).trim() === semAcento(o.nome).trim(); })){   // nome igual, não parecido: "pH do soro" é nova mesmo com "pH" no projeto
+ d.analises.push({nome: String(o.nome).slice(0, 80), unidade: String(o.unidade || '').slice(0, 30), dias: dias(o.dias), reps: Math.max(1, Math.min(10, Math.round(Number(o.reps) || 3))), naoFara: null}); feitas.push('nova análise "' + o.nome + '"' + (dias(o.dias).length ? ' nos dias ' + dias(o.dias).join(', ') : '')); }
     else if(o.tipo === 'diasAnalise' && a && dias(o.dias).length){ a.dias = dias(o.dias); feitas.push('"' + a.nome + '" nos dias ' + a.dias.join(', ')); }
     else if(o.tipo === 'repsAnalise' && a && Number(o.reps) >= 1){ a.reps = Math.min(10, Math.round(Number(o.reps))); feitas.push('"' + a.nome + '" com ' + a.reps + ' repetições'); }
     else if(o.tipo === 'datasProjeto' && (dt(o.inicio) || dt(o.fim))){ if(dt(o.inicio)) d.inicio = o.inicio; if(dt(o.fim)) d.fim = o.fim; feitas.push('projeto de ' + dataBr(d.inicio) + ' a ' + dataBr(d.fim)); }
@@ -446,8 +457,8 @@ function ligarChat(){
   document.querySelectorAll('[data-ignorar]').forEach(function(x){ x.onclick = function(){ marca(x.getAttribute('data-ignorar'), 'nao'); desenhar(); }; });
   document.querySelectorAll('[data-aplicar]').forEach(function(x){ x.onclick = function(){
     var id = x.getAttribute('data-aplicar'), msg = (p.chat || []).filter(function(m){ return m.id === id; })[0]; if(!msg) return;
-    var antes = JSON.parse(JSON.stringify(p.dados)), novo = aplicarMudancasPesq(p.dados, msg.mudancas).dados; novo.id = p.id; x.disabled = true;
-    api('pesqSalvar', {projeto: novo}).then(function(d){ marca(id, 'ok'); antes.id = p.id; S.desfazer = {id: p.id, dados: antes}; S.aba = 'chat'; receber(d); }).catch(function(e){ x.disabled = false; erroGeral(e.message); }); }; });
+    var antes = JSON.parse(JSON.stringify(p.dados)), novo = aplicarMudancasPesq(p.dados, msg.mudancas).dados; novo.id = p.id; novo.ver = p.ver; x.disabled = true;
+    api('pesqSalvar', {projeto: novo}).then(function(d){ marca(id, 'ok'); antes.id = p.id; antes.ver = (d.projetos.filter(function(q){ return q.id === p.id; })[0] || {}).ver; S.desfazer = {id: p.id, dados: antes}; S.aba = 'chat'; receber(d); }).catch(function(e){ x.disabled = false; erroGeral(e.message); }); }; });
   var u = $('pqDesfazer'); if(u) u.onclick = function(){ u.disabled = true; api('pesqSalvar', {projeto: S.desfazer.dados}).then(function(d){ S.desfazer = null; receber(d); }).catch(function(e){ u.disabled = false; erroGeral(e.message); }); };
 }
 /* 👩‍🔬 Seus orientandos (docente): um quadro de todos os projetos em execução — quem, última atividade, coletas atrasadas. Minimizado. */
@@ -524,6 +535,7 @@ function htmlDiario(p){
   var hj = new Date(), hoje = hj.getFullYear() + '-' + String(hj.getMonth() + 1).padStart(2, '0') + '-' + String(hj.getDate()).padStart(2, '0');
   var reu = (p.dados.reunioes || []).filter(function(r){ return r.data >= hoje; }).sort(function(a, b){ return (a.data + a.hora).localeCompare(b.data + b.hora); });
   var htmlReu = '<div class="caixa"><h2>📅 Reuniões de orientação</h2>' + (reu.length ? '<ul>' + reu.map(function(r){ return '<li><b>' + dataBr(r.data) + (r.hora ? ' às ' + esc(r.hora) : '') + '</b>' + (r.assunto ? ' · ' + esc(r.assunto) : '') + ' <button class="link" data-desmarcar="' + esc(r.id) + '">desmarcar</button></li>'; }).join('') + '</ul>' : '<p class="aviso">Nenhuma reunião marcada.</p>') +
+    (function(){ var an = (p.dados.reunioes || []).filter(function(r){ return r.data < hoje; }).sort(function(a, b){ return b.data.localeCompare(a.data); }); return an.length ? '<details style="margin-bottom:10px"><summary class="aviso">Reuniões anteriores (' + an.length + ')</summary><ul>' + an.map(function(r){ return '<li>' + dataBr(r.data) + (r.assunto ? ' · ' + esc(r.assunto) : '') + '</li>'; }).join('') + '</ul></details>' : ''; })() +
     '<div class="pqLinha" style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end"><div><label class="rot" for="pqReuData">Data</label><input type="date" id="pqReuData"></div><div><label class="rot" for="pqReuHora">Hora</label><input type="time" id="pqReuHora"></div><div style="flex:1;min-width:160px"><label class="rot" for="pqReuAss">Assunto / tarefas</label><input id="pqReuAss" placeholder="ex.: discutir a acidez; trazer as fotos" style="width:100%"></div><button class="mini" id="pqReuMarcar">Marcar</button></div>' +
     '<p class="aviso">Vai para o Diário e para a 📅 Agenda de toda a equipe (e para o Google Agenda de quem sincroniza). As coletas pendentes também aparecem lá.</p></div>';
   var lembs = (p.dados.lembretes || []).filter(function(r){ return r.data >= hoje; }).sort(function(a, b){ return a.data.localeCompare(b.data); });
@@ -547,7 +559,7 @@ function htmlEditor(){
     '<div style="margin-top:10px"><label class="rot" for="pqObj">Objetivo (opcional)</label><textarea id="pqObj" rows="2" maxlength="2000">' + esc(e.objetivo || '') + '</textarea></div>' +
     (e.tipo === 'DNP' ? '<p class="aviso">Para o DNP basta o título e a equipe. O resto o grupo faz na trilha, etapa por etapa.</p><details style="margin-top:10px"><summary><b>Lotes, tratamentos e análises</b> (só quando forem testar o produto)</summary>' : '') +
     '<h4>Produção (lotes)</h4><p class="aviso">A data de produção é a base do "dia após a produção" de cada resultado.</p>' + (e.lotes || []).map(function(l, i){ return '<div class="pqLinhaLote" data-lote="' + i + '"><input data-f="nome" value="' + esc(l.nome) + '"><input type="date" data-f="data" value="' + esc(l.data || '') + '"><button class="link" data-tiralote="' + i + '">tirar</button></div>'; }).join('') + '<button class="secundario mini" id="pqMaisLote">+ lote / produção</button>' +
-    '<h4>Tratamentos</h4><input id="pqTrats" placeholder="Separe por vírgula (ex.: T1 controle, T2 50%, T3 100%)" value="' + esc((e.tratamentos || []).join(', ')) + '">' +
+    '<h4>Tratamentos</h4><input id="pqTrats" placeholder="Separe por vírgula e espaço (ex.: Controle, 1,5% de farinha, 3% de farinha)" value="' + esc((e.tratamentos || []).join((e.tratamentos || []).some(function(t){ return /,/.test(t); }) ? '; ' : ', ')) + '"><p class="aviso" id="pqTratsVe"></p>' +
     '<h4>Análises</h4><p class="aviso">Marque "não será feita" se a equipe decidiu não fazer: fica registrado e a plataforma não cobra.</p>' + (e.analises || []).map(linhaAn).join('') + '<button class="secundario mini" id="pqMaisAn">+ análise</button>' + (e.tipo === 'DNP' ? '</details>' : '') +
     '<h4>Equipe</h4><p class="aviso">Todos da equipe veem e editam tudo. Comece a digitar o nome: aparecem os alunos e docentes já cadastrados. Escolhido da lista, o e-mail da conta entra sozinho ao salvar. Sem conta na plataforma? Deixe o e-mail em branco: aparece "sem conta".</p>' + htmlNomesEq() + (e.equipe || []).map(function(m, i){
       return '<div class="pqLinhaEq" data-eq="' + i + '"><input data-f="nome" list="pqNomesEq" autocomplete="off" placeholder="Nome completo" value="' + esc(m.nome) + '"><select data-f="papel">' + papeis.map(function(t){ return '<option' + (t === m.papel ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select><input data-f="email" type="email" placeholder="e-mail (opcional)" value="' + esc(m.email || '') + '"><button class="link" data-tiraeq="' + i + '">tirar</button></div>'; }).join('') +
@@ -561,14 +573,17 @@ function htmlNomesEq(){
     .filter(function(x){ var k = x[0].toLowerCase(); if(vis[k]) return false; vis[k] = 1; return true; });
   return '<datalist id="pqNomesEq">' + op.map(function(x){ return '<option value="' + esc(x[0]) + '"' + (x[1] ? ' label="' + x[1] + '"' : '') + '></option>'; }).join('') + '</datalist>';
 }
+// vírgula entre dois números é decimal (1,5%); separa por vírgula, ponto e vírgula ou linha
+function separaTrats(t){ return String(t).replace(/(\d),(?=\d)/g, '$1\u0001').split(/[,;\n]/).map(function(s){ return s.replace(/\u0001/g, ',').trim(); }).filter(function(s, i, l){ return s && l.indexOf(s) === i; }); }
 function lerEditor(){
   var e = S.editando;
   e.titulo = $('pqTit').value; e.tipo = $('pqTipo').value; e.inicio = $('pqIni').value; e.fim = $('pqFim').value; e.objetivo = $('pqObj').value;
-  e.tratamentos = $('pqTrats').value.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+  e.tratamentos = separaTrats($('pqTrats').value);
   e.lotes = [].map.call(document.querySelectorAll('[data-lote]'), function(r){ return {nome: r.querySelector('[data-f=nome]').value, data: r.querySelector('[data-f=data]').value}; });
   e.analises = [].map.call(document.querySelectorAll('[data-an]'), function(r){
     var i = Number(r.getAttribute('data-an')), velho = e.analises[i] || {}, nao = r.querySelector('[data-f=nao]').checked, mot = r.querySelector('[data-f=motivo]');
     return {id: velho.id, nome: r.querySelector('[data-f=nome]').value, unidade: r.querySelector('[data-f=unidade]').value, reps: Number(r.querySelector('[data-f=reps]').value) || 3,
+      diasTxt: (r.querySelector('[data-f=dias]').value.match(/[^\d,;\s]+/) || [''])[0],
       dias: r.querySelector('[data-f=dias]').value.split(/[,;\s]+/).filter(Boolean).map(Number).filter(function(n){ return isFinite(n); }),
       naoFara: nao ? {motivo: mot ? mot.value : (velho.naoFara || {}).motivo || '', por: (velho.naoFara || {}).por, em: (velho.naoFara || {}).em} : null};
   });
@@ -585,6 +600,7 @@ function ligarEditor(){
   document.querySelectorAll('[data-tiraeq]').forEach(function(b){ b.onclick = function(){ lerEditor(); e.equipe.splice(Number(b.getAttribute('data-tiraeq')), 1); desenhar(); }; });
   document.querySelectorAll('[data-f=nao]').forEach(function(c){ c.onchange = redesenha; });
   $('pqTipo').onchange = redesenha;
+  var tv = $('pqTrats'), mostraT = function(){ var l = separaTrats(tv.value); $('pqTratsVe').textContent = l.length ? l.length + (l.length > 1 ? ' tratamentos: ' : ' tratamento: ') + l.join(' | ') : ''; }; tv.oninput = mostraT; mostraT();
   $('pqCancelarEd').onclick = function(){ S.editando = null; desenhar(); };
   $('pqPuxarPF').onclick = function(){ var b = this, m = $('pqMsgProj'); b.disabled = true; m.textContent = 'procurando os seus grupos de Projeto Final…';
     api('pesqGruposPF').then(function(r){ b.disabled = false;
@@ -605,6 +621,8 @@ function ligarEditor(){
       .catch(function(x){ var mm = $('pqMsgProj'); if(mm) mm.innerHTML = '<span class="pqFora">' + esc(x.message) + '</span>'; }); };
   $('pqSalvarEd').onclick = function(){
     lerEditor(); var bt = this; if(!String(e.titulo).trim()){ $('pqMsgEd').innerHTML = '<span class="pqFora">Dê um título ao projeto.</span>'; return; }
+    var ruim = e.analises.filter(function(a){ return a.nome.trim() && a.diasTxt; })[0]; if(ruim){ $('pqMsgEd').innerHTML = '<span class="pqFora">Dias de "' + esc(ruim.nome) + '": não entendi “' + esc(ruim.diasTxt) + '”. Escreva só os números, separados por vírgula (ex.: 0, 7, 14).</span>'; return; }
+    if(e.inicio && e.fim && e.fim < e.inicio){ $('pqMsgEd').innerHTML = '<span class="pqFora">O fim do projeto está antes do início. Confira as datas.</span>'; return; }
     bt.disabled = true; $('pqMsgEd').textContent = 'Salvando…';
     api('pesqSalvar', {projeto: e}).then(function(d){ var novo = !e.id; S.editando = null;
       if(novo){ var ids = (S.d.projetos || []).map(function(p){ return p.id; }); var n = d.projetos.filter(function(p){ return ids.indexOf(p.id) === -1; })[0]; if(n) S.atual = n.id; }
@@ -638,19 +656,30 @@ function novoPedido(){ var n = (location.search.match(/[?&]novo=(IC|DNP)\b/) || 
 function novoProjeto(tipo, modelo){
   if(tipo === 'IC' && modelo === true){ S.editando = {titulo: '', tipo: 'IC', lotes: [{nome: 'Lote 1', data: ''}], tratamentos: ['Controle', 'Tratamento 1', 'Tratamento 2'], analises: [['pH', ''], ['Acidez', '% ácido lático'], ['Sinérese', '%']].map(function(a){ return {nome: a[0], unidade: a[1], dias: [0, 7, 14, 21], reps: 3}; }), equipe: [], deModelo: true}; desenhar(); return; }
   S.editando = {titulo: '', tipo: tipo === 'DNP' ? 'DNP' : 'IC', lotes: [{nome: 'Lote 1', data: ''}], tratamentos: [], analises: [{nome: '', unidade: '', dias: [], reps: 3}], equipe: []}; desenhar(); }
-function editarAtual(){ var p = projAtual(); S.editando = JSON.parse(JSON.stringify(p.dados)); S.editando.id = p.id; desenhar(); }
+function editarAtual(){ var p = projAtual(); S.editando = JSON.parse(JSON.stringify(p.dados)); S.editando.id = p.id; S.editando.ver = p.ver; desenhar(); }
+window.addEventListener('beforeunload', function(e){ if(S.editando && $('pqTit') && !window.EXEMPLO){ e.preventDefault(); e.returnValue = ''; } });
 function ligarGerais(){
   var nv = $('pqNovo'); if(nv) nv.onclick = novoProjeto;
   document.querySelectorAll('[data-confirmar]').forEach(function(b){ b.onclick = function(){ var x = b.getAttribute('data-confirmar').split('|'); b.disabled = true;
     api('pesqConfirmarMembro', {projetoId: x[0], email: x[1]}).then(function(){ return api('pesqAbrir'); }).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
 }
+// medida repetida: pergunta antes de guardar
+function lancarPesq(x){
+  return api('pesqLancar', x).catch(function(e){
+    if(e.message.indexOf('JA_TEM: ') !== 0) throw e; var t = e.message.slice(8);
+    if(!confirm(t + '\n\nGuardar também esta como outra medição? (As repetições das duas entram juntas na média do gráfico.)\n\nPara trocar o valor antigo, clique em Cancelar e use “corrigir” na planilha.')) throw new Error('Não gravei: ' + t);
+    return api('pesqLancar', Object.assign({}, x, {repetir: true})); });
+}
 function ligarProjeto(){
+  document.querySelectorAll('[data-descartar]').forEach(function(b){ b.onclick = function(){ var m = prompt('Por que este resultado não vale? (ex.: lançado duas vezes; pHmetro descalibrado)\nEle sai das contas, mas fica guardado e dá para voltar.'); if(m === null) return; b.disabled = true; api('pesqDescartar', {projetoId: S.atual, id: b.getAttribute('data-descartar'), motivo: m}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
+  document.querySelectorAll('[data-voltares]').forEach(function(b){ b.onclick = function(){ b.disabled = true; api('pesqDescartar', {projetoId: S.atual, id: b.getAttribute('data-voltares'), voltar: true}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
   document.querySelectorAll('[data-proj]').forEach(function(b){ b.onclick = function(){ S.atual = b.getAttribute('data-proj'); S.corrigindo = ''; desenhar(); }; });
   var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
   var gi = $('pqGrafIA'); if(gi) gi.onclick = function(){ var t = $('pqGrafPed').value.trim(), p = projAtual(); if(!t) return; gi.disabled = true; $('pqGrafMsg').textContent = 'montando…';
     api('pesqGrafico', {projetoId: p.id, pedido: t}).then(function(r){ S.grafIA = S.grafIA || {}; S.grafIA[p.id] = r.grafico; S.grafAberto = true; desenhar(); }).catch(function(e){ gi.disabled = false; $('pqGrafMsg').textContent = ''; erroGeral(e.message); }); };
   var po = $('pqOrient'); if(po) po.ontoggle = function(){ S.orientAberto = po.open; };
   var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenhar(); };
+  document.querySelectorAll('.pqPt').forEach(function(c){ c.addEventListener('click', function(){ $('pqPtVal').textContent = c.querySelector('title').textContent; }); });
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
   ligarChat(); ligarInsights(); ligarRelatorio(); ligarReunioes();
   var co = $('pqCertOk'); if(co) co.onclick = function(){ localStorage.setItem('pesq_cert_' + S.atual, '1'); desenhar(); };
@@ -679,7 +708,7 @@ function ligarProjeto(){
     if(!v.length || v.some(function(x){ return !isFinite(x); })){ $('pqPrevia').textContent = v.length ? 'Use só números (vírgula ou ponto).' : ''; return; }
     var e = estat(v); $('pqPrevia').textContent = 'média ' + num(e.media) + (e.dp != null ? ' ± ' + num(e.dp) + ' (CV ' + num(e.cv, 1) + '%)' : '');
   };
-  $('pqAn').onchange = function(){ S.ultimo = {analise: $('pqAn').value, tratamento: $('pqTr') && $('pqTr').value, lote: $('pqLo') && $('pqLo').value, dataAnalise: $('pqData').value}; desenhar(); };
+  $('pqAn').onchange = function(){ S.ultimo = {analise: $('pqAn').value, tratamento: $('pqTr') && $('pqTr').value, lote: $('pqLo') && $('pqLo').value, dataAnalise: $('pqData').value, dia: $('pqDia').value}; var dig = [].map.call(document.querySelectorAll('[data-rep]'), function(i){ return i.value; }), ob = $('pqObs').value; if(S.corrigindo){ atualizaDia(); return; } desenhar(); document.querySelectorAll('[data-rep]').forEach(function(i, k){ if(dig[k]) i.value = dig[k]; }); $('pqObs').value = ob; $('pqData').onchange(); };
   $('pqData').onchange = atualizaDia; if($('pqLo')) $('pqLo').onchange = atualizaDia;
   document.querySelectorAll('[data-rep]').forEach(function(i){ i.oninput = previa; });
   atualizaDia();
@@ -690,7 +719,7 @@ function ligarProjeto(){
     var dados = {projetoId: p.id, id: S.corrigindo || '', analise: $('pqAn').value, tratamento: $('pqTr') ? $('pqTr').value : '', lote: $('pqLo') ? $('pqLo').value : '',
       dataAnalise: $('pqData').value, dia: $('pqDia').value, reps: reps, obs: $('pqObs').value};
     bt.disabled = true; msg.textContent = 'Gravando…';
-    api('pesqLancar', dados).then(function(d){ S.ultimo = S.corrigindo ? S.ultimo : {analise: dados.analise, tratamento: dados.tratamento, lote: dados.lote, dataAnalise: dados.dataAnalise}; S.corrigindo = ''; receber(d);
+    lancarPesq(dados).then(function(d){ S.ultimo = S.corrigindo ? S.ultimo : {analise: dados.analise, tratamento: dados.tratamento, lote: dados.lote, dataAnalise: dados.dataAnalise}; S.corrigindo = ''; receber(d);
       var m = $('pqMsgLanc'); if(m) m.innerHTML = '<div class="pqAlerta" style="background:#e8f5ec;border-color:#b9dcc6;color:var(--verde)">✓ Gravado' + (d.lancado && d.lancado.dia != null ? ' (dia ' + d.lancado.dia + ')' : '') + '. Está na planilha abaixo.</div>'; })
       .catch(function(e){ bt.disabled = false; msg.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
   };
@@ -736,7 +765,7 @@ function mostrarConfFoto(p, r){
     if(erro){ msg.innerHTML = '<span class="pqFora">' + esc(erro) + '</span>'; return; }
     bt.disabled = true; msg.textContent = 'Gravando…'; var ultimo = null;
     var fotoId = '';
-    lista.reduce(function(pr, x){ return pr.then(function(){ if(fotoId) x.fotoId = fotoId; else x.foto = r.fotoB64; return api('pesqLancar', x).then(function(d){ ultimo = d; fotoId = d.lancado && d.lancado.fotoId || fotoId; }); }); }, Promise.resolve())
+    lista.reduce(function(pr, x){ return pr.then(function(){ if(fotoId) x.fotoId = fotoId; else x.foto = r.fotoB64; return lancarPesq(x).then(function(d){ ultimo = d; fotoId = d.lancado && d.lancado.fotoId || fotoId; }); }); }, Promise.resolve())
       .then(function(){ receber(ultimo); var m = $('pqMsgLanc'); if(m) m.innerHTML = '<div class="pqAlerta" style="background:#e8f5ec;border-color:#b9dcc6;color:var(--verde)">✓ ' + lista.length + ' resultado(s) da foto gravado(s). Estão na planilha abaixo.</div>'; })
       .catch(function(x){ bt.disabled = false; msg.innerHTML = '<span class="pqFora">' + esc(x.message) + (ultimo ? ' (os anteriores já foram gravados)' : '') + '</span>'; if(ultimo) receber(ultimo); });
   };
