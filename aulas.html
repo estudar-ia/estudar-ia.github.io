@@ -11,10 +11,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Aula por IA">
-<script src="dnp.js?v=7"></script>
+<script src="dnp.js?v=7" defer></script>
 <script>/* QR Code da sala: guarda o código para a conta nova entrar sem esperar a autorização */
 try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1]; if (qrs) localStorage.setItem('ip_sala', qrs + '|' + Date.now()); } catch (e) { /* segue */ }</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<!-- 20/12/2026: defer = não trava a abertura da página (o QR e o painel de DNP só são usados depois, em telas do professor) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <style>
   :root{
     --menu:#17389C; --azul:#2E62C6; --titulo:#3E76C4; --navy:#0E2A5C;
@@ -999,6 +1000,9 @@ function abrirAluno(){
     timerAbertas = setInterval(function(){ if(!document.hidden && !$('tAluno').classList.contains('oculto')) carregarAbertas(); }, 30000);   // aba escondida ou tela apagada: não pergunta ao servidor
     document.addEventListener('visibilitychange', function(){ if(!document.hidden && !$('tAluno').classList.contains('oculto')) carregarAbertas(); });
   }
+}
+// 20/12/2026: a lista de professores só aparece em "Inscrever-se": é pedida ao abrir essa aba (antes, em toda entrada do aluno)
+function carregarProfsInsc(){
   if(!alunoCarregado){
     alunoCarregado = true;
     api('professores').then(function(lista){
@@ -1006,7 +1010,7 @@ function abrirAluno(){
       s.innerHTML = '<option value="">Escolha o professor</option>' + lista.map(function(p){
         return '<option value="' + esc(p.id) + '">' + esc(p.nome) + '</option>'; }).join('');
       if(lista.length === 1){ s.value = lista[0].id; carregarMaterias(); }
-    }).catch(function(e){ $('selProf').innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
+    }).catch(function(e){ alunoCarregado = false; $('selProf').innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
   }
 }
 
@@ -1764,6 +1768,7 @@ function abaAluno(a, abrirId, questoes){
   desenharVolta();
   if(a === 'trilha') abrirTrilhaAluno(abrirId, questoes);   // abrirId: vindo do plano/revisão, abre direto a aula
   if(a === 'desemp') carregarDesempenho(false);
+  if(a === 'insc') carregarProfsInsc();
   if(a === 'agenda') carregarAgendaJs($('agendaAl'), {abrir: 'agendaAlunoAbrir', salvar: 'agendaAlunoSalvar', sync: 'agendaAlunoSync'});
 }
 document.querySelectorAll('[data-abaal]').forEach(function(b){ b.addEventListener('click', function(){ VOLTA = null; voltarListaAluno(); abaAluno(b.dataset.abaal); }); });
@@ -2846,6 +2851,7 @@ function desenharQRCadastro(){
   };
 }
 function baixarQRCadastro(){
+  if(!window.QRCode){ erroGeral('Não deu para gerar o QR code agora. Tente de novo em alguns segundos.'); return; }
   var d = document.createElement('div');
   new QRCode(d, {text: urlCadastro(), width: 900, height: 900, correctLevel: QRCode.CorrectLevel.M});
   var fonte = d.querySelector('canvas');
@@ -4135,7 +4141,7 @@ function desenharInicioAula(pend){
     '<button type="button" class="secundario" id="btTeste"' + (sem ? ' disabled' : '') + '>Testar gravação (30 s)</button>' +
     '<button type="button" class="secundario" id="btNG">Marcar aula não gravada</button></div>' +
     (sem ? '<p class="aviso" style="margin-top:8px">Cadastre sua chave do Gemini em Configurações para gravar.</p>' : '') +
-    '<div id="caixaTeste"></div><div id="caixaNG"></div><div id="msgIni"></div></div>' + (d && DNP.ehDisciplina(d.nome) ? '<div id="dnpPainel"></div>' : '');
+    '<div id="caixaTeste"></div><div id="caixaNG"></div><div id="msgIni"></div></div>' + (d && window.DNP && DNP.ehDisciplina(d.nome) ? '<div id="dnpPainel"></div>' : '');
   if($('dnpPainel')) DNP.painel($('dnpPainel'));   // disciplina de Desenvolvimento de Novos Produtos: projetos dos grupos
   ligarBannerPendentes();
   // questões abertas de outra disciplina: ficam guardadas e voltam ao clicar nela
