@@ -57,6 +57,7 @@ var DNP = (function(){
       '<div class="dnpTres"><div><b>👉 O que fazer agora</b>' + esc(et.agora) + '</div><div><b>🎯 Próxima meta</b>' + (mt ? esc(mt.texto) + '<br>' + prazo(mt) : 'Nenhuma meta em aberto.') + '</div><div><b>💬 Último recado</b>' + (rc ? linhas(rc.texto) + '<br><span class="dnpAj">' + esc(rc.por) + '</span>' : 'Nenhum recado ainda.') + '</div></div>' +
       et.passos.map(function(q){ return htmlPasso(q, x, p.id); }).join('') +
       (n === 1 || n === 5 ? '<div class="dnpPasso"><b>🎙 Gravem as entrevistas no celular</b><div class="dnpAj">A IA só ouve e transcreve. Depois sugere post-its para o quadro.</div><div class="dnpBts"><button type="button" class="mini" id="dnpEntrev">🎙 Entrevistas</button></div></div>' : '') +
+      (window.DNPX ? DNPX.caixa(n) : '') +
       (QUADROS[n] ? '<div class="dnpPasso"><b>🗒 Pensem juntos no quadro</b><div class="dnpAj">Post-its que todos do grupo veem e mexem ao mesmo tempo.</div><div class="dnpBts">' + QUADROS[n].map(function(m){ return '<button type="button" class="mini secundario" data-dnp-quadro="' + m + '">' + Quadro.MODELOS[m].icone + ' ' + esc(Quadro.MODELOS[m].nome) + '</button>'; }).join('') + '</div></div>' : '') +
       '<div class="dnpBts"><button type="button" class="mini secundario" id="dnpIA">🤖 Pedir ajuda da IA nesta etapa</button>' + (n === 4 ? '<button type="button" class="mini secundario" id="dnpRes">📊 Lançar resultados das análises</button>' + (ferr ? '<a class="link" href="' + esc(ferr) + '" target="_blank" rel="noopener">🧮 Fazer a tabela nutricional</a>' : '') : '') + '</div>' +
       '<div class="dnpErro" id="dnpMsg" role="alert"></div>' +
@@ -111,6 +112,7 @@ var DNP = (function(){
       };
     });
     raiz.querySelectorAll('[data-dnp-quadro]').forEach(function(b){ b.onclick = function(){ ac.quadro(b.getAttribute('data-dnp-quadro')); }; });
+    if(window.DNPX) DNPX.ligarCaixa(raiz, ac.ferramenta);
     var en = document.getElementById('dnpEntrev'); if(en) en.onclick = ac.entrevistas;
     var px = document.getElementById('dnpProximo'); if(px) px.onclick = function(){
       var ps = etapas[n - 1].passos, sujo = ps.some(function(q){ return rasc[p.id + ':' + q.id]; }), falta = ps.filter(function(q){ return !(passos[q.id] || {}).texto; });
@@ -129,20 +131,39 @@ var DNP = (function(){
       '<div class="dnpAj">' + (g.ultima ? 'Última atividade: ' + esc(g.ultima.por) + ' · ' + esc(g.ultima.em) + ' · ' : '') + '<a class="link" href="pesquisa.html?p=' + g.id + '" target="_blank" rel="noopener">Abrir o projeto ↗</a></div>' +
       '<div class="dnpPasso"><b>✨ Resumo da IA</b> <span class="dnpAj">(só você vê)</span>' + (g.resumo ? '<p style="margin:6px 0">' + linhas(g.resumo.texto) + '</p><span class="dnpAj">' + esc(g.resumo.em) + (g.resumo.velho ? ' · o grupo já mudou coisas depois disso' : '') + '</span>' : '') +
       (g.respostas.length ? (g.resumo && !g.resumo.velho ? '' : '<div class="dnpBts"><button type="button" class="mini secundario" data-dnp-resumo="' + g.id + '">' + (g.resumo ? 'Atualizar resumo' : 'Resumir o que o grupo fez') + '</button></div>') : '<p class="dnpAj">O grupo ainda não escreveu nada na trilha.</p>') + '</div>' +
+      (g.ferramentas && g.ferramentas.length ? '<div class="dnpAj" style="margin-top:8px;font-size:14.5px">' + g.ferramentas.map(esc).join(' · ') + '</div>' : '') +
       '<div class="dnpDuas"><div><h4>📝 Respostas mais avançadas do grupo</h4>' + (ult.length ? ult.map(resp).join('') : '<p class="dnpAj">Nada ainda.</p>') + (resto.length ? '<details><summary>Ver as outras ' + resto.length + '</summary>' + resto.map(resp).join('') + '</details>' : '') + '</div>' +
       '<div><h4>🎯 Metas</h4>' + listaMetas(g, g.id, true) + '</div><div><h4>💬 Recados para o grupo</h4>' + listaRecados(g, g.id, true) + '</div>' +
       '<div><h4>👥 Participação <span class="dnpAj">(só você vê)</span></h4>' + (g.participacao.length ? '<table class="dnpTab"><tr><th>Aluno</th><th>Registros</th><th>Post-its</th><th>Chat com a IA</th><th>Última vez</th></tr>' + g.participacao.map(function(m){ return '<tr><td>' + esc(m.nome) + '</td>' + (m.semConta ? '<td colspan="4" class="dnpAj">sem conta na plataforma</td>' : '<td>' + m.acoes + '</td><td>' + (m.postits == null ? '—' : m.postits) + '</td><td>' + m.perguntas + '</td><td>' + (esc(m.ultima) || '—') + '</td>') + '</tr>'; }).join('') + '</table><p class="dnpAj">Conta o que foi feito dentro da plataforma. Quem trabalha fora dela ou ao lado do colega aparece com menos.</p>' : '<p class="dnpAj">Nenhum aluno na equipe.</p>') + '</div></div>' +
       '<div class="dnpBts">' + selEtapa(etapas, g.etapa, g.id) + '</div><div class="dnpErro" role="alert" data-dnp-erro="' + g.id + '"></div></details>';
   }
+  /* ⭐ dia da apresentação: os grupos se avaliam; só o docente vê quem deu cada nota */
+  var avalNova = false;
+  function nt(v){ return v == null ? '—' : String(v).replace('.', ','); }
+  function htmlAval(d){
+    if(d.grupos.length < 2 && !d.aval) return ''; var a = d.aval;
+    var nova = '<p class="dnpAj">Cada aluno dá de 1 a 5 aos outros grupos, pelo celular, em 4 itens. Ninguém avalia o próprio grupo.</p>' + d.grupos.map(function(g){ return '<label style="display:block;font-weight:normal"><input type="checkbox" class="dnpAvG" value="' + g.id + '" checked> ' + esc(g.titulo) + '</label>'; }).join('') + '<label class="dnpAj" style="display:block;margin-top:6px"><input type="checkbox" id="dnpAvAvisa" checked> avisar os alunos no celular</label><div class="dnpBts"><button type="button" class="mini" data-dnp-aval="criar">⭐ Abrir a avaliação</button>' + (a ? '<button type="button" class="link" id="dnpAvNao">cancelar</button>' : '') + '</div>';
+    var h = !a || avalNova ? nova : '<p>' + (a.aberto ? '🟢 <b>Aberta</b>: os alunos estão avaliando.' : '⚪ <b>Fechada</b>.') + (a.liberado ? ' Os grupos já veem o resultado deles (sem saber quem deu).' : ' Os grupos ainda não veem o resultado.') + '</p><div style="overflow-x:auto"><table class="dnpTab"><tr><th>Grupo</th>' + a.criterios.map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') + '<th>Média</th><th>Avaliações</th></tr>' +
+      a.grupos.slice().sort(function(p, q){ return (q.geral || 0) - (p.geral || 0); }).map(function(g){ return '<tr><td>' + esc(g.titulo) + '</td>' + g.medias.map(function(v){ return '<td>' + nt(v) + '</td>'; }).join('') + '<td><b>' + nt(g.geral) + '</b></td><td>' + g.n + '</td></tr>'; }).join('') + '</table></div>' +
+      a.grupos.filter(function(g){ return g.n; }).map(function(g){ return '<details><summary>Quem avaliou: ' + esc(g.titulo) + '</summary>' + g.quem.map(function(x){ return '<p style="margin:6px 0"><b>' + esc(x.nome) + '</b> <span class="dnpAj">(' + esc(x.de) + ')</span>: ' + x.v.join(' · ') + (x.c ? ' — “' + esc(x.c) + '”' : '') + '</p>'; }).join('') + '</details>'; }).join('') +
+      '<div class="dnpBts"><button type="button" class="mini secundario" data-dnp-aval="' + (a.aberto ? 'fechar' : 'abrir') + '">' + (a.aberto ? 'Fechar' : 'Reabrir') + '</button><button type="button" class="mini" data-dnp-aval="' + (a.liberado ? 'esconder' : 'liberar') + '">' + (a.liberado ? 'Esconder o resultado dos grupos' : 'Fechar e mostrar a cada grupo o resultado dele') + '</button><button type="button" class="link" id="dnpAvNova">Nova avaliação</button></div>';
+    return '<details class="dnpCaixa" id="dnpAval"' + (a && a.aberto || avalNova ? ' open' : '') + '><summary>⭐ Dia da apresentação: avaliação entre os grupos</summary>' + h + '<div class="dnpErro" id="dnpAvErro" role="alert"></div></details>';
+  }
+  function ligarAval(pronto){
+    var n = document.getElementById('dnpAvNova'), x = document.getElementById('dnpAvNao'); if(n) n.onclick = function(){ avalNova = true; desenharPainel(); }; if(x) x.onclick = function(){ avalNova = false; desenharPainel(); };
+    painelEl.querySelectorAll('[data-dnp-aval]').forEach(function(b){ b.onclick = function(){
+      var k = b.getAttribute('data-dnp-aval'), o = k === 'criar' ? {op: 'criar', grupos: [].map.call(painelEl.querySelectorAll('.dnpAvG:checked'), function(c){ return c.value; }), avisar: document.getElementById('dnpAvAvisa').checked} : {op: k === 'abrir' || k === 'fechar' ? 'aberto' : 'liberar', valor: k === 'abrir' || k === 'liberar', id: painelDados.aval.id};
+      b.disabled = true; api('pesqDnpAval', o).then(function(r){ avalNova = false; pronto(r); var e = document.getElementById('dnpAval'); if(e) e.open = true; }).catch(function(e){ b.disabled = false; document.getElementById('dnpAvErro').textContent = e.message; }); }; });
+  }
   function desenharPainel(){
     if(!painelEl || !document.body.contains(painelEl)) return;
     var v = campos(painelEl), d = painelDados, fech = fechados();
     painelEl.innerHTML = '<div class="caixa"><h2>🧭 Projetos dos grupos (DNP)</h2>' + (d.grupos.length ? d.grupos.map(function(g){ return htmlGrupo(g, d.etapas, fech); }).join('') : '<p>Nenhum grupo ainda. Crie um projeto do tipo DNP para cada grupo, com os alunos na equipe. Depois volte aqui e clique em Atualizar.</p>') +
-      '<div class="dnpBts"><a class="botaoLink" href="pesquisa.html?novo=DNP" target="_blank" rel="noopener">+ Novo projeto de grupo</a><button type="button" class="mini secundario" id="dnpAtualizar">Atualizar</button></div></div>';
+      htmlAval(d) + '<div class="dnpBts"><a class="botaoLink" href="pesquisa.html?novo=DNP" target="_blank" rel="noopener">+ Novo projeto de grupo</a><button type="button" class="mini secundario" id="dnpAtualizar">Atualizar</button></div></div>';
     repor(v);
     painelEl.querySelectorAll('[data-dnp-grupo]').forEach(function(q){ q.addEventListener('toggle', function(){ var f = fechados(), id = q.getAttribute('data-dnp-grupo'); if(q.open) delete f[id]; else f[id] = 1; try{ localStorage.setItem('dnp_fechados', JSON.stringify(f)); }catch(x){} }); });
     var pronto = function(r){ painelDados = r; desenharPainel(); }, erro = function(m, pid){ var e = painelEl.querySelector('[data-dnp-erro="' + pid + '"]'); if(e) e.textContent = m; };
-    ligarComum(painelEl, true, pronto, erro);
+    ligarComum(painelEl, true, pronto, erro); ligarAval(pronto);
     painelEl.querySelectorAll('[data-dnp-resumo]').forEach(function(b){ b.onclick = function(){ var pid = b.getAttribute('data-dnp-resumo'); b.disabled = true; b.textContent = 'A IA está lendo…'; api('pesqDnpResumo', {projetoId: pid}).then(pronto).catch(function(e){ b.disabled = false; b.textContent = 'Tentar de novo'; erro(e.message, pid); }); }; });
     document.getElementById('dnpAtualizar').onclick = function(){ this.disabled = true; this.textContent = 'Atualizando…'; buscar(); };
   }

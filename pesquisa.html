@@ -86,7 +86,8 @@
   <div id="erroGeral" class="erro oculto"></div>
   <div id="corpo"><div class="caixa"><p>Carregando…</p></div></div>
 </div>
-<script src="dnp.js?v=3"></script>
+<script src="dnp.js?v=4"></script>
+<script src="dnp-ferramentas.js?v=1"></script>
 <script src="quadro.js?v=2"></script>
 <script src="gravar-entrevista.js?v=4"></script>
 <script>
@@ -211,14 +212,15 @@ function desenhar(){
         (m.situacao === 'semConta' ? ' <span class="pqSit">sem conta</span>' : m.situacao === 'aguarda' ? ' <span class="pqSit">aguarda confirmação</span>' : '') + '</span>'; }).join('') + '</div>' +
     '<div class="pqAbas">' + (ehDnp ? [['dnp', '🧭 Trilha']] : []).concat(comRes ? [['res', '📊 Resultados']] : [], [['ent', '🎙 Entrevistas'], ['quadro', '🗒 Quadro'], ['chat', '💬 Chat'], ['geral', 'Visão geral'], ['diario', '🗂 Diário']]).map(function(a){ return '<button class="pqAba" data-aba="' + a[0] + '" aria-pressed="' + (aba === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div></div>';
   var fNut = FERRAMENTAS_PESQ.filter(function(f){ return /nutricional/i.test(f[0]); })[0];
-  var miolo = aba === 'ent' ? '<div id="etvRaiz"></div>' : aba === 'quadro' ? '<div id="qdrRaiz"></div>' : aba === 'dnp' ? DNP.trilha(p, d.dnpEtapas, p.docenteDnp, fNut && fNut[1]) : aba === 'chat' ? htmlChat(p) : aba === 'geral' ? htmlGeral(p) : aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
+  var miolo = aba === 'ent' ? '<div id="etvRaiz"></div>' : aba === 'quadro' ? '<div id="qdrRaiz"></div>' : aba === 'dnp' && S.ferr === p.id + ':' + S.ferrQual ? '<div id="dnxRaiz"></div>' : aba === 'dnp' ? DNP.trilha(p, d.dnpEtapas, p.docenteDnp, fNut && fNut[1]) : aba === 'chat' ? htmlChat(p) : aba === 'geral' ? htmlGeral(p) : aba === 'diario' ? htmlDiario(p) : htmlInsights(p) + htmlColetas(p) + htmlLancar(p) + htmlPlanilha(p) + htmlGrafico(p);
   if(d.professor) h += htmlOrientandos(d);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + htmlCertIC(p) + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
   if(aba === 'quadro'){ var qm = S.modeloQuadro; S.modeloQuadro = ''; Quadro.montar($('qdrRaiz'), {projetoId: p.id, modelo: qm, sugeridos: ehDnp ? DNP.QUADROS[dd.dnp.etapa] : []}); }
   var irQuadro = function(m){ S.modeloQuadro = m; S.aba = 'quadro'; desenhar(); }, irChat = function(t){ S.aba = 'chat'; desenhar(); var c = $('pqChatTxt'); if(c){ c.value = t; c.focus(); } };
   if(aba === 'ent') EntrevistaCampo.montar($('etvRaiz'), {projetoId: p.id, dnp: !!ehDnp, quadro: irQuadro, chat: irChat});
-  if(aba === 'dnp') DNP.ligarTrilha(p, d.dnpEtapas, {receber: receber, quadro: irQuadro, entrevistas: function(){ S.aba = 'ent'; desenhar(); $('etvRaiz').scrollIntoView({block: 'start'}); }, resultados: function(){ S.verRes = p.id; S.aba = 'res'; desenhar(); },
+  if(aba === 'dnp' && $('dnxRaiz')) DNPX.montar($('dnxRaiz'), {projetoId: p.id, ferramenta: S.ferrQual, titulo: dd.titulo, passos: dd.dnp.passos, nutricional: fNut && fNut[1], chat: irChat, voltar: function(){ S.ferr = ''; desenhar(); var t = $('dnpTrilha'); if(t) t.scrollIntoView({block: 'start'}); }});
+  else if(aba === 'dnp') DNP.ligarTrilha(p, d.dnpEtapas, {receber: receber, ferramenta: function(k){ S.ferrQual = k; S.ferr = p.id + ':' + k; desenhar(); $('dnxRaiz').scrollIntoView({block: 'start'}); }, quadro: irQuadro, entrevistas: function(){ S.aba = 'ent'; desenhar(); $('etvRaiz').scrollIntoView({block: 'start'}); }, resultados: function(){ S.verRes = p.id; S.aba = 'res'; desenhar(); },
     chat: irChat});
 }
 function analisesAtivas(p){ return (p.dados.analises || []).filter(function(a){ return !a.naoFara; }); }
@@ -633,7 +635,7 @@ function ligarProjeto(){
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
   ligarChat(); ligarInsights(); ligarRelatorio(); ligarReunioes();
   var co = $('pqCertOk'); if(co) co.onclick = function(){ localStorage.setItem('pesq_cert_' + S.atual, '1'); desenhar(); };
-  document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); S.verRes = S.aba === 'res' ? S.atual : ''; desenhar(); }; });
+  document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); S.ferr = ''; S.verRes = S.aba === 'res' ? S.atual : ''; desenhar(); }; });
   ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
   var encAcao = function(acao, b){ b.disabled = true; api('pesqEncerrar', {projetoId: S.atual, acao: acao}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); };
   var be = $('pqEncerrar'); if(be) be.onclick = function(){

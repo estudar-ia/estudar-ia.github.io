@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Sua opinião sobre um produto</title>
+<style>
+  /* página pública do teste de opinião do DNP: aberta pelo QR code, sem conta e sem nome */
+  *{box-sizing:border-box}body{margin:0;background:#F1F9FE;color:#12324A;font:16px/1.5 Arial,Helvetica,sans-serif}
+  main{max-width:560px;margin:0 auto;padding:16px}h1{font-size:24px;margin:6px 0}h2{font-size:21px;margin:0 0 4px}
+  .cartao{background:#fff;border:2px solid #6DB6E3;border-radius:14px;padding:16px;margin:14px 0}.cartao img{display:block;width:100%;max-height:300px;object-fit:contain;border-radius:10px;margin-bottom:10px}
+  .preco{font-size:19px;font-weight:bold}.perg{font-weight:bold;margin:16px 0 6px}.op{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.op.um{grid-template-columns:1fr}
+  button{font:inherit;cursor:pointer}.op button{min-height:48px;border:1.5px solid #9CC9E3;border-radius:10px;background:#fff;color:#12324A;padding:6px;font-size:15px}.op button[aria-pressed=true]{background:#2E8BC0;border-color:#2E8BC0;color:#fff;font-weight:bold}
+  .pontas{display:flex;justify-content:space-between;font-size:13px;color:#3F5D72}input[type=text],textarea,select{width:100%;font:inherit;padding:11px;border:1.5px solid #9CC9E3;border-radius:10px;background:#fff;color:inherit}
+  .enviar{width:100%;background:#F5C518;border:2px solid #12324A;border-radius:12px;padding:14px;font-size:18px;font-weight:bold;margin-top:16px}.enviar:disabled{opacity:.6}.aj{font-size:13.5px;color:#3F5D72}.erro{color:#B00020;font-weight:bold;margin-top:10px}label.idade{display:flex;gap:10px;align-items:flex-start;margin-top:16px}label.idade input{width:24px;height:24px;flex:none}
+  button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #F5A800}
+</style></head><body><main id="raiz"><p>Carregando…</p></main>
+<script>
+var SERVIDOR = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
+var raiz = document.getElementById('raiz'), codigo = (location.search.match(/[?&]t=([a-f0-9]+)/) || [])[1] || '', R = {c: [], prefere: 0}, ordem = [], C = [];
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function api(acao, dados){
+  return fetch(SERVIDOR, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: dados})}).then(function(r){ return r.json(); }, function(){ throw new Error('Sem internet. Tente de novo.'); })
+    .then(function(j){ if(!j.ok) throw new Error(j.erro === 'OCUPADO' ? 'Muita gente respondendo agora. Espere alguns segundos e envie de novo.' : j.erro || 'Não deu certo. Tente de novo.'); return j.resultado; });
+}
+function aparelho(){ var v = ''; try{ v = localStorage.getItem('opiniao_ap') || ''; }catch(e){} if(!v){ var b = new Uint8Array(12); crypto.getRandomValues(b); v = [].map.call(b, function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); try{ localStorage.setItem('opiniao_ap', v); }catch(e){} } return v; }
+function fim(t, d){ raiz.innerHTML = '<div class="cartao" style="text-align:center;margin-top:60px"><h1>' + esc(t) + '</h1><p>' + esc(d) + '</p></div>'; window.scrollTo(0, 0); }
+var COMPRA = [[5, 'Com certeza'], [4, 'Provavelmente sim'], [3, 'Talvez'], [2, 'Provavelmente não'], [1, 'Não']];
+function desenha(){
+  raiz.innerHTML = '<h1>O que você acha?</h1><p>Somos alunos da faculdade criando um produto novo. Leva 1 minuto. Você não precisa dizer o seu nome.</p>' + ordem.map(function(i, n){
+    var c = C[i]; return '<section class="cartao">' + (C.length > 1 ? '<div class="aj">Produto ' + (n + 1) + ' de 2</div>' : '') + (c.img ? '<img alt="" src="' + esc(c.img) + '">' : '') + '<h2>' + esc(c.nome) + '</h2><p style="margin:4px 0">' + esc(c.descricao).replace(/\n/g, '<br>') + '</p>' + (c.preco ? '<div class="preco">R$ ' + Number(c.preco).toFixed(2).replace('.', ',') + '</div>' : '') +
+      '<div class="perg">Quanto você gostou da ideia?</div><div class="op" role="group">' + [1, 2, 3, 4, 5].map(function(v){ return '<button type="button" aria-pressed="false" data-g="' + i + '|gostou|' + v + '">' + v + '</button>'; }).join('') + '</div><div class="pontas"><span>não gostei</span><span>adorei</span></div>' +
+      '<div class="perg">Você compraria?</div><div class="op um" role="group">' + COMPRA.map(function(o){ return '<button type="button" aria-pressed="false" data-g="' + i + '|compraria|' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<label><div class="perg">Quanto você pagaria? <span class="aj">(R$, opcional)</span></div><input type="text" inputmode="decimal" maxlength="10" data-p="' + i + '"></label></section>'; }).join('') +
+    (C.length > 1 ? '<section class="cartao"><div class="perg" style="margin-top:0">Se tivesse que escolher um, qual seria?</div><div class="op um" role="group">' + ordem.map(function(i){ return '<button type="button" aria-pressed="false" data-f="' + (i + 1) + '">' + esc(C[i].nome) + '</button>'; }).join('') + '</div></section>' : '') +
+    '<section class="cartao"><label><div class="perg" style="margin-top:0">Quer dizer alguma coisa? <span class="aj">(opcional)</span></div><textarea rows="3" maxlength="300" id="com"></textarea></label><label><div class="perg">Sua idade <span class="aj">(opcional)</span></div><select id="idade"><option value="">—</option><option>18 a 24</option><option>25 a 39</option><option>40 a 59</option><option>60 ou mais</option></select></label>' +
+    '<label class="idade"><input type="checkbox" id="maior"><span>Tenho 18 anos ou mais e concordo que a minha resposta, sem nome, seja usada neste trabalho da faculdade.</span></label><div class="erro" id="erro" role="alert"></div><button type="button" class="enviar" id="enviar">Enviar</button></section>';
+  raiz.querySelectorAll('[data-g]').forEach(function(b){ b.onclick = function(){ var v = b.getAttribute('data-g').split('|'); R.c[+v[0]][v[1]] = +v[2]; marca(b); }; });
+  raiz.querySelectorAll('[data-f]').forEach(function(b){ b.onclick = function(){ R.prefere = +b.getAttribute('data-f'); marca(b); }; });
+  raiz.querySelectorAll('[data-p]').forEach(function(c){ c.oninput = function(){ var v = c.value.replace(/[^\d.,]/g, ''); R.c[+c.getAttribute('data-p')].preco = v.indexOf(',') !== -1 ? v.replace(/\./g, '').replace(',', '.') : v; }; });
+  document.getElementById('enviar').onclick = enviar;
+}
+function marca(b){ b.parentNode.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed', String(x === b)); }); }
+function enviar(){
+  var b = this, er = document.getElementById('erro'), falta = R.c.some(function(c){ return !c.gostou || !c.compraria; }); er.textContent = '';
+  if(falta){ er.textContent = 'Falta responder quanto gostou ou se compraria' + (C.length > 1 ? ' em um dos produtos.' : '.'); return; } if(C.length > 1 && !R.prefere){ er.textContent = 'Diga qual dos dois você escolheria.'; return; }
+  if(!document.getElementById('maior').checked){ er.textContent = 'Marque que você tem 18 anos ou mais e concorda.'; return; }
+  b.disabled = true; b.textContent = 'Enviando…';
+  api('opiniaoResponder', {codigo: codigo, aparelho: aparelho(), maior: true, c: R.c, prefere: R.prefere, idade: document.getElementById('idade').value, comentario: document.getElementById('com').value})
+    .then(function(){ fim('Obrigado! 💛', 'A sua opinião foi registrada e vai ajudar a melhorar o produto.'); }).catch(function(e){ if(/já respondeu/.test(e.message)){ fim('Você já respondeu 💛', 'Cada aparelho responde uma vez. Obrigado!'); return; } b.disabled = false; b.textContent = 'Enviar'; er.textContent = e.message; });
+}
+if(!codigo) fim('Link incompleto', 'Aponte a câmera para o QR code de novo.');
+else api('opiniaoAbrir', {codigo: codigo}).then(function(r){ C = r.cartoes; R.c = C.map(function(){ return {}; }); ordem = C.map(function(x, i){ return i; }); if(ordem.length > 1 && Math.random() < .5) ordem.reverse();   // a ordem muda de pessoa para pessoa, para o primeiro não levar vantagem
+  desenha(); }).catch(function(e){ fim('Não deu para abrir', e.message); });
+</script></body></html>
