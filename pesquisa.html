@@ -765,9 +765,9 @@ function mostrarConfFoto(p, r){
     if(erro){ msg.innerHTML = '<span class="pqFora">' + esc(erro) + '</span>'; return; }
     bt.disabled = true; msg.textContent = 'Gravando…'; var ultimo = null;
     var fotoId = '';
-    lista.reduce(function(pr, x){ return pr.then(function(){ if(fotoId) x.fotoId = fotoId; else x.foto = r.fotoB64; return lancarPesq(x).then(function(d){ ultimo = d; fotoId = d.lancado && d.lancado.fotoId || fotoId; }); }); }, Promise.resolve())
+    lista.reduce(function(pr, x, i){ return pr.then(function(){ msg.textContent = 'Gravando ' + (i + 1) + ' de ' + lista.length + '…'; if(i < lista.length - 1) x.semAbrir = true; if(fotoId) x.fotoId = fotoId; else x.foto = r.fotoB64; return lancarPesq(x).then(function(d){ ultimo = d; fotoId = d.lancado && d.lancado.fotoId || fotoId; }); }); }, Promise.resolve())
       .then(function(){ receber(ultimo); var m = $('pqMsgLanc'); if(m) m.innerHTML = '<div class="pqAlerta" style="background:#e8f5ec;border-color:#b9dcc6;color:var(--verde)">✓ ' + lista.length + ' resultado(s) da foto gravado(s). Estão na planilha abaixo.</div>'; })
-      .catch(function(x){ bt.disabled = false; msg.innerHTML = '<span class="pqFora">' + esc(x.message) + (ultimo ? ' (os anteriores já foram gravados)' : '') + '</span>'; if(ultimo) receber(ultimo); });
+      .catch(function(x){ bt.disabled = false; msg.innerHTML = '<span class="pqFora">' + esc(x.message) + (ultimo ? ' (os anteriores já foram gravados)' : '') + '</span>'; if(ultimo) api('pesqAbrir', {}).then(function(d){ receber(d); erroGeral(x.message + ' Os resultados anteriores da foto já foram gravados.'); }).catch(function(){}); });
   };
 }
 function csvTexto(p){
@@ -837,5 +837,5 @@ carregar();
 </script>
 <script src="cabecalho.js?v=11"></script>
 <script src="avisos.js?v=13"></script>
-<script src="ajudar.js?v=19"></script>
+<script src="ajudar.js?v=20"></script>
 </body></html>

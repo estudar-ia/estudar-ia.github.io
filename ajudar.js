@@ -133,7 +133,7 @@
   }
   function carregar() {
     var l = $('ajLista'); if (l && !S.conv) l.innerHTML = '<p class="aj-pensando">Carregando a conversa…</p>';
-    chamar('ajudaAbrir', {}).then(function (r) { S.conv = r.conversa || []; S.implantadas = r.implantadas || []; S.admin = !!r.admin; if (!S.admin && S.modo !== 'avisos' && S.modo !== 'feito') S.modo = 'perguntar'; desenhar(); if (S.admin && S.retomar) { var rt = S.retomar; S.retomar = ''; abrirProj(rt); } })
+    chamar('ajudaAbrir', {}).then(function (r) { S.conv = r.conversa || []; S.implantadas = r.implantadas || []; S.admin = !!r.admin; S.area = !!r.area && /^pesquisa/.test(pagina().pagina); if (!S.admin && !S.area && S.modo !== 'avisos' && S.modo !== 'feito') S.modo = 'perguntar'; desenhar(); if ((S.admin || S.area) && S.retomar) { var rt = S.retomar; S.retomar = ''; abrirProj(rt); } })
       .catch(function (e) { S.conv = []; desenhar(); erro(e.message); });
   }
   function desenhar() {
@@ -638,6 +638,7 @@
   function rolar() { var l = $('ajLista'); l.scrollTop = l.scrollHeight; }
   function htmlProj() {
     var p = S.proj, h = '';
+    if (!p && !S.falando && S.area) return '<div class="aj-intro"><b>O que você precisa em Pesquisa e Projetos?</b><br>Escreva do seu jeito. Se já existir, eu ensino a usar. Se não existir, mostro a ideia; quando você aprovar, o <b>Claude programa</b>, testa e publica.<br><span class="aj-cinza">Vale só para esta página (Pesquisa e DNP). A programação costuma levar de 10 a 30 minutos, então dá para pedir no começo da aula. Fica igual para todos os grupos e dá para desfazer.</span></div>' + avisoHtml();
     if (!p && !S.falando && !S.admin) return '<div class="aj-intro"><b>Tem uma ideia para melhorar a plataforma?</b><br>Conte aqui. O assistente (Gemini) ajuda a deixar a ideia clara e diz se já existe algo parecido. Quando estiver bom, clique em <b>📨 Enviar ao administrador</b>: ele decide se ela vai ser programada, e você recebe um aviso.</div>' + avisoHtml();
     if (!p && !S.falando) return '<div class="aj-intro"><b>Aqui você fala com o Claude, o programador da plataforma.</b><br>Conte a ideia. Ele responde com a proposta, vocês combinam os detalhes e, quando estiver bom, você clica em <b>✅ Implementar</b>: ele programa, testa e publica.' +
       '<br><span class="aj-cinza">Cada resposta leva de meio minuto a alguns minutos e usa a franquia da sua assinatura do Claude.</span></div>' + avisoHtml();
@@ -656,7 +657,14 @@
   function htmlEtapa(p) {
     var ult = (p.mensagens || [])[p.mensagens.length - 1] || {}, r = p.resumo;
     if (p.deColega) return p.etapa === 'enviada' ? '<div class="aj-cartao"><b>' + esc((r && r.titulo) || p.titulo) + '</b><br>' + md((r && r.texto) || '') + '<div class="aj-bts">' + bx('aceitar', '🛠 Levar ao Claude') + bx('recusar', 'Não agora', 'aj-b2') + '</div></div>' : '<div class="aj-cartao">' + esc(ETAPAS[p.etapa] || p.etapa) + '</div>';
-    if (!S.admin) {   // colega: conversa com o Gemini e envia; não programa
+    if (p.area && !S.admin && p.etapa === 'conversa') {   // professora da área: já existe → aprende a usar; não existe → aprova a ideia
+      if (ult.papel !== 'ia') return '<div class="aj-bts">' + bx('buscar', 'Buscar a resposta') + '</div>';
+      if (r && r.n === p.mensagens.length) return '<div class="aj-cartao"><b>💡 A ideia:</b><br><b>' + esc(r.titulo) + '</b><br>' + md(r.texto) +
+        (r.delicado ? '<div class="aj-teste" style="margin-top:8px">🔒 Fala de algo delicado ("' + esc(r.delicado) + '"): o Claude programa, mas só vai ao ar com o OK do administrador.</div>' : '<br><span class="aj-cinza">Para mudar algo, escreva abaixo antes de aprovar.</span>') +
+        '<div class="aj-bts">' + bx('autorizar', '✓ Aprovar e programar') + bx('tirar', 'Desistir', 'aj-b2') + '</div></div>';
+      return ult.jaExiste ? '<div class="aj-bts">' + bx('resolvido', '✓ Era isso') + bx('criar', 'Não é isso: quero criar', 'aj-b2') + '</div>' : '';
+    }
+    if (!S.admin && !(p.area && p.etapa !== 'ideia')) {   // colega: conversa com o Gemini e envia; não programa
       if (p.etapa === 'ideia') return '<div class="aj-bts">' + bx('buscar', '💬 Detalhar com o assistente') + bx('enviar', '📨 Enviar ao administrador', 'aj-b2') + bx('tirar', 'Tirar da lista', 'aj-b2') + '</div>';
       if (p.etapa === 'conversa') return ult.papel !== 'ia' ? '<div class="aj-bts">' + bx('buscar', 'Buscar a resposta') + '</div>' : '<div class="aj-bts">' + bx('enviar', '📨 Enviar ao administrador') + bx('tirar', 'Desistir', 'aj-b2') + '</div>';
       var tc = { enviada: '<b>📨 Enviada ao administrador.</b> Você recebe um aviso quando ele decidir.', aceita: '<b>👍 O administrador aceitou.</b> A ideia vai para a programação.', no_ar: '<b>✅ A sua ideia já está no ar.</b> Recarregue a página para ver.', recusada: '<b>✋ Não vai ser programada agora.</b>' + (p.nota ? '<br>Motivo: ' + esc(p.nota) : '') }[p.etapa] || esc(ETAPAS[p.etapa] || p.etapa);
@@ -671,10 +679,10 @@
       return '<div class="aj-bts">' + bx('resumir', '✅ Implementar') + bx('tirar', 'Desistir', 'aj-b2') + '</div>';
     }
     var i = CAMINHO.indexOf(p.etapa === 'aprovar' ? 'publicando' : p.etapa), linha = i === -1 ? '' : '<div class="aj-passos">' + ['Na fila', 'Programando', p.etapa === 'aprovar' ? 'Seu OK' : 'Publicando', 'No ar'].map(function (t, k) { return '<span class="' + (k < i || p.etapa === 'no_ar' ? 'aj-ok' : k === i ? 'aj-ativo' : '') + '">' + (k < i || p.etapa === 'no_ar' ? '✓ ' : '') + t + '</span>'; }).join('') + '</div>';
-    var pr = p.pr ? ' <a class="aj-cinza" href="https://github.com/miguelmeirelles-oss/aula-por-ia-codigo/pull/' + p.pr + '" target="_blank" rel="noopener">ver a mudança (nº ' + p.pr + ')</a>' : '', t = '', b = '';
+    var pr = p.pr && S.admin ? ' <a class="aj-cinza" href="https://github.com/miguelmeirelles-oss/aula-por-ia-codigo/pull/' + p.pr + '" target="_blank" rel="noopener">ver a mudança (nº ' + p.pr + ')</a>' : '', t = '', b = '';
     if (p.etapa === 'fila') { t = 'O Claude foi chamado e começa em instantes. Costuma levar de 10 a 30 minutos. Pode fechar a janela: você recebe uma mensagem quando terminar.'; b = bx('rechamar', 'Chamar de novo', 'aj-b2'); }
     if (p.etapa === 'programando') t = 'O Claude está programando e testando. Pode fechar a janela: você recebe uma mensagem quando terminar.';
-    if (p.etapa === 'aprovar') { t = '<b>Está pronto e espera o seu OK.</b>' + (p.nota ? '<br>' + md(p.nota) : ''); b = bx('publicar', '✅ Publicar agora'); }
+    if (p.etapa === 'aprovar') { t = '<b>Está pronto e espera o seu OK.</b>' + (p.nota ? '<br>' + md(p.nota) : ''); b = bx('publicar', '✅ Publicar agora'); if (p.area && !S.admin) { t = '<b>Está pronto, mas espera o OK do administrador</b>, porque passa do que pode ir ao ar sozinho. Ele já foi avisado.' + (p.nota ? '<br>' + md(p.nota) : ''); b = ''; } }
     if (p.etapa === 'publicando') t = 'Os testes finais estão rodando e a mudança vai ao ar em uns 2 minutos.';
     if (p.etapa === 'no_ar') { t = '<b>Já está no ar.</b> Recarregue a página para ver.' + (p.nota ? '<br>' + md(p.nota) : ''); b = bx('desfazer', '↩ Desfazer esta mudança', 'aj-b2') + bx('tirar', 'Tirar da lista', 'aj-b2'); }
     if (p.etapa === 'falhou') t = '<b>Não deu para programar.</b>' + (p.nota ? '<br>' + md(p.nota) : '') + '<br>Responda abaixo para ajustar o pedido e tentar de novo.';
@@ -722,6 +730,9 @@
     var p = S.proj, faz = function (acao, espera) { S.pensando = espera; S.avisoProj = ''; desenhar(); return chamar(acao, { id: p.id }).then(function (x) { S.pensando = ''; receber(x); }).catch(function (e) { S.pensando = ''; avisar(e.message); }); };
     if (a === 'nova') { S.proj = null; clearTimeout(relogio); guardarProj(); avisar(''); $('ajTexto').focus(); return; }
     if (a === 'buscar') return falar('');
+    if (a === 'criar') return falar('Não é isso. Quero criar uma função nova para o que eu pedi.');
+    if (a === 'resolvido') { chamar('projetoArquivar', { id: p.id }).then(function (l) { S.projs = l; }).catch(function () {}); S.proj = null; guardarProj(); return avisar('Combinado. Precisando de outra coisa, é só escrever abaixo.', true); }
+    if (a === 'autorizar' && p.area && !S.admin && $('ajTexto').value.trim()) return avisar('Você escreveu uma mensagem que ainda não foi enviada. Envie ou apague antes de aprovar.');
     if (a === 'resumir') { if ($('ajTexto').value.trim()) return avisar('Você escreveu uma mensagem que ainda não foi enviada. Envie ou apague antes de implementar.'); return faz('projetoResumir', 'Escrevendo o que será programado…'); }
     if (a === 'voltar') { p.resumo = null; desenhar(); return; }
     if (a === 'autorizar') return faz('projetoImplementar', 'Chamando o Claude para programar…');
