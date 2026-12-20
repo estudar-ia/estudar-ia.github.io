@@ -92,7 +92,7 @@
 <script src="dnp-ferramentas.js?v=6"></script>
 <script src="quadro.js?v=3"></script>
 <script src="gravar-entrevista.js?v=5"></script>
-<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=8"><\/script>');</script>
+<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=9"><\/script>');</script>
 <script>
 var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
 function tokenSalvo(){
@@ -664,15 +664,20 @@ function ligarGerais(){
     api('pesqConfirmarMembro', {projetoId: x[0], email: x[1]}).then(function(){ return api('pesqAbrir'); }).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
 }
 // medida repetida: pergunta antes de guardar
+// a planilha do Drive é refeita logo depois, à parte (a tela não espera); vários lançamentos seguidos viram uma atualização só
+function planilhaDepois(id){ clearTimeout(S.tPlan); S.tPlan = setTimeout(function(){ api('pesqPlanilha', {projetoId: id}).catch(function(){}); }, 1500); }
 function lancarPesq(x){
+  return lancarPesq1(x).then(function(d){ planilhaDepois(x.projetoId); return d; });
+}
+function lancarPesq1(x){
   return api('pesqLancar', x).catch(function(e){
     if(e.message.indexOf('JA_TEM: ') !== 0) throw e; var t = e.message.slice(8);
     if(!confirm(t + '\n\nGuardar também esta como outra medição? (As repetições das duas entram juntas na média do gráfico.)\n\nPara trocar o valor antigo, clique em Cancelar e use “corrigir” na planilha.')) throw new Error('Não gravei: ' + t);
     return api('pesqLancar', Object.assign({}, x, {repetir: true})); });
 }
 function ligarProjeto(){
-  document.querySelectorAll('[data-descartar]').forEach(function(b){ b.onclick = function(){ var m = prompt('Por que este resultado não vale? (ex.: lançado duas vezes; pHmetro descalibrado)\nEle sai das contas, mas fica guardado e dá para voltar.'); if(m === null) return; b.disabled = true; api('pesqDescartar', {projetoId: S.atual, id: b.getAttribute('data-descartar'), motivo: m}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
-  document.querySelectorAll('[data-voltares]').forEach(function(b){ b.onclick = function(){ b.disabled = true; api('pesqDescartar', {projetoId: S.atual, id: b.getAttribute('data-voltares'), voltar: true}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
+  document.querySelectorAll('[data-descartar]').forEach(function(b){ b.onclick = function(){ var m = prompt('Por que este resultado não vale? (ex.: lançado duas vezes; pHmetro descalibrado)\nEle sai das contas, mas fica guardado e dá para voltar.'); if(m === null) return; b.disabled = true; api('pesqDescartar', {projetoId: S.atual, id: b.getAttribute('data-descartar'), motivo: m}).then(function(d){ receber(d); planilhaDepois(S.atual); }).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
+  document.querySelectorAll('[data-voltares]').forEach(function(b){ b.onclick = function(){ b.disabled = true; api('pesqDescartar', {projetoId: S.atual, id: b.getAttribute('data-voltares'), voltar: true}).then(function(d){ receber(d); planilhaDepois(S.atual); }).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
   document.querySelectorAll('[data-proj]').forEach(function(b){ b.onclick = function(){ S.atual = b.getAttribute('data-proj'); S.corrigindo = ''; desenhar(); }; });
   var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
   var gi = $('pqGrafIA'); if(gi) gi.onclick = function(){ var t = $('pqGrafPed').value.trim(), p = projAtual(); if(!t) return; gi.disabled = true; $('pqGrafMsg').textContent = 'montando…';
@@ -763,11 +768,10 @@ function mostrarConfFoto(p, r){
       if(!g('an')) erro = 'Escolha a análise de cada linha.'; else if(reps.some(function(v){ return !isFinite(Number(v.replace(',', '.'))); })) erro = 'Corrija os valores com "?" ou que não são números.';
       lista.push({projetoId: p.id, analise: g('an'), tratamento: g('tr'), lote: g('lo'), dataAnalise: data, dia: '', reps: reps, obs: 'lido de foto do caderno'}); });
     if(erro){ msg.innerHTML = '<span class="pqFora">' + esc(erro) + '</span>'; return; }
-    bt.disabled = true; msg.textContent = 'Gravando…'; var ultimo = null;
-    var fotoId = '';
-    lista.reduce(function(pr, x, i){ return pr.then(function(){ msg.textContent = 'Gravando ' + (i + 1) + ' de ' + lista.length + '…'; if(i < lista.length - 1) x.semAbrir = true; if(fotoId) x.fotoId = fotoId; else x.foto = r.fotoB64; return lancarPesq(x).then(function(d){ ultimo = d; fotoId = d.lancado && d.lancado.fotoId || fotoId; }); }); }, Promise.resolve())
-      .then(function(){ receber(ultimo); var m = $('pqMsgLanc'); if(m) m.innerHTML = '<div class="pqAlerta" style="background:#e8f5ec;border-color:#b9dcc6;color:var(--verde)">✓ ' + lista.length + ' resultado(s) da foto gravado(s). Estão na planilha abaixo.</div>'; })
-      .catch(function(x){ bt.disabled = false; msg.innerHTML = '<span class="pqFora">' + esc(x.message) + (ultimo ? ' (os anteriores já foram gravados)' : '') + '</span>'; if(ultimo) api('pesqAbrir', {}).then(function(d){ receber(d); erroGeral(x.message + ' Os resultados anteriores da foto já foram gravados.'); }).catch(function(){}); });
+    bt.disabled = true; msg.textContent = 'Gravando ' + (lista.length > 1 ? 'os ' + lista.length + ' resultados…' : 'o resultado…');
+    lancarPesq({projetoId: p.id, lista: lista, foto: r.fotoB64})   // uma chamada só para todos (se uma linha tiver problema, nada é gravado)
+      .then(function(d){ receber(d); var m = $('pqMsgLanc'); if(m) m.innerHTML = '<div class="pqAlerta" style="background:#e8f5ec;border-color:#b9dcc6;color:var(--verde)">✓ ' + lista.length + ' resultado(s) da foto gravado(s). Estão na planilha abaixo.</div>'; })
+      .catch(function(x){ bt.disabled = false; msg.innerHTML = '<span class="pqFora">' + esc(x.message) + ' Nada foi gravado.</span>'; });
   };
 }
 function csvTexto(p){
