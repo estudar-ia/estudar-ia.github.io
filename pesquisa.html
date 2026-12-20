@@ -141,12 +141,31 @@ function diaCalc(loteNome, dataIso){
   var a = l.data.split('-').map(Number), b = dataIso.split('-').map(Number);
   return Math.round((Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86400000);
 }
+// botão "🧠 IA forte" (o mesmo das Aulas, Provas e Progressão): só para quem tem o Claude liberado; a troca vale para o site todo
+function chipIAForte(){
+  api('claudeConfig').then(function(c){
+    if(!c || !c.permitido || $('chipIAForte')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'chipIAForte'; b.className = 'mini secundario'; b.style.marginTop = '10px';
+    document.querySelector('.cabecalho').appendChild(b);
+    var pintar = function(x){
+      c = x; b.disabled = false; var so = x.usarClaude !== x.usarGemini;
+      b.innerHTML = '🧠 IA forte: <b>' + (x.preferir === 'claude' ? 'Claude' : 'Gemini') + '</b>' + (so ? ' (só este)' : ' ⇄');
+      b.title = so ? 'Só uma IA está ligada. Para poder trocar, ligue as duas em Aula por IA → Configurações → Claude nas funções fortes.' : 'Chat, quadro, leitura de fotos e relatório usam primeiro esta IA (se falhar, a outra). O Claude costuma demorar mais. Clique para trocar; vale para o site todo.';
+    };
+    b.onclick = function(){
+      if(c.usarClaude !== c.usarGemini){ alert(b.title); return; }
+      b.disabled = true; b.textContent = 'trocando…';
+      api('salvarClaudeConfig', {dados: {preferir: c.preferir === 'claude' ? 'gemini' : 'claude'}}).then(pintar).catch(function(e){ pintar(c); erroGeral(e.message); });
+    };
+    pintar(c);
+  }).catch(function(){});
+}
 function carregar(){
   if(!token){ irParaLogin(); return; }
   api('pesqAbrir').then(function(d){ receber(d); }).catch(function(e){ erroGeral(e.message); $('corpo').innerHTML = ''; });
 }
 function receber(d){
-  S.d = d;
+  S.d = d; if(d.professor && !S.viuChip){ S.viuChip = true; chipIAForte(); }
   if(!S.viuNovo){ S.viuNovo = true; if(/[?&]novo=DNP\b/.test(location.search)){ novoProjeto('DNP'); return; } }
   if(!projAtual()){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1]; var abertos = d.projetos.filter(function(p){ return !p.enc || p.enc.estado !== 'encerrado'; }); S.atual = q && d.projetos.some(function(p){ return p.id === q; }) ? q : (abertos[0] || d.projetos[0] || {}).id || ''; }
   desenhar();
