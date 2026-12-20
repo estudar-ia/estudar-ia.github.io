@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>🔬 Pesquisa — Aula por IA</title>
+<title>🔬 Pesquisa e Projetos — Aula por IA</title>
 <style>
   /* 🔬 Pesquisa (16/12/2026): o visual do Aula por IA, com o verde no lugar do azul (marca que é outra função) */
   :root{--menu:#0B6B3A;--azul:#14884B;--titulo:#128045;--navy:#0B3A24;--bloco:#EDF5EF;--ambar:#F5C518;--cinza:#566B5E;--linha:#D3E2D8;
@@ -80,7 +80,7 @@
 <div class="wrap">
   <div class="cabecalho">
     <div class="topoFlex">
-      <div><h1>🔬 Pesquisa</h1><p>Projetos de iniciação científica, extensão, TCC e novos produtos: a equipe lança os resultados e a plataforma organiza a planilha, as contas e o histórico.</p></div>
+      <div><h1>🔬 Pesquisa e Projetos</h1><p>Projetos de iniciação científica, extensão, TCC e novos produtos: a equipe lança os resultados e a plataforma organiza a planilha, as contas e o histórico.</p></div>
       <div id="cabUnico"></div>
     </div>
   </div>
@@ -88,10 +88,10 @@
   <div id="corpo"><div class="caixa"><p>Carregando…</p></div></div>
 </div>
 <script src="dnp.js?v=6"></script>
-<script src="dnp-ferramentas.js?v=2"></script>
+<script src="dnp-ferramentas.js?v=3"></script>
 <script src="quadro.js?v=3"></script>
 <script src="gravar-entrevista.js?v=5"></script>
-<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=2"><\/script>');</script>
+<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=3"><\/script>');</script>
 <script>
 var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
 function tokenSalvo(){
@@ -231,7 +231,7 @@ function desenhar(){
   if(aba === 'quadro' && $('qdrRaiz')){ var qm = S.modeloQuadro; S.modeloQuadro = ''; Quadro.montar($('qdrRaiz'), {projetoId: p.id, modelo: qm, sugeridos: ehDnp ? DNP.QUADROS[dd.dnp.etapa] : []}); }
   var irQuadro = function(m){ S.modeloQuadro = m; S.aba = 'quadro'; desenhar(); }, irChat = function(t){ S.aba = 'chat'; desenhar(); var c = $('pqChatTxt'); if(c){ c.value = t; c.focus(); } };
   if(aba === 'ent' && $('etvRaiz')) EntrevistaCampo.montar($('etvRaiz'), {projetoId: p.id, dnp: !!ehDnp, quadro: irQuadro, chat: irChat});
-  if(aba === 'dnp' && $('dnxRaiz')) DNPX.montar($('dnxRaiz'), {projetoId: p.id, ferramenta: S.ferrQual, titulo: dd.titulo, passos: dd.dnp.passos, nutricional: fNut && fNut[1], chat: irChat, voltar: function(){ S.ferr = ''; desenhar(); var t = $('dnpTrilha'); if(t) t.scrollIntoView({block: 'start'}); }});
+  if(aba === 'dnp' && $('dnxRaiz')) DNPX.montar($('dnxRaiz'), {projetoId: p.id, ferramenta: S.ferrQual, titulo: dd.titulo, passos: dd.dnp.passos, nutricional: fNut && fNut[1], chat: irChat, abrir: function(k){ S.ferrQual = k; S.ferr = p.id + ':' + k; desenhar(); $('dnxRaiz').scrollIntoView({block: 'start'}); }, voltar: function(){ S.ferr = ''; desenhar(); var t = $('dnpTrilha'); if(t) t.scrollIntoView({block: 'start'}); }});
   else if(aba === 'dnp') DNP.ligarTrilha(p, d.dnpEtapas, {receber: receber, ferramenta: function(k){ S.ferrQual = k; S.ferr = p.id + ':' + k; desenhar(); $('dnxRaiz').scrollIntoView({block: 'start'}); }, quadro: irQuadro, entrevistas: function(){ S.aba = 'ent'; desenhar(); $('etvRaiz').scrollIntoView({block: 'start'}); }, resultados: function(){ S.verRes = p.id; S.aba = 'res'; desenhar(); },
     chat: irChat});
 }
@@ -486,13 +486,14 @@ function ligarInsights(){
 /* 📄 Relatório (Visão geral): tabelas calculadas pela plataforma + texto da IA forte. Depois dele, pergunta se o projeto foi concluído (Encerrar). */
 function htmlRelatorio(p){
   var R = S.rel && S.rel[p.id];
-  return '<h4>📄 Relatório do projeto</h4><p class="aviso">Introdução, metodologia, tabelas (média ± desvio padrão, CV), discussão e conclusão. As tabelas são calculadas pela plataforma; o texto é da IA (revise). Serve para o relatório final, a SEPEX ou para levar a outra IA.</p>' +
+  return '<h4>📄 Relatório do projeto</h4><p class="aviso">Introdução, metodologia, tabelas (média ± desvio padrão, CV), discussão e conclusão. As tabelas são calculadas pela plataforma; o texto é da IA (revise).</p>' +
     (R ? '<textarea id="pqRelTxt" rows="14" style="width:100%">' + esc(R) + '</textarea><div class="pqBts"><button class="mini" id="pqRelCopiar">📋 Copiar</button><button class="mini secundario" id="pqRelBaixar">⬇ Baixar (Word)</button></div>' +
       (p.enc && p.enc.estado === 'aberto' ? '<div class="pqProp">O projeto foi concluído? <button class="mini secundario" id="pqRelEnc">🏁 Encerrar o projeto</button> <span class="aviso">(só tira da lista em execução; dá para reabrir)</span></div>' : '')
-      : '<div class="pqBts"><button class="secundario" id="pqRelGerar">📄 Gerar o relatório</button><span class="aviso" id="pqRelMsg"></span></div>');
+      : '<div class="pqBts"><button class="secundario" id="pqRelGerar">📄 Gerar o relatório</button><span class="aviso" id="pqRelMsg"></span></div>') + '<div id="pqExterna"></div>';
 }
 function ligarRelatorio(){
   var p = projAtual(); if(!p) return; S.rel = S.rel || {};
+  if($('pqExterna')) DNPX.externa($('pqExterna'), p.id, ['relatorio', 'apresentacao']);
   var g = $('pqRelGerar'); if(g) g.onclick = function(){ g.disabled = true; $('pqRelMsg').textContent = 'escrevendo (pode levar 1 minuto)…';
     api('pesqRelatorio', {projetoId: p.id}).then(function(r){ S.rel[p.id] = r.texto; if(r.reserva) erroGeral('Usando a chave da plataforma (IA leve). Com a sua chave do Gemini o relatório sai pela IA forte.'); return api('pesqAbrir'); }).then(receber)
       .catch(function(e){ g.disabled = false; $('pqRelMsg').textContent = ''; erroGeral(e.message); }); };
@@ -804,7 +805,7 @@ document.addEventListener('click', function(e){
 });
 carregar();
 </script>
-<script src="cabecalho.js?v=10"></script>
+<script src="cabecalho.js?v=11"></script>
 <script src="avisos.js?v=13"></script>
 <script src="ajudar.js?v=19"></script>
 </body></html>

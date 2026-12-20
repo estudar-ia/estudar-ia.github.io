@@ -838,11 +838,11 @@ function iniciar(){
 /* ---- "Mais funções" (28/11/2026): lista que abre no cabeçalho, com as outras partes da plataforma ---- */
 function menuMaisHTML(prof){
   var it = prof ? [
-    ['provas.html', '📝 Prova por IA'], ['pesquisa.html', '🔬 Pesquisa'], ['progressao.html', '📊 Progressão / PT'], ['index.html', '🎙️ Estudar com IA (Avaliador)'],
+    ['provas.html', '📝 Prova por IA'], ['pesquisa.html', '🔬 Pesquisa e Projetos'], ['progressao.html', '📊 Progressão / PT'], ['index.html', '🎙️ Estudar com IA (Avaliador)'],
     ['#diario', '📋 Preencher o diário automaticamente'], ['curriculo.html', '📄 Currículo e certificados']
   ] : [
     ['curriculo.html', '📎 Carregar certificados'], ['index.html', '🎙️ Estudar com IA (Avaliador)'], ['extensao.html', '⏱️ Carga horária de extensão'], ['entrevista.html', '💼 Treino de entrevista'],
-    ['curriculo.html', '📄 Currículo (empresa e Lattes)'], ['pesquisa.html', '🔬 Pesquisa']
+    ['curriculo.html', '📄 Currículo (empresa e Lattes)'], ['pesquisa.html', '🔬 Pesquisa e Projetos']
   ];
   return '<details class="maisFuncoes" id="maisFuncoes"><summary>☰ Mais funções</summary><div class="maisLista">' + it.map(function(x){
     return x[0] ? '<a href="' + x[0] + '"' + (x[0] === '#diario' ? ' id="linkDiarioAuto"' : x[0] === '#certificados' ? ' data-cert="1"' : '') + '>' + x[1] + '</a>' : '<span class="emBreve">' + x[1] + '</span>';
@@ -7044,7 +7044,7 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="figuras.js?v=2"></script>
-<script src="cabecalho.js?v=10"></script>
+<script src="cabecalho.js?v=11"></script>
 <script src="ajuda.js?v=8"></script>
 <script src="avisos.js?v=13"></script>
 <script src="fazer-turmas.js?v=3"></script>
