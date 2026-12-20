@@ -35,20 +35,21 @@ var Quadro = (function(){
       '@media(max-width:760px){.qdrConversa{max-height:300px}}';
     document.head.appendChild(s);
   }
+  function fb(){ return window.EXEMPLO ? EXEMPLO.firebase : window.firebase; }   // no projeto de exemplo os post-its ficam só no navegador
   function carrega(src){ return new Promise(function(ok, ruim){ var s = document.createElement('script'); s.src = SDK + src; s.onload = ok; s.onerror = function(){ ruim(new Error('Não deu para carregar o quadro. Verifique a internet e tente de novo.')); }; document.head.appendChild(s); }); }
   function sdk(){
-    var p = window.firebase && firebase.initializeApp ? Promise.resolve() : carrega('firebase-app-compat.js');
-    return p.then(function(){ return firebase.auth ? 0 : carrega('firebase-auth-compat.js'); }).then(function(){ return firebase.firestore ? 0 : carrega('firebase-firestore-compat.js'); });
+    var p = fb() && fb().initializeApp ? Promise.resolve() : carrega('firebase-app-compat.js');
+    return p.then(function(){ return fb().auth ? 0 : carrega('firebase-auth-compat.js'); }).then(function(){ return fb().firestore ? 0 : carrega('firebase-firestore-compat.js'); });
   }
   function conectar(pid){
     if(C && C.pid === pid && C.ate - Date.now() > 600000) return Promise.resolve();
     return Promise.all([api('pesqQuadro', {projetoId: pid}), sdk()]).then(function(r){
-      var c = r[0], ap = firebase.apps.filter(function(a){ return a.name === 'quadro'; })[0] || firebase.initializeApp(c.config, 'quadro'), au = ap.auth();
-      return au.setPersistence(firebase.auth.Auth.Persistence.NONE).then(function(){ return au.signInWithCustomToken(c.entrada); }).then(function(){ C = {pid: pid, db: ap.firestore(), uid: c.uid, nome: c.nome, ate: c.ate}; });
+      var c = r[0], ap = fb().apps.filter(function(a){ return a.name === 'quadro'; })[0] || fb().initializeApp(c.config, 'quadro'), au = ap.auth();
+      return au.setPersistence(fb().auth.Auth.Persistence.NONE).then(function(){ return au.signInWithCustomToken(c.entrada); }).then(function(){ C = {pid: pid, db: ap.firestore(), uid: c.uid, nome: c.nome, ate: c.ate}; });
     });
   }
   function col(n){ return C.db.collection('quadros').doc(C.pid).collection(n); }
-  function assina(o){ o.uid = C.uid; o.nome = C.nome; o.em = firebase.firestore.FieldValue.serverTimestamp(); return o; }
+  function assina(o){ o.uid = C.uid; o.nome = C.nome; o.em = fb().firestore.FieldValue.serverTimestamp(); return o; }
   function msgErro(e){ var t = String(e && (e.code || e.message) || e); return /permission|unauth/i.test(t) ? 'A sua entrada no quadro venceu. Recarregue a página.' : /exhausted|quota/i.test(t) ? 'O quadro chegou ao limite gratuito de hoje. Volta a funcionar amanhã; nada se perdeu.' : /unavailable|network/i.test(t) ? 'Sem conexão. O que você fez será enviado quando a internet voltar.' : String(e && e.message || e); }
   function falha(e){ var m = $q('#qdrMsg'); if(m) m.textContent = msgErro(e); }
   function limpaErro(){ var m = $q('#qdrMsg'); if(m) m.textContent = ''; }

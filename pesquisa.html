@@ -86,10 +86,11 @@
   <div id="erroGeral" class="erro oculto"></div>
   <div id="corpo"><div class="caixa"><p>Carregando…</p></div></div>
 </div>
-<script src="dnp.js?v=4"></script>
+<script src="dnp.js?v=5"></script>
 <script src="dnp-ferramentas.js?v=2"></script>
-<script src="quadro.js?v=2"></script>
-<script src="gravar-entrevista.js?v=4"></script>
+<script src="quadro.js?v=3"></script>
+<script src="gravar-entrevista.js?v=5"></script>
+<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=1"><\/script>');</script>
 <script>
 var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
 function tokenSalvo(){
@@ -107,6 +108,7 @@ var token = tokenSalvo();
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function irParaLogin(){
+  if(window.EXEMPLO) return;
   if(EntrevistaCampo.gravando()) return;   // trocar de página cortaria a gravação; o áudio fica no aparelho e é enviado depois do login
   var agora = Date.now(), ult = 0;
   try{ ult = Number(sessionStorage.getItem('ip_redir') || 0); }catch(e){}
@@ -114,6 +116,7 @@ function irParaLogin(){
   $('corpo').innerHTML = '<div class="caixa"><p>Entre na sua conta para usar a Pesquisa. <a class="link" href="index.html?voltar=pesquisa">Entrar</a></p></div>';
 }
 function api(acao, dados, tentativa){
+  if(window.EXEMPLO) return EXEMPLO.api(acao, dados);   // projetos de exemplo: nada vai para o servidor
   tentativa = tentativa || 0; dados = dados || {}; dados.token = token;
   return fetch(BACKEND_AULAS, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: dados})})
     .then(function(r){ if(!r.ok) throw new Error('O servidor respondeu ' + r.status + '.'); return r.json(); })
@@ -164,7 +167,7 @@ function chipIAForte(){
   }).catch(function(){});
 }
 function carregar(){
-  if(!token){ irParaLogin(); return; }
+  if(!token && !window.EXEMPLO){ irParaLogin(); return; }
   api('pesqAbrir').then(function(d){ receber(d); }).catch(function(e){ erroGeral(e.message); $('corpo').innerHTML = ''; });
 }
 function receber(d){
@@ -175,6 +178,7 @@ function receber(d){
 }
 
 /* ---------- desenho ---------- */
+function linkExemplo(){ return window.EXEMPLO ? '' : '<p style="margin:10px 0 0"><a class="link" href="pesquisa.html?exemplo=1" target="_blank" rel="noopener">📘 Ver projetos de exemplo prontos</a></p>'; }
 function desenhar(){
   erroGeral(''); Quadro.parar();
   var d = S.d, h = '';
@@ -183,7 +187,7 @@ function desenhar(){
   if(S.editando){ $('corpo').innerHTML = h + htmlEditor(); ligarEditor(); ligarGerais(); return; }
   if(!d.projetos.length){
     $('corpo').innerHTML = h + '<div class="caixa"><h2>Comece um projeto</h2><p>Cadastre um projeto de iniciação científica, extensão ou TCC. Todos da equipe veem e editam tudo: a planilha de resultados, as médias e o desvio padrão, e o diário com quem fez o quê.</p>' +
-      '<p class="aviso">Ninguém da equipe tem conta ainda? Pode colocar só o nome: aparece "sem conta" até a pessoa entrar na plataforma.</p><button id="pqNovo">+ Novo projeto</button></div>';
+      '<p class="aviso">Ninguém da equipe tem conta ainda? Pode colocar só o nome: aparece "sem conta" até a pessoa entrar na plataforma.</p><button id="pqNovo">+ Novo projeto</button>' + linkExemplo() + '</div>';
     ligarGerais(); return;
   }
   var p = projAtual(), dd = p.dados;
@@ -191,9 +195,9 @@ function desenhar(){
   var botaoProj = function(x){
     return '<button class="pqProj' + (x.id === S.atual ? ' pqOn' : '') + (x.dados.tipo === 'DNP' ? ' dnpMarca' : '') + '" data-proj="' + esc(x.id) + '"><b>' + esc(x.dados.titulo) + '</b><span class="pqTag">' + esc(x.dados.tipo) + '</span> <span class="aviso">· ' + x.dados.equipe.length + ' pessoa(s)</span></button>'; };
   var lista = '<div class="pqLista"><div class="caixa"><h2>Em execução</h2>' + (ativos.length ? ativos.map(botaoProj).join('') : '<p class="aviso">Nenhum projeto em execução.</p>') +
-    '<button id="pqNovo" style="width:100%;margin-top:6px">+ Novo projeto</button>' +
+    '<button id="pqNovo" style="width:100%;margin-top:6px">+ Novo projeto</button>' + linkExemplo() +
     (fechados.length ? '<details style="margin-top:10px"' + (encerrado(p) ? ' open' : '') + '><summary class="aviso">🏁 Projetos encerrados (' + fechados.length + ')</summary>' + fechados.map(botaoProj).join('') + '</details>' : '') + '</div></div>';
-  var sel = '<div class="pqSelProj"><label class="rot">Projeto</label><select id="pqSelProj">' + d.projetos.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.atual ? ' selected' : '') + '>' + esc(x.dados.titulo) + ' (' + esc(x.dados.tipo) + ')</option>'; }).join('') + '<option value="__novo">+ Novo projeto</option></select></div>';
+  var sel = '<div class="pqSelProj"><label class="rot">Projeto</label><select id="pqSelProj">' + d.projetos.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.atual ? ' selected' : '') + '>' + esc(x.dados.titulo) + ' (' + esc(x.dados.tipo) + ')</option>'; }).join('') + '<option value="__novo">+ Novo projeto</option></select>' + linkExemplo() + '</div>';
   sel = sel.replace(/<option value="([^"]+)"( selected)?>/g, function(m, id, s){ var x = d.projetos.filter(function(y){ return y.id === id; })[0]; return x && encerrado(x) ? '<option value="' + id + '"' + (s || '') + '>🏁 ' : m; });
   var en = p.enc || {estado: 'aberto'};
   var faixaEnc = en.estado === 'confirmar' ? '<div class="caixa" style="border-color:#B26A00"><p><b>' + esc(en.porNome) + ' encerrou o projeto</b> em ' + esc(en.em) + '. Procede?</p><p class="aviso">Encerrar só tira o projeto da lista "em execução"; nada é apagado e dá para reabrir depois.</p><div class="pqBts"><button id="pqEncSim">Sim, encerrar</button><button class="secundario" id="pqEncNao">Não, reabrir para todos</button></div></div>'
@@ -216,9 +220,10 @@ function desenhar(){
   if(d.professor) h += htmlOrientandos(d);
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + htmlCertIC(p) + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
-  if(aba === 'quadro'){ var qm = S.modeloQuadro; S.modeloQuadro = ''; Quadro.montar($('qdrRaiz'), {projetoId: p.id, modelo: qm, sugeridos: ehDnp ? DNP.QUADROS[dd.dnp.etapa] : []}); }
+  if(window.EXEMPLO) EXEMPLO.depois(aba);
+  if(aba === 'quadro' && $('qdrRaiz')){ var qm = S.modeloQuadro; S.modeloQuadro = ''; Quadro.montar($('qdrRaiz'), {projetoId: p.id, modelo: qm, sugeridos: ehDnp ? DNP.QUADROS[dd.dnp.etapa] : []}); }
   var irQuadro = function(m){ S.modeloQuadro = m; S.aba = 'quadro'; desenhar(); }, irChat = function(t){ S.aba = 'chat'; desenhar(); var c = $('pqChatTxt'); if(c){ c.value = t; c.focus(); } };
-  if(aba === 'ent') EntrevistaCampo.montar($('etvRaiz'), {projetoId: p.id, dnp: !!ehDnp, quadro: irQuadro, chat: irChat});
+  if(aba === 'ent' && $('etvRaiz')) EntrevistaCampo.montar($('etvRaiz'), {projetoId: p.id, dnp: !!ehDnp, quadro: irQuadro, chat: irChat});
   if(aba === 'dnp' && $('dnxRaiz')) DNPX.montar($('dnxRaiz'), {projetoId: p.id, ferramenta: S.ferrQual, titulo: dd.titulo, passos: dd.dnp.passos, nutricional: fNut && fNut[1], chat: irChat, voltar: function(){ S.ferr = ''; desenhar(); var t = $('dnpTrilha'); if(t) t.scrollIntoView({block: 'start'}); }});
   else if(aba === 'dnp') DNP.ligarTrilha(p, d.dnpEtapas, {receber: receber, ferramenta: function(k){ S.ferrQual = k; S.ferr = p.id + ':' + k; desenhar(); $('dnxRaiz').scrollIntoView({block: 'start'}); }, quadro: irQuadro, entrevistas: function(){ S.aba = 'ent'; desenhar(); $('etvRaiz').scrollIntoView({block: 'start'}); }, resultados: function(){ S.verRes = p.id; S.aba = 'res'; desenhar(); },
     chat: irChat});

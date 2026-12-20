@@ -14,7 +14,7 @@
 </style></head><body><main id="raiz"><p>Carregando…</p></main>
 <script>
 var SERVIDOR = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
-var raiz = document.getElementById('raiz'), codigo = (location.search.match(/[?&]t=([a-f0-9]+)/) || [])[1] || '', R = {c: [], prefere: 0}, ordem = [], C = [];
+var raiz = document.getElementById('raiz'), exemplo = /[?&]t=exemplo\b/.test(location.search), codigo = (location.search.match(/[?&]t=([a-f0-9]{14})\b/) || [])[1] || '', R = {c: [], prefere: 0}, ordem = [], C = [];
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function api(acao, dados){
   return fetch(SERVIDOR, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: dados})}).then(function(r){ return r.json(); }, function(){ throw new Error('Sem internet. Tente de novo.'); })
@@ -42,11 +42,13 @@ function enviar(){
   var b = this, er = document.getElementById('erro'), falta = R.c.some(function(c){ return !c.gostou || !c.compraria; }); er.textContent = '';
   if(falta){ er.textContent = 'Falta responder quanto gostou ou se compraria' + (C.length > 1 ? ' em um dos produtos.' : '.'); return; } if(C.length > 1 && !R.prefere){ er.textContent = 'Diga qual dos dois você escolheria.'; return; }
   if(!document.getElementById('maior').checked){ er.textContent = 'Marque que você tem 18 anos ou mais e concorda.'; return; }
+  if(exemplo){ fim('Obrigado! 💛', 'Este é só um exemplo: a sua resposta não foi guardada. No projeto de verdade, ela entra na conta do grupo na hora.'); return; }
   b.disabled = true; b.textContent = 'Enviando…';
   api('opiniaoResponder', {codigo: codigo, aparelho: aparelho(), maior: true, c: R.c, prefere: R.prefere, idade: document.getElementById('idade').value, comentario: document.getElementById('com').value})
     .then(function(){ fim('Obrigado! 💛', 'A sua opinião foi registrada e vai ajudar a melhorar o produto.'); }).catch(function(e){ if(/já respondeu/.test(e.message)){ fim('Você já respondeu 💛', 'Cada aparelho responde uma vez. Obrigado!'); return; } b.disabled = false; b.textContent = 'Enviar'; er.textContent = e.message; });
 }
-if(!codigo) fim('Link incompleto', 'Aponte a câmera para o QR code de novo.');
+if(exemplo){ C = [{nome: 'Gelato de baru com cacau', descricao: 'Cremoso, sem leite, feito com a castanha do Cerrado. Pote de 120 g.', preco: 9.9}, {nome: 'Picolé crocante de baru', descricao: 'Casquinha de chocolate com pedacinhos de baru torrado. Sem leite.', preco: null}]; R.c = [{}, {}]; ordem = [0, 1]; desenha(); }
+else if(!codigo) fim('Link incompleto', 'Aponte a câmera para o QR code de novo.');
 else api('opiniaoAbrir', {codigo: codigo}).then(function(r){ C = r.cartoes; R.c = C.map(function(){ return {}; }); ordem = C.map(function(x, i){ return i; }); if(ordem.length > 1 && Math.random() < .5) ordem.reverse();   // a ordem muda de pessoa para pessoa, para o primeiro não levar vantagem
   desenha(); }).catch(function(e){ fim('Não deu para abrir', e.message); });
 </script></body></html>

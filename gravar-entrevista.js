@@ -44,7 +44,7 @@ var EntrevistaCampo = (function(){
   }
   function soltaMic(){ if(R.med) try{ R.med.c.close(); }catch(e){} R.med = null; if(R.stream) R.stream.getTracks().forEach(function(t){ t.stop(); }); }
   function comecar(tit){
-    if(R) return;
+    if(R) return; if(window.EXEMPLO){ avisa('No exemplo a gravação fica desligada. No projeto de verdade, ela começa aqui.'); return; }
     if(!window.MediaRecorder || !navigator.mediaDevices){ avisa('Este navegador não grava áudio. Use o Chrome (Android) ou o Safari (iPhone).'); return; }
     var pid = op.projetoId; avisa('Ligando o microfone…');
     microfone().then(function(s){
