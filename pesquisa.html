@@ -92,7 +92,7 @@
 <script src="dnp-ferramentas.js?v=6"></script>
 <script src="quadro.js?v=3"></script>
 <script src="gravar-entrevista.js?v=5"></script>
-<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=9"><\/script>');</script>
+<script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=10"><\/script>');</script>
 <script>
 var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
 function tokenSalvo(){
@@ -572,7 +572,7 @@ function htmlEditor(){
 }
 // lista de nomes já cadastrados (sugestões ao digitar a equipe); busca uma vez só, ao abrir o editor
 function htmlNomesEq(){
-  if(!S.nomesEq){ S.nomesEq = {pessoas: [], docentes: []}; api('pesqNomes').then(function(r){ S.nomesEq = r; var dl = $('pqNomesEq'); if(dl) dl.outerHTML = htmlNomesEq(); }).catch(function(){}); }
+  if(!S.nomesEq){ S.nomesEq = {pessoas: [], docentes: []}; api('pesqNomes').then(function(r){ S.nomesEq = {pessoas: (r && r.pessoas) || [], docentes: (r && r.docentes) || []}; var dl = $('pqNomesEq'); if(dl) dl.outerHTML = htmlNomesEq(); }).catch(function(){}); }
   var vis = {}, op = S.nomesEq.docentes.map(function(n){ return [n, 'docente']; }).concat(S.nomesEq.pessoas.map(function(n){ return [n, '']; }))
     .filter(function(x){ var k = x[0].toLowerCase(); if(vis[k]) return false; vis[k] = 1; return true; });
   return '<datalist id="pqNomesEq">' + op.map(function(x){ return '<option value="' + esc(x[0]) + '"' + (x[1] ? ' label="' + x[1] + '"' : '') + '></option>'; }).join('') + '</datalist>';

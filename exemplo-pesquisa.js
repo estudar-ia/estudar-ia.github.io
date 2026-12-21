@@ -195,7 +195,7 @@ var EXEMPLO = (function(){
     return {roteiro: copia(E.rot), pasta: '', entrevistas: copia(E.ent)};
   }
   var ACOES = {
-    pesqAbrir: abrir, pesqDnpPainel: painel, pesqDnp: mudaPasso, pesqDnpx: ferramenta, pesqEntrev: entrev, claudeConfig: function(){ return {permitido: false}; }, pesqNomes: function(){ return {nomes: []}; },
+    pesqAbrir: abrir, pesqDnpPainel: painel, pesqDnp: mudaPasso, pesqDnpx: ferramenta, pesqEntrev: entrev, claudeConfig: function(){ return {permitido: false}; }, pesqNomes: function(){ return {pessoas: [], docentes: []}; },
     pesqDnpResumo: painel, pesqDnpAval: function(d){ var A = E.aval; if(d.op === 'criar'){ A.notas = []; A.aberto = true; A.liberado = false; } else if(d.op === 'aberto') A.aberto = d.valor; else { A.liberado = d.valor; if(d.valor) A.aberto = false; } return painel(); },
     pesqQuadro: function(d){ return {config: {}, entrada: 'exemplo', uid: vis === 'docente' ? 'EX0' : 'EX1', nome: eu(), ate: Date.now() + 8 * 3600000}; },
     pesqQuadroIA: function(){ return {resposta: 'Vocês ouviram bem o consumidor. Repararam que ninguém falou de saúde? Talvez o que pesa seja o sabor. (Resposta pronta do exemplo.)', sugestoes: [{texto: 'O que a pessoa faz hoje no lugar do sorvete?', area: Quadro.MODELOS.empatia.areas[2][0]}]}; },
