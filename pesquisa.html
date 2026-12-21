@@ -445,13 +445,17 @@ function htmlChat(p){
     (function(){ var r = chat.filter(function(c){ return c.resumo; }).pop(); return r ? '<details style="margin-bottom:8px"><summary><b>📝 Resumo da conversa</b> <span class="aviso">atualizado pela IA a cada resposta</span></summary><div class="pqProp">' + esc(r.resumo).replace(/\n/g, '<br>') + '</div></details>' : ''; })() +
     (S.desfazer && S.desfazer.id === p.id ? '<div class="pqProp">Mudança aplicada. <button class="mini secundario" id="pqDesfazer">↩ Desfazer</button></div>' : '') +
     '<div class="pqChat" id="pqChat">' + (msgs || '<p class="aviso">Pergunte, por exemplo: "como estão os resultados de acidez?", "o que falta coletar?", "a análise sensorial não será feita por falta de provadores".</p>') + '</div>' +
-    '<textarea id="pqChatTxt" rows="3" placeholder="Escreva para a IA do projeto…" style="width:100%;margin-top:8px"></textarea><div class="pqBts"><button id="pqChatEnviar">Enviar</button><span class="aviso" id="pqChatMsg"></span></div></div>';
+    '<textarea id="pqChatTxt" rows="3" placeholder="Escreva para a IA do projeto…" style="width:100%;margin-top:8px"></textarea><div class="pqBts"><button id="pqChatEnviar"' + (S.chatEspera === p.id ? ' disabled' : '') + '>Enviar</button><span class="aviso" id="pqChatMsg"></span></div></div>';
 }
 function ligarChat(){
   var p = projAtual(); if(!p) return;
-  var b = $('pqChatEnviar'); if(b) b.onclick = function(){ var t = $('pqChatTxt').value.trim(); if(!t) return; b.disabled = true; $('pqChatMsg').textContent = 'pensando…';
-    api('pesqChat', {projetoId: p.id, texto: t}).then(function(r){ p.chat = r.chat; desenhar(); if(r.reserva) erroGeral('Usando a chave da plataforma (limite diário). Cadastre a sua chave do Gemini para não depender dela.'); var c = $('pqChat'); if(c) c.scrollTop = c.scrollHeight; })
-      .catch(function(e){ b.disabled = false; $('pqChatMsg').textContent = ''; erroGeral(e.message); }); };
+  // a pergunta aparece na hora (caixa esvazia) com "🤖 a IA está respondendo…"; se der erro, a mensagem volta para a caixa
+  var b = $('pqChatEnviar'); if(b) b.onclick = function(){ var t = $('pqChatTxt').value.trim(); if(!t || S.chatEspera) return;
+    var antes = (p.chat || []).slice(); S.chatEspera = p.id;
+    p.chat = antes.concat([{id: '', quem: 'pessoa', texto: t, em: 'agora'}, {id: '', quem: 'ia', texto: 'a IA está respondendo…', em: 'agora'}]); desenhar();
+    var c0 = $('pqChat'); if(c0) c0.scrollTop = c0.scrollHeight;
+    api('pesqChat', {projetoId: p.id, texto: t}).then(function(r){ S.chatEspera = ''; p.chat = r.chat; desenhar(); if(r.reserva) erroGeral('Usando a chave da plataforma (limite diário). Cadastre a sua chave do Gemini para não depender dela.'); var c = $('pqChat'); if(c) c.scrollTop = c.scrollHeight; })
+      .catch(function(e){ S.chatEspera = ''; p.chat = antes; desenhar(); var x = $('pqChatTxt'); if(x) x.value = t; erroGeral(e.message); }); };
   var c = $('pqChat'); if(c) c.scrollTop = c.scrollHeight;
   var marca = function(id, v){ var apl = {}; try{ apl = JSON.parse(localStorage.getItem('pesq_chat_apl') || '{}'); }catch(e){} apl[id] = v; try{ localStorage.setItem('pesq_chat_apl', JSON.stringify(apl)); }catch(e){} };
   document.querySelectorAll('[data-pqlemb]').forEach(function(x){ x.onclick = function(){
