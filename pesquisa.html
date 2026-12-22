@@ -108,6 +108,8 @@ function tokenSalvo(){
 setInterval(function(){ try{ if(sessionStorage.getItem('ip_token')) localStorage.setItem('ip_vivo', String(Date.now())); }catch(e){} }, 30000);
 var token = tokenSalvo();
 function $(id){ return document.getElementById(id); }
+// 22/12/2026: endereço https na resposta da IA (programas do site recomendados) vira link que abre em outra aba. Recebe texto JÁ escapado
+function linksPesq(h){ return String(h).replace(/https:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<>"'])+/g, function(u){ var fim = (u.match(/[.,;:!?)\]]+$/) || [''])[0]; u = u.slice(0, u.length - fim.length); return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>' + fim; }); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function irParaLogin(){
   if(window.EXEMPLO) return;
@@ -439,7 +441,7 @@ function htmlChat(p){
       var t = aplicarMudancasPesq(p.dados, c.mudancas).feitas;
       prop = apl[c.id] ? '<div class="aviso">' + (apl[c.id] === 'ok' ? '✓ aplicado' : 'ignorado') + '</div>' : t.length ? '<div class="pqProp"><b>Proposta de mudança:</b><ul>' + t.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><div class="pqBts"><button class="mini" data-aplicar="' + esc(c.id) + '">Aplicar</button><button class="mini secundario" data-ignorar="' + esc(c.id) + '">Ignorar</button></div></div>' : '';
     }
-    return '<div class="pqMsg' + (c.quem === 'ia' ? ' pqMsgIa' : '') + '"><div class="aviso">' + (c.quem === 'ia' ? '🤖 IA' : 'Você') + ' · ' + esc(c.em) + '</div>' + esc(c.texto).replace(/\n/g, '<br>') + prop + htmlLembChatPesq(p, c) + '</div>';
+    return '<div class="pqMsg' + (c.quem === 'ia' ? ' pqMsgIa' : '') + '"><div class="aviso">' + (c.quem === 'ia' ? '🤖 IA' : 'Você') + ' · ' + esc(c.em) + '</div>' + (c.quem === 'ia' ? linksPesq(esc(c.texto)) : esc(c.texto)).replace(/\n/g, '<br>') + prop + htmlLembChatPesq(p, c) + '</div>';
   }).join('');
   return '<div class="caixa"><h2>💬 Chat do projeto</h2><p class="aviso">Só você vê esta conversa. A IA lê o projeto, os resultados, o diário e o que a equipe escreve no chat. Pedidos de mudança ("a análise de cor não vai ser feita", "mudar o fim do projeto") viram proposta: só valem quando você clica <b>Aplicar</b>, vão para o Diário e dá para desfazer.</p>' +
     (function(){ var r = chat.filter(function(c){ return c.resumo; }).pop(); return r ? '<details style="margin-bottom:8px"><summary><b>📝 Resumo da conversa</b> <span class="aviso">atualizado pela IA a cada resposta</span></summary><div class="pqProp">' + esc(r.resumo).replace(/\n/g, '<br>') + '</div></details>' : ''; })() +

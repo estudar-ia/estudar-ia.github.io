@@ -1,0 +1,392 @@
+{
+ "sobre": "Lista única dos programas do site do curso (engalimentos.com.br/programas). O bloco do Wix e a Pesquisa e Projetos leem daqui. url vazia = em breve. alvo \"_top\" = abre na mesma aba.",
+ "atualizado": "2026-12-22",
+ "catalogo": [
+  {
+   "area": "Carnes e derivados",
+   "icone": "carne",
+   "programas": [
+    {
+     "nome": "Formulação de presunto e apresuntado",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyrPbGKjMHNGu29BIWXuyfMCAtozmDSRh3SDVp-d9zhKxrPC4jTsznLiUc_l2AZaGRG/exec"
+    },
+    {
+     "nome": "Formulação de salsicha",
+     "tag": "no ar",
+     "url": "https://script.google.com/macros/s/AKfycbxi8-2DnI0PaPmWiv5-5MP7qM4W4mYWGeEFvwuS9MvsQAxv_dJPogDEwhTCQ9ZzPVZalg/exec"
+    },
+    {
+     "nome": "Rendimento de cozimento e perda",
+     "tag": "%",
+     "url": ""
+    },
+    {
+     "nome": "Nitrito e nitrato — limite legal",
+     "tag": "mg/kg",
+     "url": ""
+    },
+    {
+     "nome": "Relação umidade:proteína (RUP)",
+     "tag": "índice",
+     "url": ""
+    },
+    {
+     "nome": "Formulação de embutidos (gordura)",
+     "tag": "balanço",
+     "url": ""
+    }
+   ]
+  },
+  {
+   "area": "Leite e derivados",
+   "icone": "leite",
+   "programas": [
+    {
+     "nome": "Programa para controle de qualidade de leite cru (recepção)",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbywkDlv5M3W84dQ7_lXD3FoxcIOH8z3LIn0WppIVoj7L1FYb-CkvH61dK8RcWu2DnvOzQ/exec"
+    },
+    {
+     "nome": "Padronização de gordura do leite para queijo",
+     "tag": "no ar",
+     "url": "https://script.google.com/macros/s/AKfycby7_axy57_KOjQ_B8GVC_UqgPrq_Bw-8TzQkWJdjrcsQOW7mrO6ThrkuO2Ff0gSd46NWg/exec"
+    },
+    {
+     "nome": "Rendimento de queijo",
+     "tag": "no ar",
+     "url": "https://script.google.com/macros/s/AKfycbzRhKmfSqjQYPnTfXpsFqIrSwikst1D7ojzulNLTNAC6M4UYKwmv66IeynS6mMN-4aJPQ/exec"
+    },
+    {
+     "nome": "Programa para rendimento de queijo (completo)",
+     "tag": "no ar",
+     "url": "https://script.google.com/macros/s/AKfycbzV1EAI4NCDWFmjahdVXk5mW6C7nVsaZs1xDZP42UjdgmXhsHYmoxhfjZJZ-BDbyqPaSQ/exec"
+    },
+    {
+     "nome": "Formulação de doce de leite",
+     "tag": "no ar",
+     "url": "https://script.google.com/macros/s/AKfycbz1N5-eVR1vUutIbauS27AWhglF5EwB_bWfJn1IQlxEVfuLTw9DZK43ehOXzf2TzY61/exec"
+    },
+    {
+     "nome": "Salmoura: formulação e correção",
+     "tag": "°Bé",
+     "url": ""
+    },
+    {
+     "nome": "Reconstituição de leite em pó",
+     "tag": "g/L",
+     "url": ""
+    },
+    {
+     "nome": "Índice crioscópico — aguagem",
+     "tag": "°H",
+     "url": ""
+    },
+    {
+     "nome": "Formulação de sorvete",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyoQh7k1c4wBPKMvYKiPoyGTCSjCqid5QT9DpQmk3ogWBzbs32H_QsLiSIDoWjxLFoONQ/exec"
+    }
+   ]
+  },
+  {
+   "area": "Rotulagem e legislação",
+   "icone": "rotulo",
+   "programas": [
+    {
+     "nome": "Consulta de legislação com IA",
+     "tag": "no ar",
+     "url": "https://www.engalimentos.com.br/ialegislacao",
+     "alvo": "_top"
+    },
+    {
+     "nome": "Avaliação de rótulo (funcionando e em aprimoramento)",
+     "tag": "no ar",
+     "url": "https://script.google.com/macros/s/AKfycbxoNDK2xHlBfseMcDD68DMZS17mgm7GmGOg5br6RyID9Ex2t6XF7IcmHnkN2IEYUoiGOg/exec",
+     "alvo": "_top"
+    },
+    {
+     "nome": "Faça a tabela nutricional (RDC 429/IN 75)",
+     "tag": "NO AR",
+     "url": "https://estudar-ia.github.io/tabela-nutricional.html"
+    },
+    {
+     "nome": "Rotulagem frontal — lupa",
+     "tag": "alerta",
+     "url": ""
+    },
+    {
+     "nome": "Alegações: fonte, rico, zero",
+     "tag": "checagem",
+     "url": ""
+    },
+    {
+     "nome": "Porção e medida caseira",
+     "tag": "g / mL",
+     "url": ""
+    }
+   ]
+  },
+  {
+   "area": "Processos térmicos",
+   "icone": "calor",
+   "programas": [
+    {
+     "nome": "Cálculo de pasteurizador a placas",
+     "tag": "no ar",
+     "url": "https://script.google.com/macros/s/AKfycbw-Uo6j3wSmi-joiF5Fi20SmVhzfBRjutgwUvzSHnWqIBIcIVWLzy91Yw4a_BUA8Zkg/exec"
+    },
+    {
+     "nome": "Cálculo de F₀ e letalidade",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbw7D0qgZu_5XTwDZ-dfat-wi8EfpIh3daROlxFPlthH6qWTDpZxYUIAAQ3u6HzdG9Z61w/exec"
+    },
+    {
+     "nome": "Parâmetros D, z e redução decimal",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbw7D0qgZu_5XTwDZ-dfat-wi8EfpIh3daROlxFPlthH6qWTDpZxYUIAAQ3u6HzdG9Z61w/exec"
+    },
+    {
+     "nome": "Penetração de calor (método de Ball)",
+     "tag": "fh / jh",
+     "url": ""
+    },
+    {
+     "nome": "Unidades de pasteurização (UP)",
+     "tag": "UP",
+     "url": ""
+    },
+    {
+     "nome": "Carta psicrométrica interativa",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbzhDfWoMUl_uEGssaRtAnfYRxf2nIOUxqWBDQoa54jeu6QoZ-tcpk3KHH-CuIMGuUZM1Q/exec"
+    },
+    {
+     "nome": "Letalidade a partir de termopar",
+     "tag": "cole dados",
+     "url": ""
+    }
+   ]
+  },
+  {
+   "area": "Conservação de alimentos",
+   "icone": "conservacao",
+   "programas": [
+    {
+     "nome": "Comparativo dos métodos de conservação",
+     "tag": "no ar",
+     "url": "https://script.google.com/macros/s/AKfycbz2JnYD5FbFf84Lf3C7_v2b80IoqTWzF5XrEWrbNLgqyKEivAYo-KEaJHHO0hurrNcmoQ/exec"
+    },
+    {
+     "nome": "Diagrama decisório dos métodos",
+     "tag": "decisão",
+     "url": ""
+    },
+    {
+     "nome": "Vida de prateleira acelerada (científico)",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbz5jxH1ySDhlYd5ZsDnm0VtWsvmIYti6UUHiQUXk-HNSNHVWRHjPoVFLoXVT538_B7Y/exec"
+    },
+    {
+     "nome": "Vida de prateleira acelerada (simplificado/empírico)",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyvPzIvAaTJHjdH_6hSikH4kYtOlhal_VzbeOnPduE6jC6BRB6yyY9ZhCHkaUpZr6KQ9g/exec"
+    },
+    {
+     "nome": "Histórico térmico: estimativa da validade com oscilação de temperatura",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycby-0VF4-vMVhJOJ1KGUMFjvyKNA0aNNDoPPVyasrBaXT4SrjmpOqsUvJbDHbWETHBnj/exec"
+    }
+   ]
+  },
+  {
+   "area": "Análise Sensorial",
+   "icone": "lab",
+   "programas": [
+    {
+     "nome": "Programa para análise sensorial (faça sua análise on-line, com tabulação de dados; permite fazer análise com preenchimento pelo celular)",
+     "tag": "NO AR",
+     "url": "https://sites.google.com/view/analisesensorial",
+     "alvo": "_top"
+    },
+    {
+     "nome": "Programa para análise de cor (L*a*b*)",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyuE4hEMAJlhcY9Sbqs3aVJ59Bttd3cE3naAwJhmz3oFW5y0xDkID-JR7SCNZ2CxKjhPg/exec",
+     "alvo": "_top"
+    }
+   ]
+  },
+  {
+   "area": "Laboratório e físico-química",
+   "icone": "lab",
+   "programas": [
+    {
+     "nome": "Preparo e diluição de soluções",
+     "tag": "M / N / %",
+     "url": ""
+    },
+    {
+     "nome": "Acidez titulável",
+     "tag": "°D / %",
+     "url": ""
+    },
+    {
+     "nome": "Conversor °Brix ↔ densidade ↔ °Bé",
+     "tag": "conversão",
+     "url": ""
+    },
+    {
+     "nome": "Umidade base seca e base úmida",
+     "tag": "%",
+     "url": ""
+    },
+    {
+     "nome": "Balanço de massa em evaporação",
+     "tag": "kg/h",
+     "url": ""
+    },
+    {
+     "nome": "Índice de acidez e peróxidos",
+     "tag": "meq/kg",
+     "url": ""
+    }
+   ]
+  },
+  {
+   "area": "Panificação e confeitaria",
+   "icone": "pao",
+   "programas": [
+    {
+     "nome": "Farinha e Biscoito: aptidão da farinha, processo e defeitos",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyPPYFtlRV-fIKGVJvgcL36H1uZWqVkos5s55bgKnUhGAw_zrjkQ7OmK8r4KxIrf7JV/exec?p=biscoito"
+    },
+    {
+     "nome": "Percentual do padeiro",
+     "tag": "%",
+     "url": ""
+    },
+    {
+     "nome": "Temperatura da água da massa",
+     "tag": "°C",
+     "url": ""
+    },
+    {
+     "nome": "Conversão de receita por forma",
+     "tag": "escala",
+     "url": ""
+    }
+   ]
+  },
+  {
+   "area": "Balas e confeitos",
+   "icone": "bala",
+   "programas": [
+    {
+     "nome": "Balanço de formulação de bala mastigável",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbzn5i6rlJQB8Bs-9IHYRYNhAkiR7BBfiekTasWSoKdiN7qjG7A26orQOvzWbx3qCbzFYg/exec"
+    },
+    {
+     "nome": "Ponto de cozimento: temperatura × °Brix",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbzn5i6rlJQB8Bs-9IHYRYNhAkiR7BBfiekTasWSoKdiN7qjG7A26orQOvzWbx3qCbzFYg/exec?p=ponto"
+    },
+    {
+     "nome": "Inversão da sacarose: pH × temperatura",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbzn5i6rlJQB8Bs-9IHYRYNhAkiR7BBfiekTasWSoKdiN7qjG7A26orQOvzWbx3qCbzFYg/exec?p=inversao"
+    },
+    {
+     "nome": "Goma de pectina: pH, °Brix e dosagem",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbzn5i6rlJQB8Bs-9IHYRYNhAkiR7BBfiekTasWSoKdiN7qjG7A26orQOvzWbx3qCbzFYg/exec?p=pectina"
+    },
+    {
+     "nome": "Goma de amido: água, cozimento e secagem",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbzn5i6rlJQB8Bs-9IHYRYNhAkiR7BBfiekTasWSoKdiN7qjG7A26orQOvzWbx3qCbzFYg/exec?p=amido"
+    },
+    {
+     "nome": "Bala sem açúcar: polióis e edulcorantes",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbzn5i6rlJQB8Bs-9IHYRYNhAkiR7BBfiekTasWSoKdiN7qjG7A26orQOvzWbx3qCbzFYg/exec?p=semacucar"
+    },
+    {
+     "nome": "Custo de formulação de balas",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbzn5i6rlJQB8Bs-9IHYRYNhAkiR7BBfiekTasWSoKdiN7qjG7A26orQOvzWbx3qCbzFYg/exec?p=custo"
+    }
+   ]
+  },
+  {
+   "area": "Bebidas",
+   "icone": "bebida",
+   "programas": [
+    {
+     "nome": "Correção de °Brix e ratio de sucos",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxvuS5rgIxAN_db0jaqhM5UbsKiVbEmpoFrLxjzDrrMPZARNVjot-ahMKQ6P2i2GzcB/exec"
+    },
+    {
+     "nome": "Formulação de suco, néctar e refrescos",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxvuS5rgIxAN_db0jaqhM5UbsKiVbEmpoFrLxjzDrrMPZARNVjot-ahMKQ6P2i2GzcB/exec"
+    },
+    {
+     "nome": "Blend de polpas e néctares",
+     "tag": "mistura",
+     "url": ""
+    }
+   ]
+  },
+  {
+   "area": "Qualidade e BPF",
+   "icone": "qualidade",
+   "programas": [
+    {
+     "nome": "Cloro para sanitização",
+     "tag": "ppm",
+     "url": ""
+    },
+    {
+     "nome": "Plano de amostragem (ICMSF)",
+     "tag": "n / c",
+     "url": ""
+    },
+    {
+     "nome": "Custo de formulação e ficha técnica",
+     "tag": "R$/kg",
+     "url": ""
+    },
+    {
+     "nome": "Estimativa de vida útil",
+     "tag": "dias",
+     "url": ""
+    },
+    {
+     "nome": "Controle de temperatura da câmara",
+     "tag": "°C",
+     "url": ""
+    }
+   ]
+  },
+  {
+   "area": "Programas para estudos",
+   "icone": "estudo",
+   "programas": [
+    {
+     "nome": "Questões para estudos (ENADE)",
+     "tag": "no ar",
+     "url": "https://script.google.com/macros/s/AKfycbyoSL3c2SYpESB5H3ZcdX8m-bDHSSF1s7Ra758r_qdfFhY8sRaBKJ47c60xdGBftPpA/exec"
+    },
+    {
+     "nome": "Avalie seus conhecimentos usando IA",
+     "tag": "NO AR",
+     "url": "https://miguelmeirelles-oss.github.io/indice-profundidade/"
+    }
+   ]
+  }
+ ]
+}
