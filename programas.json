@@ -431,9 +431,14 @@
    "icone": "qualidade",
    "programas": [
     {
-     "nome": "Cloro para sanitização",
-     "tag": "ppm",
-     "url": ""
+     "nome": "Cloro para sanitização: dosagem, pH e monitoramento",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=cloro"
+    },
+    {
+     "nome": "CIP: circuito, receita, TACT e custo",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=cip"
     },
     {
      "nome": "Plano de amostragem (ICMSF)",
