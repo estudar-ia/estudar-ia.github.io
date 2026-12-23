@@ -1,6 +1,6 @@
 {
  "sobre": "Lista única dos programas do site do curso (engalimentos.com.br/programas). O bloco do Wix e a Pesquisa e Projetos leem daqui. url vazia = em breve. alvo \"_top\" = abre na mesma aba.",
- "atualizado": "2026-12-22",
+ "atualizado": "2026-12-23",
  "catalogo": [
   {
    "area": "Carnes e derivados",
@@ -263,13 +263,43 @@
      "url": "https://script.google.com/macros/s/AKfycbyPPYFtlRV-fIKGVJvgcL36H1uZWqVkos5s55bgKnUhGAw_zrjkQ7OmK8r4KxIrf7JV/exec?p=biscoito"
     },
     {
-     "nome": "Percentual do padeiro",
-     "tag": "%",
-     "url": ""
+     "nome": "Diagnóstico de defeitos do pão",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyPPYFtlRV-fIKGVJvgcL36H1uZWqVkos5s55bgKnUhGAw_zrjkQ7OmK8r4KxIrf7JV/exec?p=pao"
     },
     {
-     "nome": "Temperatura da água da massa",
-     "tag": "°C",
+     "nome": "Temperatura da água e do gelo da massa",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyPPYFtlRV-fIKGVJvgcL36H1uZWqVkos5s55bgKnUhGAw_zrjkQ7OmK8r4KxIrf7JV/exec?p=agua"
+    },
+    {
+     "nome": "Fermentação no tempo certo: dose de fermento",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyPPYFtlRV-fIKGVJvgcL36H1uZWqVkos5s55bgKnUhGAw_zrjkQ7OmK8r4KxIrf7JV/exec?p=fermento"
+    },
+    {
+     "nome": "Mistura de farinhas: proporção dos lotes",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyPPYFtlRV-fIKGVJvgcL36H1uZWqVkos5s55bgKnUhGAw_zrjkQ7OmK8r4KxIrf7JV/exec?p=mistura"
+    },
+    {
+     "nome": "Laudo da farinha comentado",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyPPYFtlRV-fIKGVJvgcL36H1uZWqVkos5s55bgKnUhGAw_zrjkQ7OmK8r4KxIrf7JV/exec?p=laudo"
+    },
+    {
+     "nome": "Massas alimentícias: hidratação e secagem",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyPPYFtlRV-fIKGVJvgcL36H1uZWqVkos5s55bgKnUhGAw_zrjkQ7OmK8r4KxIrf7JV/exec?p=macarrao"
+    },
+    {
+     "nome": "Vida de prateleira do pão",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbyPPYFtlRV-fIKGVJvgcL36H1uZWqVkos5s55bgKnUhGAw_zrjkQ7OmK8r4KxIrf7JV/exec?p=validade"
+    },
+    {
+     "nome": "Percentual do padeiro",
+     "tag": "%",
      "url": ""
     },
     {
