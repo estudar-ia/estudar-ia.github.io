@@ -441,14 +441,49 @@
      "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=cip"
     },
     {
-     "nome": "Plano de amostragem (ICMSF)",
-     "tag": "n / c",
-     "url": ""
+     "nome": "Plano de amostragem (ICMSF) e contraprova",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=amostragem"
     },
     {
      "nome": "Custo de formulação e ficha técnica",
-     "tag": "R$/kg",
-     "url": ""
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=custo"
+    },
+    {
+     "nome": "Checklist de BPF com nota e plano de ação",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=checklist"
+    },
+    {
+     "nome": "APPCC: perigos, árvore decisória e PCCs",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=appcc"
+    },
+    {
+     "nome": "Sanitizantes além do cloro, com embalagem",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=sanitizantes"
+    },
+    {
+     "nome": "Controle de alérgenos: mapa e sequenciamento",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=alergenos"
+    },
+    {
+     "nome": "Rastreabilidade e recolhimento (mock recall)",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=rastreio"
+    },
+    {
+     "nome": "Controle integrado de pragas: croqui e tendência",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=pragas"
+    },
+    {
+     "nome": "Calibração de termômetros e balanças",
+     "tag": "NO AR",
+     "url": "https://script.google.com/macros/s/AKfycbxEAcjOYFHpQfvGPqbNVbkj5HddOOBaF6x-nQ6bAq0y-B5XKO2liyWMxK6n9e-l8qcN/exec?p=calibracao"
     },
     {
      "nome": "Estimativa de vida útil",
