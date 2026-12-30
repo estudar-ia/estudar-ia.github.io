@@ -768,8 +768,19 @@ function carregarYT(cb){
   if(!document.getElementById('api_youtube')){
     var anterior = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = function(){ try{ if(anterior) anterior(); }catch(e){} (window.__filaYT || []).splice(0).forEach(function(f){ try{ f(); }catch(e){} }); };
-    var sc = document.createElement('script'); sc.id = 'api_youtube'; sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.id = 'api_youtube'; sc.src = 'https://www.youtube.com/iframe_api';
+    sc.onerror = function(){ sc.remove(); window.__filaYT = []; videoFalhou(0); };   // rede que bloqueia o YouTube, ou sem internet
+    document.head.appendChild(sc);
   }
+}
+// sem o vídeo a aula não some: a caixa explica e o resumo de cada trecho continua embaixo (30/12/2026: ficava um quadro vazio)
+function videoFalhou(cod){
+  var c = document.querySelector('.t-videoBox'); if(!c || !ehVideo()) return;
+  pararVideo(); VID.falhou = true; P.tocando = false; if($('btPlay')) $('btPlay').textContent = '▶ Tocar';
+  c.innerHTML = '<div class="convite" style="margin:0;position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:center"><b>O vídeo não abriu</b><p style="margin:6px 0">' +
+    (cod === 100 || cod === 101 || cod === 150 ? 'Ele foi apagado ou não pode ser mostrado aqui. Toque em 💬 Avisar para o professor saber.' : 'A internet caiu ou esta rede bloqueia o YouTube. Tente com os dados do celular.') +
+    ' Enquanto isso, passe os trechos nas setas e leia o resumo.</p><div><button type="button" class="mini" id="tr_btVidDeNovo">↻ Tentar de novo</button></div></div>';
+  $('btVidDeNovo').onclick = function(){ c.innerHTML = '<div id="tr_ytPlayer"></div>'; criarVideo(); };
 }
 function criarVideo(){
   pararVideo();
@@ -779,7 +790,8 @@ function criarVideo(){
     VID.p = new YT.Player('tr_ytPlayer', {videoId: T.trilha.video.youtube, width: '100%', height: '100%',
       playerVars: {playsinline: 1, rel: 0, modestbranding: 1},
       events: {
-        onReady: function(){ VID.pronto = true; try{ VID.p.setPlaybackRate(P.vel); }catch(e){} },
+        onError: function(e){ videoFalhou(e.data); },
+        onReady: function(){ VID.pronto = true; try{ VID.p.setPlaybackRate(P.vel); }catch(e){} if(VID.quer){ VID.quer = false; if($('btPlay')) $('btPlay').textContent = '▶ Tocar'; try{ if(P.bloco || P.passo) VID.p.seekTo(blocoAtual().passos[P.passo].inicio || 0, true); VID.p.playVideo(); }catch(e){} } },
         onStateChange: function(e){
           if(e.data === 1){ P.tocando = true; P.fimDoBloco = false; $('btPlay').textContent = '⏸ Pausar'; seguirVideo(); }
           else if(e.data === 2 || e.data === 0){
@@ -794,7 +806,7 @@ function criarVideo(){
 function pararVideo(){
   if(VID.timer){ clearInterval(VID.timer); VID.timer = null; }
   try{ if(VID.p && VID.p.destroy) VID.p.destroy(); }catch(e){}
-  VID.p = null; VID.pronto = false;
+  VID.p = null; VID.pronto = false; VID.falhou = false; VID.quer = false;
 }
 // a cada 0,3 s: em que trecho o vídeo está? troca os pontos-chave e, no fim de um bloco, pausa para as 3 partes
 function seguirVideo(){
@@ -873,6 +885,9 @@ function liberarSom(){
   try{ if('speechSynthesis' in window && !P.vozLiberada){ P.vozLiberada = true; var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } }catch(e){}
 }
 function tocar(){
+  // vídeo que falhou ou ainda está abrindo: o botão não pode dizer "Pausar" sem nada tocando
+  if(ehVideo() && VID.falhou){ $('btPlay').textContent = '▶ Tocar'; var cv = document.querySelector('.t-videoBox'); if(cv) cv.scrollIntoView({block: 'nearest'}); return; }
+  if(ehVideo() && !(VID.p && VID.pronto)){ VID.quer = true; $('btPlay').textContent = '⏳ Abrindo o vídeo…'; return; }
   if(ehVideo()){ P.tocando = true; $('btPlay').textContent = '⏸ Pausar'; if(VID.p && VID.pronto) try{ VID.p.playVideo(); }catch(e){} return; }
   liberarSom(); P.tocando = true; telaAcesa(true); $('btPlay').textContent = '⏸ Pausar'; narrar(); }
 function pausar(){ telaAcesa(false); if(ehVideo() && VID.p && VID.pronto) try{ VID.p.pauseVideo(); }catch(e){} P.tocando = false; if($('btPlay')) $('btPlay').textContent = '▶ Continuar'; limparTimers(); pararSom(); }

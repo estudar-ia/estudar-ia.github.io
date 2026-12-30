@@ -12,6 +12,8 @@ var Nutricional = (function(){
   function zero(){ var o = {}; CH.forEach(function(k){ o[k] = 0; }); return o; }
   function escalar(o, f){ var r = zero(); CH.forEach(function(k){ r[k] = (o[k] || 0) * f; }); return r; }
   function n0(v){ return +v || 0; }
+  var DOCE = /\b(mel|acucar(es)?|sacarose|melado|melaco|rapadura|glicose|glucose|frutose|dextrose|maltodextrinas?|xarope|leite condensado|doce de leite|caldo de cana)\b/;
+  function simples(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function arred(v, un, k){ v = +v || 0; if(k === 'energia') return Math.round(v); var a = Math.abs(v); if(a >= 10) return Math.round(v); if(a >= 1 || un === 'g') return +v.toFixed(1); return +v.toFixed(2); }
   // número como sai na tabela, com vírgula
   function txt(v, un, k){ if(!v) return '0'; var s, a = Math.abs(v); if(k === 'energia' || a >= 10) s = String(Math.round(v)); else if(a >= 1) s = v % 1 === 0 ? String(v) : v.toFixed(1); else if(un === 'g') s = v.toFixed(1); else { s = v.toFixed(2); if(/0$/.test(s)) s = v.toFixed(1); } return s.replace('.', ','); }
@@ -26,13 +28,15 @@ var Nutricional = (function(){
   function ler(texto){
     var d; try{ d = typeof texto === 'string' ? JSON.parse(texto) : texto; }catch(e){ throw new Error('Este não é o arquivo do programa. No programa, clique em “Salvar ou continuar depois” e em “Salvar preenchimento”.'); }
     if(!d || !Array.isArray(d.partes) || !d.campos || !Array.isArray(d.alimentos)) throw new Error('Este arquivo não é um preenchimento da Tabela nutricional.');
-    var C = d.campos, M = d.marcas || {}, base = {}, fora = [], semAcucar = [], usados = []; d.alimentos.forEach(function(a){ if(a && a.nome && a.comp) base[a.nome] = a.comp; });
+    var C = d.campos, M = d.marcas || {}, base = {}, fora = [], semAcucar = [], doces = [], usados = []; d.alimentos.forEach(function(a){ if(a && a.nome && a.comp) base[a.nome] = a.comp; });
     var tem = function(c){ return c.acucarNat !== undefined || c.acucarAd !== undefined; };
     var somar = function(ings){
       var t = zero(), massa = 0; (ings || []).forEach(function(g){
         var q = n0(g.qtd), b = base[g.alimento]; if(q <= 0) return; if(!b){ fora.push(String(g.alimento || 'ingrediente sem nome')); return; } usados.push({nome: String(g.alimento), g: q});
         var c = {}, k; for(k in b) c[k] = b[k]; if(g.override) for(k in g.override) c[k] = n0(g.override[k]);
         massa += q; CH.forEach(function(x){ if(x !== 'acucar' && x !== 'acucarAd' && x !== 'carb') t[x] += (c[x] || 0) * q / 100; }); t.carb += (C.oCarb === 'total' ? (c.carbTotal || c.carb || 0) : (c.carb || 0)) * q / 100;
+        // mel, açúcar ou xarope sem a marca de açúcar: a tabela sairia com 0 g de açúcar e sem o selo "alto em" (30/12/2026)
+        if((!g.acucar || g.acucar === 'nenhum') && DOCE.test(simples(g.alimento)) && !/(sem|zero) acucar|diet/.test(simples(g.alimento)) && doces.indexOf(g.alimento) < 0) doces.push(String(g.alimento));
         if(g.acucar === 'nenhum') return; var acu, nat = null;
         if(g.acucarG !== '' && g.acucarG !== null && g.acucarG !== undefined && !isNaN(+g.acucarG)) acu = +g.acucarG; else if(tem(c)) acu = n0(c.acucarNat) + n0(c.acucarAd); else if(c.acucar > 0) acu = c.acucar; else { acu = 0; if(semAcucar.indexOf(g.alimento) < 0) semAcucar.push(g.alimento); }
         if(g.acucar === 'adicionado' && tem(c) && n0(c.acucarNat) > 0 && n0(c.acucarAd) > 0) nat = acu * n0(c.acucarNat) / (n0(c.acucarNat) + n0(c.acucarAd));
@@ -51,7 +55,7 @@ var Nutricional = (function(){
     var n = conteudo / porcao, emb = individual || !(porcao > 0 && conteudo > 0) ? '' : Math.abs(n - Math.round(n)) < .01 && n >= 3 ? String(Math.round(n)) : n > 2 ? 'Cerca de ' + Math.round(n) : String(Math.round(n));
     var lim = LIM[estado], lupas = []; if((cLupa.acucarAd || 0) >= lim.acucarAd) lupas.push('AÇÚCAR ADICIONADO'); if((cLupa.sat || 0) >= lim.sat) lupas.push('GORDURA SATURADA'); if((cLupa.sodio || 0) >= lim.sodio) lupas.push('SÓDIO');
     var isento = n0(C.pAnexoXVI) > 0 && lupas.length > 0; if(n0(C.pAnexoXVI) > 0) lupas = [];
-    return {nome: String(C.pNome || ''), estado: estado, porcao: ref, un: d.unPorcao === 'ml' ? 'mL' : 'g', medida: String(C.pMedida || ''), porcoesEmb: emb, individual: individual, pronto: pronto, linhas: linhas, lupas: lupas, isento: isento, ings: usados, fora: fora.filter(function(x, i){ return fora.indexOf(x) === i; }), semAcucar: semAcucar, data: String(d.data || '')};
+    return {nome: String(C.pNome || ''), estado: estado, porcao: ref, un: d.unPorcao === 'ml' ? 'mL' : 'g', medida: String(C.pMedida || ''), porcoesEmb: emb, individual: individual, pronto: pronto, linhas: linhas, lupas: lupas, isento: isento, ings: usados, fora: fora.filter(function(x, i){ return fora.indexOf(x) === i; }), semAcucar: semAcucar, doces: doces, data: String(d.data || '')};
   }
   // formulação do DNP → arquivo que o programa abre em "Carregar preenchimento" (o grupo só escolhe cada alimento na lista)
   function paraPrograma(f){
