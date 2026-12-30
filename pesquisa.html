@@ -174,7 +174,7 @@ function carregar(){
   if(!token && !window.EXEMPLO){ var nv = novoPedido(); if(nv) try{ sessionStorage.setItem('pesq_novo', nv); }catch(e){} irParaLogin(); return; }
   api('pesqAbrir').then(function(d){ receber(d); }).catch(function(e){ erroGeral(e.message); $('corpo').innerHTML = ''; });
 }
-function receber(d){
+function receber(d, manso){   // manso: a mudança não veio de um clique da pessoa (fila sem internet); não pode apagar o que ela digita
   if(d.parcial && S.d){   // veio só o projeto mexido: troca só ele (os outros continuam como estavam)
     var novo = d.projetos[0], ps = S.d.projetos.filter(function(p){ return p.id !== d.parcial || novo; }).map(function(p){ return p.id === d.parcial ? novo : p; });
     d = Object.assign({}, S.d, d, {projetos: ps}); delete d.parcial;
@@ -182,8 +182,22 @@ function receber(d){
   S.d = d; EntrevistaCampo.iniciar(d.email); if(!window.EXEMPLO && !S.filaVista){ S.filaVista = true; setTimeout(function(){ filaMostrar(); filaEnviar(); }, 500); } if(d.professor && !S.viuChip){ S.viuChip = true; chipIAForte(); }
   if(!S.viuNovo){ S.viuNovo = true; var nv = novoPedido(); if(nv){ novoProjeto(nv, true); return; } }
   if(!projAtual()){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1]; var abertos = d.projetos.filter(function(p){ return !p.enc || p.enc.estado !== 'encerrado'; }); S.atual = q && d.projetos.some(function(p){ return p.id === q; }) ? q : (abertos[0] || d.projetos[0] || {}).id || ''; }
-  desenhar();
+  if(S.editando && $('pqTit')) return;   // editor aberto: a tela se atualiza quando ele fechar
+  if(manso) desenharSemPerder(['res']); else desenhar();
 }
+// 30/12/2026: redesenho que não parte da pessoa (IA respondeu, resultado subiu) guarda o que está sendo digitado.
+// abas = onde o conteúdo novo aparece; nas outras não redesenha (cortaria o quadro, a entrevista, a reunião em digitação): aparece ao trocar de aba
+function desenharSemPerder(abas){
+  if(S.editando && $('pqTit')) return;
+  var on = document.querySelector('.pqAba[aria-pressed="true"]'); if(on && abas.indexOf(on.getAttribute('data-aba')) === -1) return;
+  var caixa = $('pqLancar'), foco = document.activeElement, topo = caixa ? caixa.getBoundingClientRect().top : 0, txt = {};
+  ['pqChatTxt', 'pqGrafPed'].forEach(function(id){ if($(id)) txt[id] = $(id).value; });
+  desenhar();
+  if(caixa && $('pqLancar')){ $('pqLancar').replaceWith(caixa); window.scrollBy(0, caixa.getBoundingClientRect().top - topo); }   // a mesma caixa volta, com valores, aviso e foto em conferência
+  Object.keys(txt).forEach(function(id){ if($(id)) $(id).value = txt[id]; });
+  var alvo = foco && (caixa && caixa.contains(foco) ? foco : txt[foco.id] != null ? $(foco.id) : null); if(alvo) alvo.focus({preventScroll: true});
+}
+
 
 /* ---------- desenho ---------- */
 // vitrine com um projeto pronto: minimizada para quem já tem projeto, aberta para quem ainda não tem. Abre o exemplo no mesmo lugar (exemplo-pesquisa.js).
@@ -456,8 +470,8 @@ function ligarChat(){
     var antes = (p.chat || []).slice(); S.chatEspera = p.id;
     p.chat = antes.concat([{id: '', quem: 'pessoa', texto: t, em: 'agora'}, {id: '', quem: 'ia', texto: 'a IA está respondendo…', em: 'agora'}]); desenhar();
     var c0 = $('pqChat'); if(c0) c0.scrollTop = c0.scrollHeight;
-    api('pesqChat', {projetoId: p.id, texto: t}).then(function(r){ S.chatEspera = ''; p.chat = r.chat; desenhar(); if(r.reserva) erroGeral('Usando a chave da plataforma (limite diário). Cadastre a sua chave do Gemini para não depender dela.'); var c = $('pqChat'); if(c) c.scrollTop = c.scrollHeight; })
-      .catch(function(e){ S.chatEspera = ''; p.chat = antes; desenhar(); var x = $('pqChatTxt'); if(x) x.value = t; erroGeral(e.message); }); };
+    api('pesqChat', {projetoId: p.id, texto: t}).then(function(r){ S.chatEspera = ''; p.chat = r.chat; desenharSemPerder(['chat']); if(r.reserva) erroGeral('Usando a chave da plataforma (limite diário). Cadastre a sua chave do Gemini para não depender dela.'); var c = $('pqChat'); if(c) c.scrollTop = c.scrollHeight; })
+      .catch(function(e){ S.chatEspera = ''; p.chat = antes; desenharSemPerder(['chat']); var x = $('pqChatTxt'); if(x && !x.value) x.value = t; erroGeral(e.message); }); };
   var c = $('pqChat'); if(c) c.scrollTop = c.scrollHeight;
   var marca = function(id, v){ var apl = {}; try{ apl = JSON.parse(localStorage.getItem('pesq_chat_apl') || '{}'); }catch(e){} apl[id] = v; try{ localStorage.setItem('pesq_chat_apl', JSON.stringify(apl)); }catch(e){} };
   document.querySelectorAll('[data-pqlemb]').forEach(function(x){ x.onclick = function(){
@@ -498,12 +512,12 @@ function htmlInsights(p){
 function ligarInsights(){
   var p = projAtual(); if(!p || S.aba !== 'res' && S.aba || p.dados.tipo === 'DNP' && S.verRes !== p.id) return;
   S.ins = S.ins || {};
-  if(!S.ins[p.id] && !S.insPedido){ S.insPedido = p.id; api('pesqInsights', {projetoId: p.id}).then(function(r){ S.ins[p.id] = r; S.insPedido = ''; if(projAtual() && projAtual().id === p.id) desenhar(); }).catch(function(){ S.ins[p.id] = {insights: [], aprendido: []}; S.insPedido = ''; }); }
-  var avaliar = function(txt, nota, com){ api('pesqAvaliarInsight', {projetoId: p.id, texto: txt, nota: nota, comentario: com || ''}).then(function(r){ S.ins[p.id].aprendido = r.aprendido; desenhar(); }).catch(function(e){ erroGeral(e.message); }); };
+  if(!S.ins[p.id] && !S.insPedido){ S.insPedido = p.id; api('pesqInsights', {projetoId: p.id}).then(function(r){ S.ins[p.id] = r; S.insPedido = ''; if(projAtual() && projAtual().id === p.id) desenharSemPerder(['res']); }).catch(function(){ S.ins[p.id] = {insights: [], aprendido: []}; S.insPedido = ''; }); }
+  var avaliar = function(txt, nota, com){ api('pesqAvaliarInsight', {projetoId: p.id, texto: txt, nota: nota, comentario: com || ''}).then(function(r){ S.ins[p.id].aprendido = r.aprendido; desenharSemPerder(['res']); }).catch(function(e){ erroGeral(e.message); }); };
   document.querySelectorAll('[data-insbom]').forEach(function(b){ b.onclick = function(){ avaliar(S.ins[p.id].insights[+b.getAttribute('data-insbom')], 'bom'); }; });
   document.querySelectorAll('[data-insruim]').forEach(function(b){ b.onclick = function(){ var c = prompt('Por que não ajudou? (opcional — a IA usa isso para não repetir)') ; if(c === null) return; avaliar(S.ins[p.id].insights[+b.getAttribute('data-insruim')], 'ruim', c); }; });
   document.querySelectorAll('[data-instirar]').forEach(function(b){ b.onclick = function(){ avaliar(b.getAttribute('data-instirar'), 'tirar'); }; });
-  var ok = $('pqInsOk'); if(ok) ok.onclick = function(){ localStorage.setItem('pesq_vista_' + p.id, String(p.diario.length)); localStorage.setItem('pesq_insfech_' + p.id, String(p.diario.length)); desenhar(); };
+  var ok = $('pqInsOk'); if(ok) ok.onclick = function(){ localStorage.setItem('pesq_vista_' + p.id, String(p.diario.length)); localStorage.setItem('pesq_insfech_' + p.id, String(p.diario.length)); desenharSemPerder(['res']); };
 }
 /* 📄 Relatório (Visão geral): tabelas calculadas pela plataforma + texto da IA forte. Depois dele, pergunta se o projeto foi concluído (Encerrar). */
 function htmlRelatorio(p){
@@ -530,7 +544,10 @@ function ligarRelatorio(){
 }
 function ligarReunioes(){
   var p = projAtual(); if(!p) return;
-  var m = $('pqReuMarcar'); if(m) m.onclick = function(){ m.disabled = true; api('pesqReuniao', {projetoId: p.id, data: $('pqReuData').value, hora: $('pqReuHora').value, assunto: $('pqReuAss').value}).then(receber).catch(function(e){ m.disabled = false; erroGeral(e.message); }); };
+  var m = $('pqReuMarcar'); if(m) m.onclick = function(){
+    var dt = $('pqReuData').value, hj = new Date(), hoje = hj.getFullYear() + '-' + String(hj.getMonth() + 1).padStart(2, '0') + '-' + String(hj.getDate()).padStart(2, '0');
+    if(dt && dt < hoje && !confirm('A data ' + dataBr(dt) + ' já passou. Registrar mesmo assim, como reunião que já aconteceu?')) return;
+    m.disabled = true; api('pesqReuniao', {projetoId: p.id, data: $('pqReuData').value, hora: $('pqReuHora').value, assunto: $('pqReuAss').value}).then(receber).catch(function(e){ m.disabled = false; erroGeral(e.message); }); };
   document.querySelectorAll('[data-pqtiralemb]').forEach(function(b){ b.onclick = function(){ if(!confirm('Tirar este lembrete da Agenda da equipe?')) return; b.disabled = true; api('pesqLembrete', {projetoId: p.id, apagar: b.getAttribute('data-pqtiralemb')}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
   document.querySelectorAll('[data-desmarcar]').forEach(function(b){ b.onclick = function(){ if(!confirm('Desmarcar esta reunião?')) return; b.disabled = true; api('pesqReuniao', {projetoId: p.id, apagar: b.getAttribute('data-desmarcar')}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
 }
@@ -558,7 +575,7 @@ function htmlEditor(){
   var e = S.editando, tipos = ['IC', 'Extensão', 'TCC', 'DNP', 'Outro'], papeis = ['orientador', 'coorientador', 'aluno', 'colaborador'];
   var linhaAn = function(a, i){
     return '<div class="pqLinhaEd" data-an="' + i + '"><input data-f="nome" placeholder="Análise (ex.: Acidez titulável)" value="' + esc(a.nome) + '"><input data-f="unidade" placeholder="Unidade" value="' + esc(a.unidade || '') + '">' +
-      '<input data-f="dias" placeholder="Dias (ex.: 0, 15, 21)" value="' + esc((a.dias || []).join(', ')) + '"><input data-f="reps" type="number" min="1" max="10" title="Repetições" value="' + esc(a.reps || 3) + '"><button class="link" data-tiraran="' + i + '">tirar</button>' +
+      '<input data-f="dias" placeholder="Dias (ex.: 0, 15, 21)" value="' + esc(a.diasTxt ? a.diasBruto : (a.dias || []).join(', ')) + '"><input data-f="reps" type="number" min="1" max="10" title="Repetições" value="' + esc(a.reps || 3) + '"><button class="link" data-tiraran="' + i + '">tirar</button>' +
       '<label class="pqNao"><input type="checkbox" data-f="nao"' + (a.naoFara ? ' checked' : '') + '> não será feita' + (a.naoFara ? '<input type="text" data-f="motivo" placeholder="motivo" value="' + esc(a.naoFara.motivo || '') + '">' : '') + '</label></div>';
   };
   return '<div class="caixa"><h2>' + (e.id ? '✏️ Editar projeto' : '+ Novo projeto') + '</h2>' + (e.deModelo ? '<div class="pqAlerta" style="margin:0 0 12px">🚀 Este é um modelo. Escreva o título e troque as análises, os dias e os tratamentos pelos seus. Nada é criado antes de você salvar.</div>' : '') +
@@ -593,7 +610,7 @@ function lerEditor(){
   e.analises = [].map.call(document.querySelectorAll('[data-an]'), function(r){
     var i = Number(r.getAttribute('data-an')), velho = e.analises[i] || {}, nao = r.querySelector('[data-f=nao]').checked, mot = r.querySelector('[data-f=motivo]');
     return {id: velho.id, nome: r.querySelector('[data-f=nome]').value, unidade: r.querySelector('[data-f=unidade]').value, reps: Number(r.querySelector('[data-f=reps]').value) || 3,
-      diasTxt: (r.querySelector('[data-f=dias]').value.match(/[^\d,;\s]+/) || [''])[0],
+      diasBruto: r.querySelector('[data-f=dias]').value, diasTxt: (r.querySelector('[data-f=dias]').value.match(/[^\d,;\s]+/) || [''])[0],
       dias: r.querySelector('[data-f=dias]').value.split(/[,;\s]+/).filter(Boolean).map(Number).filter(function(n){ return isFinite(n); }),
       naoFara: nao ? {motivo: mot ? mot.value : (velho.naoFara || {}).motivo || '', por: (velho.naoFara || {}).por, em: (velho.naoFara || {}).em} : null};
   });
@@ -601,7 +618,7 @@ function lerEditor(){
 }
 function ligarEditor(){
   var e = S.editando, redesenha = function(){ lerEditor(); desenhar(); };
-  $('pqMaisLote').onclick = function(){ lerEditor(); e.lotes.push({nome: 'Lote ' + (e.lotes.length + 1), data: ''}); desenhar(); };
+  $('pqMaisLote').onclick = function(){ lerEditor(); var n = e.lotes.length + 1; while(e.lotes.some(function(l){ return semAcento(l.nome).trim() === 'lote ' + n; })) n++; e.lotes.push({nome: 'Lote ' + n, data: ''}); desenhar(); };
   $('pqMaisAn').onclick = function(){ lerEditor(); e.analises.push({nome: '', unidade: '', dias: [], reps: 3}); desenhar(); };
   $('pqMaisEq').onclick = function(){ lerEditor(); e.equipe.push({nome: '', papel: 'aluno', email: ''}); desenhar(); };
   document.querySelectorAll('[data-tiralote]').forEach(function(b){ b.onclick = function(){ lerEditor(); e.lotes.splice(Number(b.getAttribute('data-tiralote')), 1); desenhar(); }; });
@@ -691,9 +708,9 @@ function ligarProjeto(){
   document.querySelectorAll('[data-proj]').forEach(function(b){ b.onclick = function(){ S.atual = b.getAttribute('data-proj'); S.corrigindo = ''; desenhar(); }; });
   var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
   var gi = $('pqGrafIA'); if(gi) gi.onclick = function(){ var t = $('pqGrafPed').value.trim(), p = projAtual(); if(!t) return; gi.disabled = true; $('pqGrafMsg').textContent = 'montando…';
-    api('pesqGrafico', {projetoId: p.id, pedido: t}).then(function(r){ S.grafIA = S.grafIA || {}; S.grafIA[p.id] = r.grafico; S.grafAberto = true; desenhar(); }).catch(function(e){ gi.disabled = false; $('pqGrafMsg').textContent = ''; erroGeral(e.message); }); };
+    api('pesqGrafico', {projetoId: p.id, pedido: t}).then(function(r){ S.grafIA = S.grafIA || {}; S.grafIA[p.id] = r.grafico; S.grafAberto = true; desenharSemPerder(['res']); }).catch(function(e){ gi.disabled = false; $('pqGrafMsg').textContent = ''; erroGeral(e.message); }); };
   var po = $('pqOrient'); if(po) po.ontoggle = function(){ S.orientAberto = po.open; };
-  var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenhar(); };
+  var gs = $('pqGrafAn'); if(gs) gs.onchange = function(){ S.grafAn = gs.value; S.grafAberto = true; desenharSemPerder(['res']); };
   document.querySelectorAll('.pqPt').forEach(function(c){ c.addEventListener('click', function(){ $('pqPtVal').textContent = c.querySelector('title').textContent; }); });
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
   ligarChat(); ligarInsights(); ligarRelatorio(); ligarReunioes();
@@ -705,7 +722,7 @@ function ligarProjeto(){
     if(!confirm(S.d.professor ? 'Encerrar o projeto para toda a equipe? Ele sai da lista "em execução" (nada é apagado e dá para reabrir).' : 'Encerrar o projeto? Ele sai da sua lista "em execução" e a equipe recebe o pedido de confirmação. Se alguém disser não, ele reabre para todos.')) return;
     encAcao('encerrar', be); };
   [['pqEncSim', 'confirmar'], ['pqEncNao', 'recusar'], ['pqReabrir', 'reabrir']].forEach(function(x){ var b = $(x[0]); if(b) b.onclick = function(){ encAcao(x[1], b); }; });
-  document.querySelectorAll('[data-hist]').forEach(function(b){ b.onclick = function(){ var id = b.getAttribute('data-hist'); S.histAberto[id] = !S.histAberto[id]; desenhar(); }; });
+  document.querySelectorAll('[data-hist]').forEach(function(b){ b.onclick = function(){ var id = b.getAttribute('data-hist'); S.histAberto[id] = !S.histAberto[id]; desenharSemPerder(['res']); }; });
   document.querySelectorAll('[data-corrigir]').forEach(function(b){ b.onclick = function(){ S.corrigindo = b.getAttribute('data-corrigir'); desenhar(); $('pqLancar').scrollIntoView({block: 'start', behavior: 'smooth'}); }; });
   var cc = $('pqCancelarCor'); if(cc) cc.onclick = function(){ S.corrigindo = ''; desenhar(); };
   var csv = $('pqCsv'); if(csv) csv.onclick = baixarCsv;
@@ -765,7 +782,7 @@ function filaEnviar(agora){
   l.reduce(function(pr, i){ return pr.then(function(){ return api('pesqLancar', Object.assign({}, i.x)).then(function(d){ ultimo = d; filaGravar(filaLer().filter(function(q){ return q.k !== i.k; })); planilhaDepois(i.x.projetoId); })
     .catch(function(e){ if(/^Sem conexão|sessão expirou/.test(e.message)) throw e;   // sem internet de novo: para e tenta depois
       var j = String(e.message).indexOf('JA_TEM: ') === 0; filaGravar(filaLer().map(function(q){ if(q.k === i.k){ q.problema = j ? 'Já existe: ' + e.message.slice(8) : e.message; q.repetida = j; } return q; })); }); }); }, Promise.resolve())
-    .catch(function(){}).then(function(){ S.filaEnviando = false; if(ultimo) receber(ultimo); filaMostrar(); });
+    .catch(function(){}).then(function(){ S.filaEnviando = false; if(ultimo) receber(ultimo, true); filaMostrar(); });
 }
 window.addEventListener('online', function(){ filaEnviar(); });
 setInterval(function(){ if(navigator.onLine !== false) filaEnviar(); }, 30000);
