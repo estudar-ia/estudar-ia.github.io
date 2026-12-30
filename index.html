@@ -1812,7 +1812,7 @@ function desenharPassos(){
 
 function comecar(){
   subtopicoAtual = null;
-  var ativo = document.querySelector('.chip.ativo');
+  var ativo = document.querySelector('#chips .chip.ativo');   // só as sugestões de tema (o filtro "Todos" da área logada também é .chip.ativo)
   estado = {turnos:[], mapa:null, convite:'', rodada:0, indiceInicial:null,
             indiceAtual:null, segundos:0,
             rodadasMin:estado.rodadasMin, rodadasMax:estado.rodadasMax};

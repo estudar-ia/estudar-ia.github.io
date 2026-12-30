@@ -1041,9 +1041,15 @@ function trocarQuestaoNaTela(pid, qid, muda, agoraServidor){
   desenharAbertas(gruposAbertas);
 }
 
+// 30/12/2026: o que o aluno escreve fica guardado neste aparelho (com os sinais) até ser enviado: recarregar ou o celular fechar a aba não apaga
+var enviandoQ = {}, RASC_Q = 'rascQ_' + String(token || '').slice(-16);
+(function(){ try{ var g = JSON.parse(localStorage.getItem(RASC_Q) || 'null'); if(!g) return; if(Date.now() - g.t > 86400000){ localStorage.removeItem(RASC_Q); return; } rascunho = g.r || {}; sinais = g.s || {}; }catch(e){} })();
+function guardarRascunhoQ(){ gravarLS(RASC_Q, Object.keys(rascunho).length ? JSON.stringify({t: Date.now(), r: rascunho, s: sinais}) : null); }
 function desenharAbertas(grupos){
   var el = $('qAbertas');
   if(!grupos.length){ el.innerHTML = ''; return; }
+  // chegou outra questão enquanto ele escrevia: o cursor volta para o mesmo ponto (no celular o teclado não fecha)
+  var fc = document.activeElement, foco = fc && fc.matches('#qAbertas [data-txt]') ? {q: fc.closest('[data-q]').dataset.q, a: fc.selectionStart, b: fc.selectionEnd} : null;
   el.innerHTML = grupos.map(function(g){
     var desvio = g.agora - Date.now();
     var n = g.questoes.length, feitaQ = function(q){ return !q.aguardando && (q.respondida || q.esgotada); }, feitas = g.questoes.filter(feitaQ);
@@ -1081,17 +1087,18 @@ function desenharAbertas(grupos){
           h += '<button type="button" class="opc" data-alt="' + a.i + '" aria-pressed="' + (rascunho[q.id] === a.i) + '">' + String.fromCharCode(65 + k) + ') ' + esc(a.texto) + '</button>';
         });
       } else h += '<textarea data-txt placeholder="Escreva sua resposta em poucas linhas">' + esc(rascunho[q.id] || '') + '</textarea>';
-      h += '<div class="botoes"><button type="button" data-enviar>Enviar resposta</button></div><div data-msg></div></div>';
+      h += '<div class="botoes"><button type="button" data-enviar' + (enviandoQ[q.id] ? ' disabled>Enviando…' : '>Enviar resposta') + '</button></div><div data-msg></div></div>';
     });
     if(feitas.length) h += '<details class="caixa" style="padding:8px 14px"><summary style="cursor:pointer">✓ <b>' + feitas.length + ' de ' + n + ' já respondida' + (feitas.length > 1 ? 's' : '') + '</b></summary>' + listaFeitas + notaRes + '</details>';
     return h;
   }).join('');
 
+  if(foco){ var volta = el.querySelector('[data-q="' + foco.q + '"] [data-txt]'); if(volta){ volta.focus({preventScroll: true}); volta.setSelectionRange(foco.a, foco.b); } }
   el.querySelectorAll('[data-q]').forEach(function(card){
     var qid = card.dataset.q, pid = card.dataset.prof;
     card.querySelectorAll('[data-alt]').forEach(function(b){
       b.addEventListener('click', function(){
-        rascunho[qid] = Number(b.dataset.alt);
+        rascunho[qid] = Number(b.dataset.alt); guardarRascunhoQ();
         card.querySelectorAll('[data-alt]').forEach(function(x){ x.setAttribute('aria-pressed', String(x === b)); });
       });
     });
@@ -1130,21 +1137,23 @@ function desenharAbertas(grupos){
         // trecho grande vindo do teclado = microfone do teclado (ditado): permitido, só fica anotado
         if(salto >= 15 && doTeclado){ s.ditado++; s.ditadoChars += salto; }
         else s.maiorSalto = Math.max(s.maiorSalto, salto);
-        s.ultimoTam = ta.value.length;
+        s.ultimoTam = ta.value.length; guardarRascunhoQ();
       });
     }
     var bt = card.querySelector('[data-enviar]');
     if(bt) bt.addEventListener('click', function(){
       var r = rascunho[qid];
       if(r === undefined || r === ''){ card.querySelector('[data-msg]').innerHTML = '<div class="erro">Responda antes de enviar.</div>'; return; }
-      bt.disabled = true; bt.textContent = 'Enviando…';
+      bt.disabled = true; bt.textContent = 'Enviando…'; enviandoQ[qid] = 1;
       var s = sinais[qid], env = s ? {colagens:s.colagens, saidas:s.saidas, foraSeg:s.foraSeg, maiorSalto:s.maiorSalto, eventos:s.eventos, ditado:s.ditado, ditadoChars:s.ditadoChars,
         segundos: s.inicio ? Math.round((Date.now() - s.inicio) / 1000) : 0} : null;
       api('responder', {professorId: pid, questaoId: qid, resposta: r, sinais: env}).then(function(res){
         if(res && res.aberta) corrigirComFila(pid, qid, 0);
-        delete rascunho[qid]; delete sinais[qid];
+        delete enviandoQ[qid]; delete rascunho[qid]; delete sinais[qid]; guardarRascunhoQ();
         trocarQuestaoNaTela(pid, qid, function(q){ q.respondida = true; return q; });
-      }).catch(function(e){ bt.disabled = false; bt.textContent = 'Enviar resposta'; card.querySelector('[data-msg]').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+      }).catch(function(e){ delete enviandoQ[qid];
+        var c = $('qAbertas').querySelector('[data-q="' + qid + '"]'), b2 = c && c.querySelector('[data-enviar]'); if(!b2) return;   // a tela pode ter sido redesenhada no meio
+        b2.disabled = false; b2.textContent = 'Enviar resposta'; c.querySelector('[data-msg]').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
     });
   });
 }
@@ -2182,37 +2191,49 @@ function ligarModoRevisao(el, r){
 function telaRevisaoProva(m, titulo){
   EST.m = m; var el = $('alunoDetalhe');
   $('alunoLista').classList.add('oculto'); el.classList.remove('oculto'); window.scrollTo(0, 0);
-  return function(corpo){ el.innerHTML = '<div class="caixa" style="margin-bottom:0"><button type="button" class="link" data-voltar>&#8592; voltar</button> <span class="aviso">🔁 Revisão · ' + esc(m.nome) + '</span></div><div class="caixa"><h2>' + titulo + '</h2>' + corpo + '</div>';
-    el.querySelector('[data-voltar]').addEventListener('click', function(){ voltarListaAluno(); abaAluno('desemp'); carregarDesempenho(true); }); return el; };
+  var cx = null, pinta = function(corpo){ el.innerHTML = '<div class="caixa" style="margin-bottom:0"><button type="button" class="link" data-voltar>&#8592; voltar</button> <span class="aviso">🔁 Revisão · ' + esc(m.nome) + '</span></div><div class="caixa"><h2>' + titulo + '</h2>' + corpo + '</div>';
+    cx = el.firstChild;
+    el.querySelector('[data-voltar]').addEventListener('click', function(){ if(!podeSairEstudo()) return; el.innerHTML = ''; voltarListaAluno(); abaAluno('desemp'); carregarDesempenho(true); }); return el; };
+  pinta.viva = function(){ return naTela(cx); };
+  return pinta;
 }
 // simulado: questões abertas com tempo; a IA corrige no fim
 function abrirSimulado(m, temaIds){
   var pinta = telaRevisaoProva(m, '📝 Simulado ' + ajuda(BAL.simulado));
+  // simulado começado e não entregue (celular fechou, página recarregou): dá para continuar com o que já escreveu
+  var kS = 'simAluno_' + String(token || '').slice(-16) + '_' + m.disciplinaId, g = null; try{ g = JSON.parse(lerLS(kS) || 'null'); }catch(e){}
+  if(g && (Date.now() - g.t > 86400000 || !confirm('Você tem um simulado começado e não entregue. Continuar de onde parou?\n\nEm Cancelar, um simulado novo é montado.'))){ g = null; gravarLS(kS, null); }
   pinta('<p class="carregando">Montando o simulado… (pode levar uns 20 segundos)</p>');
-  api('simuladoMontar', {professorId: m.professorId, disciplinaId: m.disciplinaId, temaIds: temaIds || []}).then(function(sim){
-    var fim = Date.now() + sim.minutos * 60000;
+  (g ? Promise.resolve(g.sim) : api('simuladoMontar', {professorId: m.professorId, disciplinaId: m.disciplinaId, temaIds: temaIds || []})).then(function(sim){
+    if(!pinta.viva()) return;
+    var fim = g ? g.fim : Date.now() + sim.minutos * 60000;
     var el = pinta('<p class="aviso" style="margin-top:0">' + sim.questoes.length + ' questões · tempo: <b><span id="simRelogio"></span></b> (o tempo é só um guia: você pode entregar depois). Responda como na prova, com suas palavras.</p>' +
       sim.questoes.map(function(q, i){ return '<div style="border-top:1px dashed var(--linha);padding:10px 0"><p style="margin:0 0 4px"><span class="tag">' + esc(q.tema) + '</span></p><p style="margin:0 0 6px"><b>' + (i + 1) + '. ' + esc(q.enunciado) + '</b></p>' + figEstudoHtml(q.figura) + '<textarea data-simresp="' + esc(q.id) + '" style="min-height:120px" placeholder="Sua resposta"></textarea></div>'; }).join('') +
       '<div class="botoes"><button type="button" id="btSimEntregar">Entregar o simulado</button></div><div id="msgSim"></div>');
     el.querySelectorAll('[data-simresp]').forEach(function(ta){ var b = function(e){ e.preventDefault(); }; ta.addEventListener('paste', b); ta.addEventListener('drop', b); });
+    var guardar = function(){ var r = {}; el.querySelectorAll('[data-simresp]').forEach(function(x){ r[x.dataset.simresp] = x.value; }); gravarLS(kS, JSON.stringify({t: Date.now(), sim: sim, fim: fim, r: r})); };
+    el.querySelectorAll('[data-simresp]').forEach(function(x){ if(g && g.r) x.value = g.r[x.dataset.simresp] || ''; x.addEventListener('input', guardar); });
     var rel = setInterval(function(){ var x = $('simRelogio'); if(!x){ clearInterval(rel); return; } var r = Math.max(0, fim - Date.now()); x.textContent = Math.floor(r / 60000) + ':' + ('0' + Math.floor(r % 60000 / 1000)).slice(-2) + (r ? '' : ' (acabou o tempo)'); }, 1000);
     $('btSimEntregar').addEventListener('click', function(){
       var resp = {}; el.querySelectorAll('[data-simresp]').forEach(function(ta){ resp[ta.dataset.simresp] = ta.value; });
+      var vazias = Object.keys(resp).filter(function(k){ return !resp[k].trim(); }).length;
+      if(vazias && !confirm(vazias + ' de ' + sim.questoes.length + ' questões estão em branco e valem zero. Entregar assim mesmo?')) return;
       var bt = this; bt.disabled = true; $('msgSim').innerHTML = '<p class="carregando">Corrigindo o simulado… (uns 20 a 40 segundos)</p>';
       api('simuladoEntregar', {professorId: m.professorId, disciplinaId: m.disciplinaId, respostas: resp}).then(function(r){
-        clearInterval(rel);
+        clearInterval(rel); gravarLS(kS, null); if(!pinta.viva()) return;
         pinta('<div style="text-align:center;margin:6px 0 12px"><span class="aviso">a nota que você tiraria hoje</span><div class="numEst" style="font-size:42px;color:' + notaCor(r.nota) + '">' + String(r.nota).replace('.', ',') + '</div></div>' + (r.geral ? '<p>' + esc(r.geral) + '</p>' : '') +
           r.itens.map(function(x, i){ return '<div class="eixo" style="border-color:' + corDom(x.nota) + '"><b>' + (i + 1) + '. ' + esc(x.enunciado) + '</b> <span class="aviso">· ' + dezEst(x.nota) + '</span>' + (x.acertos ? '<br><b>Acertou:</b> ' + esc(x.acertos) : '') + (x.faltou ? '<br><b>Faltou:</b> ' + esc(x.faltou) : '') + '</div>'; }).join('') +
           '<p class="aviso">As respostas entraram no seu estudo: o plano e o caderno já usam essas notas.</p>');
-      }).catch(function(e){ bt.disabled = false; $('msgSim').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+      }).catch(function(e){ if(/já foi entregue/.test(e.message)) gravarLS(kS, null); if(!pinta.viva()) return; bt.disabled = false; $('msgSim').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
     });
-  }).catch(function(e){ pinta('<p class="erro">' + esc(e.message) + '</p>'); });
+  }).catch(function(e){ if(pinta.viva()) pinta('<p class="erro">' + esc(e.message) + '</p>'); });
 }
 // revisão relâmpago: 3 questões rápidas de assuntos diferentes
 function abrirRelampago(m, temaIds){
   var pinta = telaRevisaoProva(m, '⚡ Revisão relâmpago');
   pinta('<p class="carregando">Separando 3 questões rápidas…</p>');
   api('relampago', {professorId: m.professorId, disciplinaId: m.disciplinaId, temaIds: temaIds || []}).then(function(r){
+    if(!pinta.viva()) return;
     var qs = r.questoes || [], L = 'ABCDE', certas = 0, respondidas = 0;
     var el = pinta('<p class="aviso" style="margin-top:0">Assuntos diferentes, uma atrás da outra, como na prova. Leva uns 3 minutos.</p>' + qs.map(function(q, qi){
       return '<div style="border-top:1px dashed var(--linha);padding:10px 0"><p style="margin:0 0 4px"><span class="tag">' + esc(q.tema) + '</span>' + (q.aula ? ' <span class="aviso">· da aula ' + esc(q.aula) + '</span>' : '') + '</p><p style="margin:0 0 6px"><b>' + (qi + 1) + '. ' + esc(q.pergunta) + '</b></p>' +
@@ -2225,19 +2246,20 @@ function abrirRelampago(m, temaIds){
       box.innerHTML = '<div class="' + (certo ? 'ok' : 'erro') + '" style="margin:6px 0">' + (certo ? '✓ Isso! ' : '✗ A certa é a ' + L.charAt(q.correta) + '. ') + esc(q.explicacao || '') + '</div>';
       if(respondidas === qs.length) $('relFim').innerHTML = '<div class="ok">Você acertou <b>' + certas + ' de ' + qs.length + '</b>. ' + (certas === qs.length ? 'Ótimo! 🎉' : 'Vale rever os assuntos que errou.') + '</div>';
     }); });
-  }).catch(function(e){ pinta('<p class="erro">' + esc(e.message) + '</p>'); });
+  }).catch(function(e){ if(pinta.viva()) pinta('<p class="erro">' + esc(e.message) + '</p>'); });
 }
 // folha de véspera: 1 página com o essencial e os seus erros
 function abrirFolhaVespera(m, temaIds){
   var pinta = telaRevisaoProva(m, '📄 Folha de véspera');
   pinta('<p class="carregando">Montando a sua folha de véspera… (uns 20 segundos)</p>');
   api('folhaVespera', {professorId: m.professorId, disciplinaId: m.disciplinaId, temaIds: temaIds || []}).then(function(f){
+    if(!pinta.viva()) return;
     pinta('<p class="aviso" style="margin-top:0">O essencial de cada assunto da prova, as equações e o erro que <b>você</b> mais comete. Leia na véspera, com calma.</p>' +
       f.temas.map(function(t){ return '<div class="eixo" style="border-color:#2E62C6"><b>' + esc(t.tema) + '</b>' + t.pontos.map(function(p){ return '<br>• ' + esc(p); }).join('') +
         (t.equacoes.length ? '<div style="margin-top:4px;color:#1F4FB8;font-weight:bold">' + t.equacoes.map(esc).join('<br>') + '</div>' : '') + (t.cuidado ? '<div style="margin-top:4px;color:#c62828">⚠️ ' + esc(t.cuidado) + '</div>' : '') + '</div>'; }).join('') +
       (f.dicas.length ? '<div class="eixo" style="border-color:#1a7a3c"><b>No dia da prova</b>' + f.dicas.map(function(d){ return '<br>• ' + esc(d); }).join('') + '</div>' : '') +
       '<div class="botoes"><button type="button" class="secundario mini" onclick="window.print()">🖨 Imprimir</button></div>');
-  }).catch(function(e){ pinta('<p class="erro">' + esc(e.message) + '</p>'); });
+  }).catch(function(e){ if(pinta.viva()) pinta('<p class="erro">' + esc(e.message) + '</p>'); });
 }
 // explicar para um colega: abre o Estudar com IA (fala livre) e marca a tarefa
 // abre o Estudar com IA já no assunto; o aluno sai quando quiser e, se tiver nota, escolhe se registra (só então a tarefa sai da lista)
@@ -2601,7 +2623,9 @@ function abrirTreino(m){
   $('alunoLista').classList.add('oculto'); el.classList.remove('oculto');
   el.innerHTML = cabEstudo(m) + '<div class="caixa"><p class="carregando">Carregando…</p></div>';
   el.querySelector('[data-voltar]').addEventListener('click', function(){ if(m.livre) voltarListaAluno(); else abrirEstudo(m); });
+  var espera = el.querySelector('.carregando');
   api('estudoInicio', {professorId: m.professorId, disciplinaId: m.disciplinaId}).then(function(r){
+    if(!naTela(espera)) return;
     var h = cabEstudo(m) + '<div class="caixa"><h2>📝 Treinar questões · ' + esc(m.nome) + '</h2>';
     if(r.prova) h += '<div class="ajudaEst" style="margin-top:0"><b>🎯 Próxima prova: ' + esc(r.prova.titulo) + ' · ' + esc(String(r.prova.data).split(' ')[0]) + '</b> (' + (r.prova.dias === 0 ? 'hoje' : 'em ' + r.prova.dias + ' dia' + (r.prova.dias > 1 ? 's' : '')) + ')' +
       (r.prova.foco ? (r.prova.aulas.length ? ' — cai: aula' + (r.prova.aulas.length > 1 ? 's ' : ' ') + r.prova.aulas.join(', ') + '.' : '') + ' As questões são só dos assuntos que caem nesta prova.' : ' — o professor não marcou os assuntos: as questões são de todas as aulas já dadas.') + '</div>';
@@ -2653,12 +2677,21 @@ function ligarAssuntosEstudo(el){
     try{ var o = JSON.parse(localStorage.getItem('estudo_assuntos_abertos') || '{}') || {}; if(ab) o[k] = 1; else delete o[k]; localStorage.setItem('estudo_assuntos_abertos', JSON.stringify(o)); }catch(e){}
   }); });
 }
+// resposta que chega depois que o aluno já foi para outra tela não pode cobrir o que ele está vendo (ou escrevendo)
+function naTela(no){ return !!no && document.body.contains(no); }
+function estudoSemEnviar(){
+  var ta = $('estResp'); if(ta && ta.offsetParent && !$('estEnviar').disabled && ta.value.trim().length >= 20) return true;
+  return Array.prototype.some.call(document.querySelectorAll('[data-simresp]'), function(x){ return x.offsetParent && x.value.trim().length >= 20; });
+}
+function podeSairEstudo(){ return !estudoSemEnviar() || confirm('Você escreveu uma resposta e ainda não enviou. Sair e perder o que escreveu?'); }
+window.addEventListener('beforeunload', function(e){ if(estudoSemEnviar()){ e.preventDefault(); e.returnValue = ''; } });
 function pedirQuestaoEstudo(temaId){
   var m = EST.m, el = $('alunoDetalhe');
   el.innerHTML = cabEstudo(m) + '<div class="caixa"><p class="carregando">Preparando a questão…</p></div>';
   el.querySelector('[data-voltar]').addEventListener('click', function(){ voltarEstudo(m); });
-  api('estudoProxima', {professorId: m.professorId, disciplinaId: m.disciplinaId, temaId: temaId}).then(function(q){ EST.q = q; EST.ultima = null; desenharQuestaoEstudo(''); })
-    .catch(function(e){ el.innerHTML = cabEstudo(m) + '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; el.querySelector('[data-voltar]').addEventListener('click', function(){ voltarEstudo(m); }); });
+  var espera = el.querySelector('.carregando');
+  api('estudoProxima', {professorId: m.professorId, disciplinaId: m.disciplinaId, temaId: temaId}).then(function(q){ if(!naTela(espera)) return; EST.q = q; EST.ultima = null; desenharQuestaoEstudo(''); })
+    .catch(function(e){ if(!naTela(espera)) return; el.innerHTML = cabEstudo(m) + '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; el.querySelector('[data-voltar]').addEventListener('click', function(){ voltarEstudo(m); }); });
 }
 // figura (gráfico calculado, tabela ou diagrama) de uma questão do estudo: desenhada pelo figuras.js; vazio sem figura
 function figEstudoHtml(f){ return f && window.FigEstudo ? window.FigEstudo.html(f) : ''; }
@@ -2673,7 +2706,7 @@ function desenharQuestaoEstudo(rascunhoTxt){
     '<textarea id="estResp" placeholder="Escreva sua resposta com suas palavras…" style="min-height:140px">' + esc(rascunhoTxt || '') + '</textarea>' +
     '<div class="botoes"><button type="button" id="estEnviar">Enviar resposta</button><button type="button" class="secundario" id="estPular">Pular esta questão</button></div><div id="estMsg"></div></div>';
   el.innerHTML = h;
-  el.querySelector('[data-voltar]').addEventListener('click', function(){ voltarEstudo(m); });
+  el.querySelector('[data-voltar]').addEventListener('click', function(){ if(podeSairEstudo()) voltarEstudo(m); });
   var ta = $('estResp');
   // colar continua bloqueado (o microfone do teclado funciona normalmente)
   var barrar = function(e){ e.preventDefault(); $('estMsg').innerHTML = '<div class="erro">Escreva a resposta com suas palavras.</div>'; };
@@ -2682,18 +2715,20 @@ function desenharQuestaoEstudo(rascunhoTxt){
   $('estAjuda').addEventListener('change', function(){ $('estAjudaBox').classList.toggle('oculto', !this.checked); });
   EST.conf = '';
   el.querySelectorAll('[data-conf]').forEach(function(b){ b.addEventListener('click', function(){ EST.conf = b.dataset.conf; el.querySelectorAll('[data-conf]').forEach(function(x){ x.classList.toggle('secundario', x !== b); }); }); });
-  $('estPular').addEventListener('click', function(){ pedirQuestaoEstudo(EST.modo === 'hub' ? EST.temaAtual || '' : ''); });
+  $('estPular').addEventListener('click', function(){ if(podeSairEstudo()) pedirQuestaoEstudo(EST.modo === 'hub' ? EST.temaAtual || '' : ''); });
   $('estEnviar').addEventListener('click', function(){
     var txt = ta.value.trim();
     if(txt.length < 10){ $('estMsg').innerHTML = '<div class="erro">Escreva sua resposta antes de enviar.</div>'; return; }
     var b = this; b.disabled = true; $('estMsg').innerHTML = '<p class="carregando">Corrigindo… (uns 10 a 20 segundos)</p>';
     var tentar = function(n){
       api('estudoResponder', {professorId: m.professorId, disciplinaId: m.disciplinaId, questaoId: q.id, resposta: txt, usouAjuda: $('estAjuda').checked, confianca: EST.conf || ''})
-        .then(function(r){ EST.ultima = r; desenharCorrecaoEstudo(txt); })
+        .then(function(r){ if(!naTela(b)) return; EST.ultima = r;   // saiu antes: a correção fica em Minhas respostas
+          desenharCorrecaoEstudo(txt); })
         .catch(function(e){
+          if(!naTela(b)) return;
           if(/ocupada/i.test(e.message) && n < 2){
             $('estMsg').innerHTML = '<p class="carregando">A IA está ocupada agora (muita gente no mesmo minuto). Tento de novo sozinho em 40 segundos; sua resposta está guardada aqui.</p>';
-            setTimeout(function(){ if($('estMsg')) { $('estMsg').innerHTML = '<p class="carregando">Corrigindo…</p>'; tentar(n + 1); } }, 40000 + Math.random() * 10000);
+            setTimeout(function(){ if(naTela(b)) { $('estMsg').innerHTML = '<p class="carregando">Corrigindo…</p>'; tentar(n + 1); } }, 40000 + Math.random() * 10000);
             return;
           }
           b.disabled = false; $('estMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>';
