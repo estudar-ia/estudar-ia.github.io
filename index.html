@@ -1134,22 +1134,21 @@ function redefinirSenha(){
   }).catch(function(e){ msgRec(e.message, 'var(--vermelho)'); });
 }
 
-function criarConta(){
+// um toque só: o botão mostra que está trabalhando e não manda de novo (30/12/2026: três toques eram três tentativas de senha)
+function enviarAuth(form, fazendo, acao, ids){
+  var bt = document.querySelector('#' + form + ' .botoes button'), dados = {}, falta = null, texto = bt.textContent;
+  if(bt.disabled) return;
   document.getElementById('erroAuth').classList.add('oculto');
-  api('cadastrar', {
-    nome: document.getElementById('cNome').value,
-    email: document.getElementById('cEmail').value,
-    senha: document.getElementById('cSenha').value
-  }).then(logou).catch(erroAuth);
+  Object.keys(ids).forEach(function(k){ var el = document.getElementById(ids[k]); dados[k] = el.value; if(!el.value.trim() && !falta) falta = el; });
+  if(falta){ erroAuth({message: 'Preencha todos os campos.'}); falta.focus(); return; }
+  function solta(){ bt.disabled = false; bt.textContent = texto; }
+  bt.disabled = true; bt.textContent = fazendo;
+  api(acao, dados).then(function(r){ setTimeout(solta, voltarParaAulas ? 8000 : 0); logou(r); }).catch(function(e){ solta(); erroAuth(e); });
 }
 
-function entrarConta(){
-  document.getElementById('erroAuth').classList.add('oculto');
-  api('entrar', {
-    email: document.getElementById('eEmail').value,
-    senha: document.getElementById('eSenha').value
-  }).then(logou).catch(erroAuth);
-}
+function criarConta(){ enviarAuth('formCriar', 'Criando a conta…', 'cadastrar', {nome: 'cNome', email: 'cEmail', senha: 'cSenha'}); }
+
+function entrarConta(){ enviarAuth('formEntrar', 'Entrando…', 'entrar', {email: 'eEmail', senha: 'eSenha'}); }
 
 // Enter nos campos de login: e-mail passa para a senha; na senha, entra (o mesmo vale para criar conta e recuperar senha)
 (function(){
@@ -2123,6 +2122,6 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 </script>
 <script src="avisos.js?v=13"></script>
 <script src="chat.js?v=7"></script>
-<script src="ajuda.js?v=9"></script>
+<script src="ajuda.js?v=10"></script>
 </body>
 </html>

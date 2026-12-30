@@ -37,7 +37,8 @@
 
   var css = document.createElement('style');
   css.textContent =
-    '.ajQ{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;min-width:19px;border-radius:50%;border:1.5px solid #2E62C6;background:#fff;color:#2E62C6;font:bold 12px/1 Arial,sans-serif;cursor:pointer;margin-left:6px;padding:0;vertical-align:middle;box-shadow:none;text-transform:none;letter-spacing:0}' +
+    '.ajQ::after{content:"";position:absolute;inset:-8px}' +   // área de toque maior no celular, mesma aparência
+    '.ajQ{position:relative;display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;min-width:19px;border-radius:50%;border:1.5px solid #2E62C6;background:#fff;color:#2E62C6;font:bold 12px/1 Arial,sans-serif;cursor:pointer;margin-left:6px;padding:0;vertical-align:middle;box-shadow:none;text-transform:none;letter-spacing:0}' +
     '.ajQ:hover{background:#2E62C6;color:#fff;transform:none}' +
     '.ajPop{position:absolute;z-index:9000;background:#fff;color:#0E2A5C;border:1.5px solid #2E62C6;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:10px 12px;font:14px/1.45 Arial,sans-serif;max-width:min(330px,92vw);text-align:left;text-transform:none;letter-spacing:0;font-weight:normal}' +
     '.ajPop b{color:#17389C}.ajPop .ajFechar{float:right;border:0;background:none;color:#5b6b86;cursor:pointer;font-size:16px;margin:-4px -4px 0 6px;box-shadow:none;padding:0 4px}' +
