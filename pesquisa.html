@@ -66,6 +66,8 @@
   label.pqArq input{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}
   .pqConf{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bloco);border:1px solid #b9dcc6}
   .pqConf td{padding:5px 4px}.pqConf input,.pqConf select{padding:5px 7px;font-size:13px}
+  /* no celular cada linha da conferência da foto vira um cartão: tratamento e lote por extenso */
+  @media (max-width:600px){ .pqCfTab,.pqCfTab tbody,.pqCfTab tr,.pqCfTab td{display:block;width:auto;min-width:0} .pqCfTab tr:first-child{display:none} .pqCfTab tr{background:#fff;border:1px solid var(--linha,#cfdcd4);border-radius:8px;padding:8px 10px;margin-bottom:10px} .pqCfTab td{border:0;padding:3px 0;text-align:left} .pqCfTab select{width:100%} }
   .pqIleg{border-color:#e6c200!important;background:#fffbe6!important}
   @media (max-width:760px){
     body{padding:12px}.cabecalho h1{font-size:23px}
@@ -842,12 +844,14 @@ function mostrarConfFoto(p, r){
   var lotes = dd.lotes.map(function(l){ return [l.nome, l.nome]; }), trats = dd.tratamentos.map(function(x){ return [x, x]; });
   var h = '<div class="pqConf"><b>Confira o que a IA leu</b> <span class="aviso">(tudo pode ser corrigido)</span>' +
     '<div class="pqCampos" style="margin-top:8px"><div><label class="rot">Data da análise</label><input type="date" id="cfData" value="' + esc(r.dataAnalise) + '"' + (r.dataAnalise ? '' : ' class="pqIleg"') + '><span class="aviso">' + (r.dataAnalise ? 'lida: ' + esc(r.dataOrigem || 'escrita na página') : '⚠ não há data escrita: informe quando a análise foi feita (nunca usamos o dia de hoje)') + '</span></div></div>' +
-    '<div class="pqTabela"><table style="margin-top:8px"><tr><th>Análise</th>' + (trats.length ? '<th>Tratamento</th>' : '') + (lotes.length ? '<th>Lote</th>' : '') + '<th>Repetições</th><th>De onde veio</th></tr>' +
+    '<div class="pqTabela"><table class="pqCfTab" style="margin-top:8px"><tr><th>Análise</th>' + (trats.length ? '<th>Tratamento</th>' : '') + (lotes.length ? '<th>Lote</th>' : '') + '<th>Repetições</th><th>De onde veio</th></tr>' +
     r.itens.map(function(it, i){ return '<tr data-cfi="' + i + '"><td>' + sel(at.map(function(a){ return [a.id, a.nome]; }), it.analise, 'an') + (it.analise ? '' : '<div class="aviso">lido: ' + esc(it.analiseLida) + '</div>') + '</td>' +
       (trats.length ? '<td>' + sel(trats, it.tratamento, 'tr') + (it.tratamento || !it.tratamentoLido ? '' : '<div class="aviso">lido: ' + esc(it.tratamentoLido) + '</div>') + '</td>' : '') +
       (lotes.length ? '<td>' + sel(lotes, it.lote || (lotes.length === 1 ? lotes[0][0] : ''), 'lo') + '</td>' : '') +
-      '<td>' + it.reps.map(function(v, k){ return '<input data-cfr="' + k + '" style="width:70px;display:inline-block;margin:0 4px 4px 0" value="' + esc(v) + '"' + (it.ilegivel.indexOf(k + 1) !== -1 || /\?/.test(v) ? ' class="pqIleg" title="ilegível: confira"' : '') + '>'; }).join('') + '</td><td class="aviso">' + esc(it.origem) + '</td></tr>'; }).join('') +
-    '</table></div><div class="pqBts"><span id="cfMsg" class="aviso"></span><span style="margin-left:auto"></span><button class="secundario" id="cfDesc">Descartar</button><button id="cfGravar">Gravar ' + (r.itens.length > 1 ? 'os ' + r.itens.length + ' resultados' : 'o resultado') + '</button></div></div>';
+      '<td>' + it.reps.map(function(v, k){ return '<input data-cfr="' + k + '" style="width:70px;display:inline-block;margin:0 4px 4px 0" value="' + esc(v) + '"' + (it.ilegivel.indexOf(k + 1) !== -1 || (it.longe || []).indexOf(k + 1) !== -1 || /\?/.test(v) ? ' class="pqIleg" title="confira"' : '') + '>'; }).join('') + ((it.longe || []).length ? '<div class="pqFora">' + it.longe.map(function(k){ return esc(it.reps[k - 1]); }).join(' e ') + ' está muito longe dos outros. Faltou a vírgula?</div>' : '') + '</td><td class="aviso">' + esc(it.origem) + '</td></tr>'; }).join('') +
+    '</table></div>' + ((r.fora || []).length ? '<div class="pqAlerta"><b>Também está na página, mas não será gravado</b> (a análise ou o tratamento não existe no projeto):' + r.fora.map(function(f){ return '<br>• ' + esc(f); }).join('') + '<br>Se faz parte, inclua em ✏️ editar projeto e leia a foto de novo.</div>' : '') +
+    '<label class="rot" for="cfObs" style="margin-top:8px">Observação anotada na página</label><input id="cfObs" maxlength="300" value="' + esc(String(r.anotacoes || '').replace(/^obs[.:]*\s*/i, '')) + '" placeholder="Aconteceu algo com a amostra? (opcional)">' +
+    '<div class="pqBts"><span id="cfMsg" class="aviso"></span><span style="margin-left:auto"></span><button class="secundario" id="cfDesc">Descartar</button><button id="cfGravar">Gravar ' + (r.itens.length > 1 ? 'os ' + r.itens.length + ' resultados' : 'o resultado') + '</button></div></div>';
   $('pqConfFoto').innerHTML = h;
   $('cfDesc').onclick = function(){ $('pqConfFoto').innerHTML = ''; $('pqMsgFoto').innerHTML = ''; };
   $('cfGravar').onclick = function(){
@@ -857,7 +861,7 @@ function mostrarConfFoto(p, r){
     document.querySelectorAll('[data-cfi]').forEach(function(tr){ var g = function(a){ var s = tr.querySelector('[data-cf=' + a + ']'); return s ? s.value : ''; };
       var reps = [].map.call(tr.querySelectorAll('[data-cfr]'), function(i){ return i.value.trim(); }).filter(Boolean);
       if(!g('an')) erro = 'Escolha a análise de cada linha.'; else if(reps.some(function(v){ return !isFinite(Number(v.replace(',', '.'))); })) erro = 'Corrija os valores com "?" ou que não são números.';
-      lista.push({projetoId: p.id, analise: g('an'), tratamento: g('tr'), lote: g('lo'), dataAnalise: data, dia: '', reps: reps, obs: 'lido de foto do caderno'}); });
+      lista.push({projetoId: p.id, analise: g('an'), tratamento: g('tr'), lote: g('lo'), dataAnalise: data, dia: '', reps: reps, obs: 'lido de foto do caderno' + ($('cfObs').value.trim() ? '. ' + $('cfObs').value.trim() : '')}); });
     if(erro){ msg.innerHTML = '<span class="pqFora">' + esc(erro) + '</span>'; return; }
     bt.disabled = true; msg.textContent = 'Gravando ' + (lista.length > 1 ? 'os ' + lista.length + ' resultados…' : 'o resultado…');
     lancarPesq({projetoId: p.id, lista: lista, foto: r.fotoB64})   // uma chamada só para todos (se uma linha tiver problema, nada é gravado)
