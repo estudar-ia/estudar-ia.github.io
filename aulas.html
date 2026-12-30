@@ -476,7 +476,7 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
         <div id="listaMaterias" style="margin-top:14px"></div>
       </div>
     </div>
-    <div id="alunoDetalhe" class="oculto"></div>
+    <div id="alunoDetalhe" class="oculto" style="min-height:95vh"></div>
   </section>
 
   <!-- ================= PROFESSOR ================= -->
@@ -1828,6 +1828,12 @@ function desenharVolta(){
     else { voltarListaAluno(); abaAluno('desemp'); setTimeout(function(){ window.scrollTo(0, x.y || 0); }, 300); }
   });
 }
+// "ir para o alto" das telas do aluno: com questão da aula aberta em cima, o alto da página mostraria as questões, e não o que ele tocou (30/12/2026)
+function topoAluno(){
+  var d = $('alunoDetalhe'); if(d.classList.contains('oculto')) d = $('alunoLista');
+  var y = d.getBoundingClientRect().top + (window.pageYOffset || 0);
+  window.scrollTo(0, y > window.innerHeight * 0.75 ? y - 10 : 0);
+}
 function voltarListaAluno(){ if(typeof fimLeitura === 'function') fimLeitura(); $('alunoLista').classList.remove('oculto'); $('alunoDetalhe').classList.add('oculto'); }
 
 /* ================= MINHAS PROVAS (aluno) =================
@@ -1988,7 +1994,7 @@ function abrirCaderno(m){
   $('alunoLista').classList.add('oculto'); el.classList.remove('oculto');
   el.innerHTML = cabEstudo(m) + '<div class="caixa"><p class="carregando">Abrindo o seu caderno…</p></div>';
   el.querySelector('[data-voltar]').addEventListener('click', voltarListaAluno);
-  window.scrollTo(0, 0);
+  topoAluno();
   api('estudoCaderno', {professorId: m.professorId, disciplinaId: m.disciplinaId}).then(function(r){ desenharCaderno(m, r); })
     .catch(function(e){ el.innerHTML = cabEstudo(m) + '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; el.querySelector('[data-voltar]').addEventListener('click', voltarListaAluno); });
 }
@@ -2047,7 +2053,7 @@ function desenharCaderno(m, r){
     EST.m = m; EST.q = {id: q.id, enunciado: q.enunciado, ajuda: q.ajuda || [], figura: (q.modelo || {}).figura || null, tema: a.grupo ? a.grupo + ' › ' + a.tema : a.tema, naProva: false};
     EST.ultima = {tentativa: q.tentativas.length, nota: melhor, melhorAntes: melhor};
     desenharQuestaoEstudo('');
-    window.scrollTo(0, 0);
+    topoAluno();
   }); });
 }
 /* ================= DESEMPENHO (09/11/2026) =================
@@ -2164,7 +2170,7 @@ function fazerTarefa(mm, t, m){
     if(t.tipo === 'relampago'){ abrirRelampago(mm, m.temaIds); return; }
     if(t.tipo === 'vespera'){ abrirFolhaVespera(mm, m.temaIds); return; }
     if(t.tipo === 'explicar'){ explicarColega(mm, t.tema); return; }
-    EST.m = mm; $('alunoLista').classList.add('oculto'); $('alunoDetalhe').classList.remove('oculto'); window.scrollTo(0, 0);
+    EST.m = mm; $('alunoLista').classList.add('oculto'); $('alunoDetalhe').classList.remove('oculto'); topoAluno();
     if(t.tipo === 'refazer'){
       EST.q = {id: t.questao.id, enunciado: t.questao.enunciado, ajuda: t.questao.ajuda || [], tema: t.tema, naProva: false};
       EST.ultima = {tentativa: 1, nota: t.questao.nota, melhorAntes: t.questao.nota};
@@ -2219,7 +2225,7 @@ function ligarModoRevisao(el, r){
 }
 function telaRevisaoProva(m, titulo){
   EST.m = m; var el = $('alunoDetalhe');
-  $('alunoLista').classList.add('oculto'); el.classList.remove('oculto'); window.scrollTo(0, 0);
+  $('alunoLista').classList.add('oculto'); el.classList.remove('oculto'); topoAluno();
   var cx = null, pinta = function(corpo){ el.innerHTML = '<div class="caixa" style="margin-bottom:0"><button type="button" class="link" data-voltar>&#8592; voltar</button> <span class="aviso">🔁 Revisão · ' + esc(m.nome) + '</span></div><div class="caixa"><h2>' + titulo + '</h2>' + corpo + '</div>';
     cx = el.firstChild;
     el.querySelector('[data-voltar]').addEventListener('click', function(){ if(!podeSairEstudo()) return; el.innerHTML = ''; voltarListaAluno(); abaAluno('desemp'); carregarDesempenho(true); }); return el; };
@@ -2299,7 +2305,7 @@ function explicarColega(m, tema){
 function abrirDiagnostico(m){
   EST.m = m;
   var el = $('alunoDetalhe');
-  $('alunoLista').classList.add('oculto'); el.classList.remove('oculto'); window.scrollTo(0, 0);
+  $('alunoLista').classList.add('oculto'); el.classList.remove('oculto'); topoAluno();
   var topo = function(){ return cabEstudo(m) + '<div class="caixa"><h2>📈 Diagnóstico · ' + esc(m.nome) + '</h2>'; };
   el.innerHTML = topo() + '<p class="carregando">Preparando o seu diagnóstico… (pode levar uns 15 s)</p></div>';
   el.querySelector('[data-voltar]').addEventListener('click', voltarListaAluno);
@@ -2348,12 +2354,12 @@ function desenharRevisaoBox(){
     '<div class="barraDom" style="margin:6px 0"><i style="width:' + v.progresso + '%;background:#7D3C98"></i></div><span class="aviso">' + v.progresso + '% concluído</span>' +
     (v.proximas.length ? '<p style="margin:8px 0 2px"><b>Próximas aulas</b></p>' + v.proximas.map(function(it){ return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin:4px 0"><span style="font-size:14px">' + (it.prioridade === 'alta' ? '⭐ ' : '') + esc(it.titulo) + ' <span class="aviso">· ' + esc(it.materia) + '</span>' + selEstudo(it) + '</span><button type="button" class="mini" data-revaula="' + esc(it.trilha) + '">▶ Abrir</button></div>'; }).join('') : '<div class="ok" style="margin:6px 0">Você concluiu todas as aulas da revisão! 🎉</div>') +
     '<div class="botoes" style="margin:8px 0 0"><button type="button" class="secundario mini" id="btRevVer">Ver a revisão completa</button></div></div>';
-  box.querySelectorAll('[data-revaula]').forEach(function(b){ b.addEventListener('click', function(){ abaAluno('trilha', b.dataset.revaula); window.scrollTo(0, 0); }); });
+  box.querySelectorAll('[data-revaula]').forEach(function(b){ b.addEventListener('click', function(){ abaAluno('trilha', b.dataset.revaula); topoAluno(); }); });
   $('btRevVer').addEventListener('click', abrirRevisao);
 }
 function topoRevisao(titulo){
   var el = $('alunoDetalhe');
-  $('alunoLista').classList.add('oculto'); el.classList.remove('oculto'); window.scrollTo(0, 0);
+  $('alunoLista').classList.add('oculto'); el.classList.remove('oculto'); topoAluno();
   return '<div class="caixa" style="margin-bottom:0"><button type="button" class="link" data-voltar>&#8592; voltar</button> <span class="aviso">🎯 Revisão do curso</span></div><div class="caixa"><h2>' + titulo + '</h2>';
 }
 function voltarDaRevisao(){ voltarListaAluno(); abaAluno('desemp'); }
@@ -2484,7 +2490,7 @@ function abrirRevisao(){
   h += '<p class="aviso">⭐ = prioridade alta.</p><div class="botoes"><button type="button" class="secundario mini" id="btRevRefazer">Montar outra revisão</button><button type="button" class="link" style="color:#8a1c1c" id="btRevApagar">apagar esta revisão</button></div></div>';
   el.innerHTML = h;
   el.querySelector('[data-voltar]').addEventListener('click', voltarDaRevisao);
-  el.querySelectorAll('[data-revaula]').forEach(function(b){ b.addEventListener('click', function(){ voltarListaAluno(); abaAluno('trilha', b.dataset.revaula); window.scrollTo(0, 0); }); });
+  el.querySelectorAll('[data-revaula]').forEach(function(b){ b.addEventListener('click', function(){ voltarListaAluno(); abaAluno('trilha', b.dataset.revaula); topoAluno(); }); });
   $('btRevRefazer').addEventListener('click', formRevisao);
   el.querySelectorAll('[data-revq]').forEach(function(b){ b.addEventListener('click', function(){
     var mi = Number(b.dataset.revq), box = el.querySelector('[data-revqbox="' + mi + '"]');
@@ -2528,7 +2534,7 @@ function hubMateria(m){ return DES.r ? DES.r.materias.filter(function(x){ return
 function abrirEstudo(m, temaSel){
   EST.m = m; EST.modo = 'hub'; EST.q = null; EST.ultima = null; if(temaSel !== undefined) EST.temaAtual = temaSel || '';
   var el = $('alunoDetalhe');
-  $('alunoLista').classList.add('oculto'); el.classList.remove('oculto'); window.scrollTo(0, 0);
+  $('alunoLista').classList.add('oculto'); el.classList.remove('oculto'); topoAluno();
   if(!DES.r){ try{ var g = JSON.parse(localStorage.getItem('desemp_' + String(token || '').slice(-16)) || 'null'); if(g && g.r && g.r.materias) DES.r = g.r; }catch(e){} }
   if(hubMateria(m)) desenharHub(m);
   else { el.innerHTML = cabHub(m) + '<div class="caixa"><p class="carregando">Montando o seu plano para a prova…</p></div>'; el.querySelector('[data-voltar]').addEventListener('click', voltarListaAluno); }
@@ -2576,7 +2582,7 @@ function desenharHub(m){
   if($('hubProx')) $('hubProx').addEventListener('click', function(){ EST.temaAtual = prox.temaId || ''; fazerTarefa(mmBase, prox, mm); });
   $('hubDiag').addEventListener('click', function(){ abrirDiagnostico(mmBase); });
   $('hubResp').addEventListener('click', function(){ abrirCaderno(mmBase); });
-  $('hubTodas').addEventListener('click', function(){ voltarListaAluno(); abaAluno('desemp'); window.scrollTo(0, 0); });
+  $('hubTodas').addEventListener('click', function(){ voltarListaAluno(); abaAluno('desemp'); topoAluno(); });
   ligarModoRevisao(el, DES.r);
   // os três jeitos de estudar
   el.querySelectorAll('[data-modo]').forEach(function(b){ b.addEventListener('click', function(){
@@ -2633,7 +2639,7 @@ function desenharHub(m){
     $('hubTema').querySelectorAll('[data-hacao]').forEach(function(b){ b.addEventListener('click', function(){
       var a = b.dataset.hacao;
       if(a === 'ver') irParaAula(tr.id);
-      else if(a === 'questao'){ EST.m = mmBase; $('alunoLista').classList.add('oculto'); $('alunoDetalhe').classList.remove('oculto'); window.scrollTo(0, 0); pedirQuestaoEstudo(t.id); }
+      else if(a === 'questao'){ EST.m = mmBase; $('alunoLista').classList.add('oculto'); $('alunoDetalhe').classList.remove('oculto'); topoAluno(); pedirQuestaoEstudo(t.id); }
       else explicarColega(mmBase, t.nome);
     }); });
     // arrastar o cartão para o lado troca de assunto (celular)
@@ -2728,7 +2734,7 @@ function cartaoRascE(m){
 }
 function ligarRascE(m){
   if(!$('rascEIr')) return;
-  $('rascEIr').addEventListener('click', function(){ var g = lerRascE(m); if(!g) return; EST.q = g.q; EST.ultima = g.u; desenharQuestaoEstudo(g.txt); window.scrollTo(0, 0); });
+  $('rascEIr').addEventListener('click', function(){ var g = lerRascE(m); if(!g) return; EST.q = g.q; EST.ultima = g.u; desenharQuestaoEstudo(g.txt); topoAluno(); });
   $('rascENao').addEventListener('click', function(){ if(!confirm('Descartar a resposta que você começou?')) return; gravarLS(RASC_E, null); $('rascECartao').remove(); });
 }
 function podeSairEstudo(){ return !estudoSemEnviar() || confirm('Você escreveu uma resposta e ainda não enviou. Sair e perder o que escreveu?'); }
