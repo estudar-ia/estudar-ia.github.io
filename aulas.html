@@ -4511,6 +4511,7 @@ function pedirTranscricao(aulaId, ordens){
     if(Object.keys(transcrevendo).length >= 3) return;   // entra na próxima rodada
     transcrevendo[k] = true; pedidosTrecho[k] = (pedidosTrecho[k] || 0) + 1;
     api('transcreverBloco', {aulaId: aulaId, ordem: o}).then(function(est){
+      api('conferirTrecho', {aulaId: aulaId, ordem: o}).catch(function(){});   /* nos bastidores: não segura a transcrição nem as questões */
       if(G.aula && est.id === G.aula.id){ G.estado = est; atualizarPainel(); if(G.fase === 'encerrada') desenharEncerrada(); }
     }).catch(function(){}).then(function(){
       delete transcrevendo[k];
