@@ -252,6 +252,7 @@
   <div id="corpo"><div class="caixa"><p class="carregando">Carregando…</p></div></div>
 </div>
 
+<script src="tela-guardada.js?v=1"></script>
 <script>
 /* Mesmo servidor do Aula por IA. Currículo: certificados (28/11/2026). */
 var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
@@ -337,11 +338,12 @@ var TIPOS = {curso: 'Curso', evento: 'Participação em evento', apresentacao_tr
 var MODO_DOCS = /[?&]docs=1/.test(location.search);   // 📂 Meus certificados do aluno: chave, Drive, carregar e a lista (o currículo fica na página normal)
 function inicio(){
   if(!token){ irParaLogin(); return; }
-  api('curAbrir').then(function(r){ R = r;
+  TelaGuardada.abrir({nome: 'curriculo', token: token, corpo: $('corpo'), pedir: function(){ return api('curAbrir'); },
+    velha: function(r){ if(r.professor) throw new Error('espera a nova'); R = r; desenhar(); }, nova: function(r){ R = r;
     try{ if(r.professor && sessionStorage.getItem('ip_como_aluno') === '1'){ R.professor = false; R.comoAluno = true; } }catch(e){}
     if(MODO_DOCS && R.professor){ location.replace('progressao.html?docs=1'); return; }
-    if(MODO_DOCS){ document.title = 'Meus certificados — Aula por IA'; var t1 = document.querySelector('h1'); if(t1) t1.textContent = '📂 Meus certificados'; } if(window.CabUnico) CabUnico.buscarEMontar($('quem')); desenhar(); })
-    .catch(function(e){ $('corpo').innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; });
+    if(MODO_DOCS){ document.title = 'Meus certificados — Aula por IA'; var t1 = document.querySelector('h1'); if(t1) t1.textContent = '📂 Meus certificados'; } if(window.CabUnico) CabUnico.buscarEMontar($('quem')); desenhar(); },
+    erro: function(e){ $('corpo').innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; }});
 }
 function desenhar(){
   var h = '';

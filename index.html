@@ -785,17 +785,19 @@ function tokenSalvo(){
     var vivo = Number(localStorage.getItem('ip_vivo') || 0);
     if(t && vivo && Date.now() - vivo > 3 * 60000){ desligarAvisosAoSair(t); sessionStorage.removeItem('ip_token'); return ''; }
     if(t) localStorage.setItem('ip_vivo', String(Date.now()));
-    else { localStorage.removeItem('ip_sessao'); sessionStorage.removeItem('ip_sessao'); }   // saiu da conta: não fica nome nem e-mail no aparelho
+    else { localStorage.removeItem('ip_sessao'); sessionStorage.removeItem('ip_sessao'); limparTelas(); }   // saiu da conta: não fica nome nem e-mail no aparelho
     return t;
   }catch(e){ return ''; }
 }
 setInterval(function(){ try{ if(sessionStorage.getItem('ip_token')) localStorage.setItem('ip_vivo', String(Date.now())); }catch(e){} }, 30000);
+// telas guardadas para abrir rápido (tela-guardada.js): saem junto com a conta
+function limparTelas(){ [localStorage, sessionStorage].forEach(function(l){ Object.keys(l).forEach(function(k){ if(k.indexOf('ip_tela_') === 0) l.removeItem(k); }); }); }
 function lerToken(){ return tokenSalvo(); }
 function guardarToken(t){
   var manter = document.getElementById('manterConectado');
   manter = !!(manter && manter.checked);
   try{
-    localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); localStorage.removeItem('ip_sessao'); sessionStorage.removeItem('ip_sessao');
+    localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); localStorage.removeItem('ip_sessao'); sessionStorage.removeItem('ip_sessao'); limparTelas();
     (manter ? localStorage : sessionStorage).setItem('ip_token', t);
     if(!manter) localStorage.setItem('ip_vivo', String(Date.now()));
     // no celular guarda a escolha; no computador ela não é lembrada (começa sempre desmarcado)
@@ -803,7 +805,7 @@ function guardarToken(t){
   }catch(e){}
 }
 function apagarToken(){
-  try{ localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); localStorage.removeItem('ip_sessao'); sessionStorage.removeItem('ip_sessao'); }catch(e){}
+  try{ localStorage.removeItem('ip_token'); sessionStorage.removeItem('ip_token'); localStorage.removeItem('ip_sessao'); sessionStorage.removeItem('ip_sessao'); limparTelas(); }catch(e){}
 }
 // Celular: "manter conectado" já vem marcado (o aluno não precisa entrar toda vez).
 // Computador: começa sempre desmarcado (computador da faculdade ou de outra pessoa).

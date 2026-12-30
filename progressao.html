@@ -48,6 +48,7 @@
   <div class="abas"><button type="button" data-aba="prog" aria-pressed="true">Progressão</button><button type="button" class="sec" data-aba="ppa" aria-pressed="false">📋 Plano de trabalho / relatório</button><button type="button" class="sec" data-aba="cco" aria-pressed="false">🧑‍⚖️ Sou membro de CCO</button></div>
   <div id="corpo"><p class="carregando">Carregando…</p></div>
 </div>
+<script src="tela-guardada.js?v=1"></script>
 <script>
 var BACKEND_AULAS = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
 function tokenSalvo(){ try{ return localStorage.getItem('ip_token') || sessionStorage.getItem('ip_token') || ''; }catch(e){ return ''; } }
@@ -304,8 +305,12 @@ function editarCertificado(id){
 function abrir(){
   if(!token){ $('corpo').innerHTML = '<div class="caixa"><p>Entre na sua conta pelo <a href="aulas.html">Aula por IA</a> e volte aqui.</p></div>'; return; }
   if(MODO_CERT && !MC_PROMESSA) MC_PROMESSA = api('progMeusCertificados');   // Meus certificados: a lista sai junto com a Progressão (não espera uma pela outra)
-  api('progAbrir').then(function(r){ R = r; if(ABA === 'prog') desenhar(); }).catch(function(e){ if(ABA === 'prog') $('corpo').innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; });
+  var nova = function(r){ VELHA = false; R = r; if(ABA === 'prog') desenhar(); }, falhou = function(e){ if(ABA === 'prog') $('corpo').innerHTML = '<div class="caixa"><p class="erro">' + esc(e.message) + '</p></div>'; }, sim = ''; try{ sim = sessionStorage.getItem('progSim') || ''; }catch(e){}
+  if(ABRIU || MODO_CERT || sim){ api('progAbrir').then(nova).catch(falhou); return; }
+  ABRIU = true;   // só na abertura da página; depois disso é sempre o dado novo
+  TelaGuardada.abrir({nome: 'progressao', token: token, corpo: $('corpo'), pedir: function(){ return api('progAbrir'); }, velha: function(r){ if(ABA !== 'prog') throw new Error('outra aba'); VELHA = true; R = r; desenhar(); }, nova: nova, erro: falhou});
 }
+var ABRIU = false, VELHA = false;   // VELHA: na tela está a última versão vista, só para leitura
 // apontamentos da revisão da madrugada nos lançamentos DESTE docente: ele decide (aplicar a sugestão ou ignorar)
 function htmlApontamentos(){
   var l = R.apontamentos || []; if(!l.length) return '';
@@ -2050,7 +2055,7 @@ function hojeCCO(){ var d = new Date(); return ('0' + d.getDate()).slice(-2) + '
 function trocarAba(a){
   ABA = a;
   document.querySelectorAll('.abas button[data-aba]').forEach(function(b){ var on = b.dataset.aba === a; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('sec', !on); });
-  if(a === 'cco') abrirCCO(); else if(a === 'ppa') return abrirAnual(); else if(R) desenhar(); else abrir();
+  if(a === 'cco') abrirCCO(); else if(a === 'ppa') return abrirAnual(); else if(R && !VELHA) desenhar(); else abrir();
 }
 function ligarV197(){
   if($('btVarredura')) $('btVarredura').addEventListener('click', varredura);

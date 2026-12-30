@@ -88,6 +88,7 @@
   <div id="erroGeral" class="erro oculto"></div>
   <div id="corpo"><div class="caixa"><p>Carregando…</p></div></div>
 </div>
+<script src="tela-guardada.js?v=1"></script>
 <script src="dnp.js?v=7"></script>
 <script src="nutricional.js?v=1"></script>
 <script src="dnp-ferramentas.js?v=6"></script>
@@ -183,8 +184,12 @@ function chipIAForte(){
 }
 function carregar(){
   if(!token && !window.EXEMPLO){ var nv = novoPedido(); if(nv) try{ sessionStorage.setItem('pesq_novo', nv); }catch(e){} irParaLogin(); return; }
-  api('pesqAbrir').then(function(d){ receber(d); }).catch(function(e){ erroGeral(e.message); $('corpo').innerHTML = ''; });
+  var falhou = function(e){ erroGeral(e.message); $('corpo').innerHTML = ''; };
+  if(window.EXEMPLO || novoPedido(true)){ api('pesqAbrir').then(function(d){ receber(d); }).catch(falhou); return; }
+  TelaGuardada.abrir({nome: 'pesquisa', token: token, corpo: $('corpo'), pedir: function(){ return api('pesqAbrir'); },
+    velha: function(d){ S.d = d; S.atual = projInicial(d); try{ desenhar(); } finally { S.d = null; } }, nova: function(d){ S.atual = ''; receber(d); }, erro: falhou});
 }
+function projInicial(d){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1], abertos = d.projetos.filter(function(p){ return !p.enc || p.enc.estado !== 'encerrado'; }); return q && d.projetos.some(function(p){ return p.id === q; }) ? q : (abertos[0] || d.projetos[0] || {}).id || ''; }
 function receber(d, manso){   // manso: a mudança não veio de um clique da pessoa (fila sem internet); não pode apagar o que ela digita
   if(d.parcial && S.d){   // veio só o projeto mexido: troca só ele (os outros continuam como estavam)
     var novo = d.projetos[0], ps = S.d.projetos.filter(function(p){ return p.id !== d.parcial || novo; }).map(function(p){ return p.id === d.parcial ? novo : p; });
@@ -192,7 +197,7 @@ function receber(d, manso){   // manso: a mudança não veio de um clique da pes
   }
   S.d = d; EntrevistaCampo.iniciar(d.email); if(!window.EXEMPLO && !S.filaVista){ S.filaVista = true; setTimeout(function(){ filaMostrar(); filaEnviar(); }, 500); } if(d.professor && !S.viuChip){ S.viuChip = true; chipIAForte(); }
   if(!S.viuNovo){ S.viuNovo = true; var nv = novoPedido(); if(nv){ novoProjeto(nv, true); return; } }
-  if(!projAtual()){ var q = (location.search.match(/[?&]p=(PJ[A-Za-z0-9]+)/) || [])[1]; var abertos = d.projetos.filter(function(p){ return !p.enc || p.enc.estado !== 'encerrado'; }); S.atual = q && d.projetos.some(function(p){ return p.id === q; }) ? q : (abertos[0] || d.projetos[0] || {}).id || ''; }
+  if(!projAtual()) S.atual = projInicial(d);
   if(S.editando && $('pqTit')) return;   // editor aberto: a tela se atualiza quando ele fechar
   if(manso) desenharSemPerder(['res']); else desenhar();
 }
@@ -689,7 +694,7 @@ function juntarProjeto(e, l){
 }
 /* ---------- ligações ---------- */
 // pesquisa.html?novo=IC|DNP: o pedido sobrevive ao login (fica só nesta aba)
-function novoPedido(){ var n = (location.search.match(/[?&]novo=(IC|DNP)\b/) || [])[1] || ''; try{ n = n || sessionStorage.getItem('pesq_novo') || ''; sessionStorage.removeItem('pesq_novo'); }catch(e){} return window.EXEMPLO ? '' : n; }
+function novoPedido(soVer){ var n = (location.search.match(/[?&]novo=(IC|DNP)\b/) || [])[1] || ''; try{ n = n || sessionStorage.getItem('pesq_novo') || ''; if(!soVer) sessionStorage.removeItem('pesq_novo'); }catch(e){} return window.EXEMPLO ? '' : n; }
 // modelo de iniciação científica (do exemplo): análises, dias e tratamentos para trocar
 function novoProjeto(tipo, modelo){
   if(tipo === 'IC' && modelo === true){ S.editando = {titulo: '', tipo: 'IC', lotes: [{nome: 'Lote 1', data: ''}], tratamentos: ['Controle', 'Tratamento 1', 'Tratamento 2'], analises: [['pH', ''], ['Acidez', '% ácido lático'], ['Sinérese', '%']].map(function(a){ return {nome: a[0], unidade: a[1], dias: [0, 7, 14, 21], reps: 3}; }), equipe: [], deModelo: true}; desenhar(); return; }
