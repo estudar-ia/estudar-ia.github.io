@@ -2266,7 +2266,7 @@ var G = (function(){
     }
     return NaN;
   }
-  function num(v){ var a = Math.abs(v); return (a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, '').replace('.', ','); }
+  function num(v){ var a = Math.abs(v); return (a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', ','); }
   function passos(e){ if(e.passo) return e.passo; var r = (e.max - e.min) / 6, p = Math.pow(10, Math.floor(Math.log10(r))), m = r / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
   // rótulo que não encosta em outro rótulo nem sai do gráfico
   function rotulo(x, y, texto, c, ancora, opc){
