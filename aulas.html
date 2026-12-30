@@ -598,6 +598,7 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
       <div class="caixa oculto" id="cfgAvisos"></div>
       <div class="caixa oculto" id="cfgGestaoAssist"><h2>📊 Gestão do assistente</h2><p class="aviso" style="margin-top:0">O mesmo painel do 💡 Posso ajudar?: quem pode usar o "Quer que eu faça por você?", funções ligadas e desligadas, pedidos, respostas que não ajudaram e prazos para todos.</p><div id="cfgGestaoCorpo"></div></div>
       <div class="caixa" id="cxAuditor" hidden></div>
+<div class="caixa" id="cxLeituras" hidden></div>
       <h3 class="cfgGrupo">📈 Uso da IA</h3>
       <div class="caixa">
         <h2>Consumo da IA e rotinas automáticas</h2>
@@ -6874,6 +6875,15 @@ function desenharClaude(c){
     bq.disabled = true; api('claudePermissoes', {emails: l}).then(function(x){ desenharClaude(x); $('cfgClQuemMsg').innerHTML = '<div class="ok">✓ Salvo.</div>'; }).catch(function(e){ bq.disabled = false; $('cfgClQuemMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
   });
 }
+function desenharLeituras(r){
+  var cx = $('cxLeituras'); if(!cx) return; cx.hidden = false;
+  var tot = r.dias.reduce(function(a, d){ return {l: a.l + d.lidas, g: a.g + d.grave, v: a.v + d.leve}; }, {l: 0, g: 0, v: 0});
+  cx.innerHTML = '<h2>🌙 O que a IA respondeu no dia</h2><p class="aviso" style="margin-top:0">De madrugada o Claude relê as respostas da IA, sem o nome de quem usou. Erro grave vira aviso para a pessoa ou o grupo, com o selo “correção feita por IA”. Se você discordar, retire.</p>' +
+    '<p>' + (tot.l ? '<b>' + tot.l + '</b> lidas · <b>' + tot.g + '</b> com erro grave · <b>' + tot.v + '</b> com erro leve' : 'Nenhuma leitura ainda. A primeira sai na próxima madrugada.') + (r.pendentes ? ' · ' + r.pendentes + ' esperando' : '') + '</p>' +
+    (r.dias.length ? '<details class="aviso"><summary class="link">por noite</summary>' + r.dias.map(function(d){ return '<div>' + esc(d.dia) + ': ' + d.lidas + ' lidas, ' + d.grave + ' graves, ' + d.leve + ' leves, ' + d.duvida + ' em dúvida</div>'; }).join('') + '</details>' : '') +
+    r.correcoes.map(function(c){ return '<div style="margin:10px 0 0;padding-left:8px;border-left:3px solid #17389C;overflow-wrap:anywhere"><span class="aviso">' + esc(c.onde) + ' · ' + esc(c.em) + ' · visto por ' + c.viram + ' de ' + c.pessoas + '</span><div><b>A IA disse:</b> ' + esc(c.antes) + '</div><div><b>O certo é:</b> ' + esc(c.certo) + '</div><div class="aviso">Fonte: ' + esc(c.fonte) + ' · Causa: ' + esc(c.causa) + '</div>' + (c.estado === 'publicada' ? '<button type="button" class="link" data-leret="' + esc(c.id) + '">retirar o aviso</button>' : '<span class="tag t-cinza">retirada</span>') + '</div>'; }).join('');
+  cx.querySelectorAll('[data-leret]').forEach(function(b){ b.addEventListener('click', function(){ b.disabled = true; api('leituraRetirar', {id: b.dataset.leret}).then(desenharLeituras).catch(function(e){ b.disabled = false; b.textContent = e.message; }); }); });
+}
 function desenharAuditor(res){
   var cx = $('cxAuditor'); if(!cx) return; cx.hidden = false;
   var l = Array.isArray(res) ? res : (res.relatorios || []), pub = res.publicacao;
@@ -6997,6 +7007,7 @@ function desenharConfigGeral(c){
   setTimeout(recolherCaixasCfg, 0);
   api('claudeConfig').then(desenharClaude).catch(function(){});
   api('auditorListar').then(desenharAuditor).catch(function(){});
+  if($('cxAuditor') && sessao && sessao.admin) api('leiturasPainel').then(desenharLeituras).catch(function(){});
   $('cfgRecAuto').checked = !!c.recomendacoes_auto;
   carregarRegistroTrans();
   $('cfgApostilas').innerHTML = c.disciplinas.length ? c.disciplinas.map(function(d){
@@ -7168,7 +7179,7 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="figuras.js?v=2"></script>
-<script src="cabecalho.js?v=12"></script>
+<script src="cabecalho.js?v=13"></script>
 <script src="ajuda.js?v=9"></script>
 <script src="avisos.js?v=13"></script>
 <script src="fazer-turmas.js?v=3"></script>

@@ -36,8 +36,26 @@
       : [['curriculo.html?docs=1', '📂 Meus certificados'], ['index.html', '🎙️ Estudar com IA (Avaliador)'], ['extensao.html', '⏱️ Carga horária de extensão'],
         ['entrevista.html', '💼 Treino de entrevista'], ['curriculo.html', '📄 Currículo e Lattes'], ['pesquisa.html', '🔬 Pesquisa e Projetos'], ['aulas.html', '🏫 Aula por IA']];
   }
+  // 🔄 a revisão da madrugada corrigiu uma resposta da IA: a pessoa (ou o grupo) vê uma vez, no alto da página
+  function mostrarCorrecoes(el) {
+    if (document.getElementById('cabCorrecoes')) return;
+    var pedir = function (acao, d) { return fetch(BACKEND, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: acao, dados: Object.assign({ token: token() }, d || {}) }) }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw new Error(j && j.erro || 'sem resposta'); return j.resultado; }); };
+    pedir('minhasCorrecoesIA').then(function (r) {
+      var l = r && r.lista || []; if (!l.length || document.getElementById('cabCorrecoes')) return;
+      var cx = document.createElement('section'); cx.id = 'cabCorrecoes'; cx.setAttribute('role', 'status');
+      cx.style.cssText = 'box-sizing:border-box;max-width:760px;margin:12px auto;padding:14px 16px;background:#fff;color:#1f2937;border:1px solid #c9d3e6;border-left:5px solid #17389C;border-radius:8px;font:15px/1.5 Arial,Helvetica,sans-serif;text-align:left;overflow-wrap:anywhere';
+      var ln = function (r, t) { return t ? '<div style="margin-top:4px"><b>' + r + '</b> ' + esc(t) + '</div>' : ''; };
+      cx.innerHTML = '<div style="font-weight:bold;font-size:16px">🔄 ' + (l.length > 1 ? l.length + ' respostas da IA foram corrigidas' : 'Uma resposta da IA foi corrigida') + '</div>' +
+        '<div style="font-size:13px;color:#4b5563">Correção feita por IA, na revisão da madrugada. Se discordar, fale com o professor.</div>' +
+        l.map(function (x) { return '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #e5e7eb"><div style="font-size:13px;color:#4b5563">' + esc(x.onde) + ' · ' + esc(x.em) + '</div>' + ln('A IA disse:', '“' + x.antes + '”') + ln('O certo é:', x.certo) + ln('Vale rever:', x.rever) + (x.fonte ? '<div style="font-size:13px;color:#4b5563;margin-top:4px">Fonte: ' + esc(x.fonte) + '</div>' : '') + '</div>'; }).join('') +
+        '<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button type="button" style="background:#17389C;color:#fff;border:0;border-radius:6px;padding:10px 18px;font:bold 15px Arial,Helvetica,sans-serif;cursor:pointer">Entendi</button><span>Obrigado! Estamos melhorando a plataforma juntos!</span></div>';
+      cx.querySelector('button').addEventListener('click', function () { cx.remove(); pedir('correcaoIAVista', { ids: l.map(function (x) { return x.id; }) }).catch(function () { /* volta na próxima abertura */ }); });
+      var topo = (el.closest && el.closest('header')) || el; topo.parentNode.insertBefore(cx, topo.nextSibling);
+    }).catch(function () { /* o aviso nunca atrapalha a página */ });
+  }
   function montar(el, s) {
     if (!el || !s || !s.logado) return;
+    if (s.correcoesIA) mostrarCorrecoes(el);
     el.classList.add('cabUPai');   // no celular ocupa a linha toda: nome e Sair encostam à direita
     var comoAluno = false; try { comoAluno = !!s.professor && sessionStorage.getItem('ip_como_aluno') === '1'; } catch (e) { /* segue */ }
     var prof = !!s.professor && !comoAluno;
