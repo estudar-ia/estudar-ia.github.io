@@ -53,7 +53,8 @@ var DNP = (function(){
   function trilha(p, etapas, doc, ferr){
     estilo();
     var x = p.dados.dnp, n = x.etapa, et = etapas[n - 1], mt = proxima(x.metas), rc = x.recados[x.recados.length - 1], abertas = x.metas.filter(function(m){ return !m.feito; }).length;
-    return '<div class="dnpCaixa" id="dnpTrilha"><div class="dnpAj">Etapa ' + n + ' de ' + etapas.length + '</div><h3>' + et.icone + ' ' + esc(et.nome) + '</h3>' + barra(etapas, n) +
+    var av = !doc && window.DNPX && {aberta: ['⭐ Avaliar os outros grupos', 'O docente abriu a avaliação.'], liberada: ['⭐ Ver o resultado do nosso grupo', 'O docente liberou a avaliação.']}[p.aval];
+    return '<div class="dnpCaixa" id="dnpTrilha">' + (av ? '<div class="dnpPasso" style="border-color:#E0A800;background:#FFFBE6;margin-bottom:12px"><div>' + av[1] + '</div><div class="dnpBts"><button type="button" class="mini" data-dnx-abre="aval">' + av[0] + '</button></div></div>' : '') + '<div class="dnpAj">Etapa ' + n + ' de ' + etapas.length + '</div><h3>' + et.icone + ' ' + esc(et.nome) + '</h3>' + barra(etapas, n) +
       '<div class="dnpTres"><div><b>👉 O que fazer agora</b>' + esc(et.agora) + '</div><div><b>🎯 Próxima meta</b>' + (mt ? esc(mt.texto) + '<br>' + prazo(mt) : 'Nenhuma meta em aberto.') + '</div><div><b>💬 Último recado</b>' + (rc ? linhas(rc.texto) + '<br><span class="dnpAj">' + esc(rc.por) + '</span>' : 'Nenhum recado ainda.') + '</div></div>' +
       et.passos.map(function(q){ return htmlPasso(q, x, p.id); }).join('') +
       (n === 1 || n === 5 ? '<div class="dnpPasso"><b>🎙 Gravem as entrevistas no celular</b><div class="dnpAj">A IA só ouve e transcreve. Depois sugere post-its para o quadro.</div><div class="dnpBts"><button type="button" class="mini" id="dnpEntrev">🎙 Entrevistas</button></div></div>' : '') +
