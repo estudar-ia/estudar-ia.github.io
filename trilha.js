@@ -1090,16 +1090,17 @@ function desenharCorrecaoTrilha(txt){
   var box = $('questBox'), q = QT.q, r = QT.r;
   var cor = r.nota >= 70 ? '#1a7a3c' : r.nota >= 50 ? '#b07d00' : '#c62828', subiu = r.melhorAntes !== null && r.melhorAntes !== undefined && r.nota > r.melhorAntes;
   var eixo = function(c, t, x){ return '<div style="background:#fff;border-left:4px solid ' + c + ';padding:7px 10px;margin:8px 0;font-size:14px"><b>' + t + '</b><br>' + esc(x || '') + '</div>'; };
-  var f = r.feedback || {};
+  var f = r.feedback || {}, foiBem = r.nota >= 90;   // nota alta: sem vermelho, e o botão principal é avançar
+  var btN = '<button class="mini' + (foiBem ? ' secundario' : '') + '" id="tr_qtDeNovo">✍ Explicar de novo</button>', btP = '<button class="mini' + (foiBem ? '' : ' secundario') + '" id="tr_qtProx"' + (r.restantesHoje ? '' : ' disabled') + '>Outra questão deste assunto</button>';
   box.innerHTML = '<p style="margin:0 0 6px"><span class="t-tag">' + esc(q.tema) + '</span></p><p style="font-weight:bold;margin:4px 0">' + esc(q.enunciado) + '</p>' +
     '<details style="margin:0 0 8px"><summary class="link" style="font-size:13px">ver a sua resposta</summary><p class="aviso" style="white-space:pre-line;margin:6px 0 0">' + esc(txt) + '</p></details>' +
     '<div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap"><div><span class="aviso">sua nota</span><div style="font-size:26px;font-weight:bold;color:' + cor + '">' + notaDez(r.nota) + '</div></div>' +
     '<span class="aviso">tentativa ' + r.tentativa + (subiu ? ' · <b style="color:#1a7a3c">subiu de ' + notaDez(r.melhorAntes) + ' para ' + notaDez(r.nota) + '! 🎉</b>' : '') + ' · não vale nota</span></div>' +
-    eixo('#1a7a3c', '✅ O que você acertou', f.acertos) + eixo('#c62828', '🔬 Conteúdo técnico', f.conteudo) + eixo('#2E62C6', '🧩 Estrutura da resposta', f.estrutura) + eixo('#8a6100', '🧠 Forma de pensar', f.pensamento) +
+    eixo('#1a7a3c', '✅ O que você acertou', f.acertos) + eixo(foiBem ? '#1a7a3c' : r.nota >= 70 ? '#b07d00' : '#c62828', '🔬 Conteúdo técnico', f.conteudo) + eixo('#2E62C6', '🧩 Estrutura da resposta', f.estrutura) + eixo('#8a6100', '🧠 Forma de pensar', f.pensamento) +
     (typeof window.htmlModelo === 'function' ? window.htmlModelo(r.modelo) : '') +
-    '<div class="botoes"><button class="mini" id="tr_qtDeNovo">✍ Explicar de novo</button><button class="mini secundario" id="tr_qtProx"' + (r.restantesHoje ? '' : ' disabled') + '>Outra questão deste assunto</button>' +
+    '<div class="botoes">' + (foiBem ? btP + btN : btN + btP) +
     (T.questoesProva ? '<button class="mini secundario" id="tr_qtProva"' + (r.restantesHoje ? '' : ' disabled') + '>🎯 Questão de um assunto da prova</button>' : '') + '</div>' +
-    '<p class="aviso">' + (r.restantesHoje ? 'Hoje você ainda pode fazer ' + r.restantesHoje + ' correção(ões).' : 'Você usou as correções de hoje. Volte amanhã!') + '</p>';
+    '<p class="aviso">' + (r.restantesHoje ? 'Hoje você ainda pode fazer ' + r.restantesHoje + (r.restantesHoje === 1 ? ' correção.' : ' correções.') : 'Você usou as correções de hoje. Volte amanhã!') + '</p>';
   $('qtDeNovo').addEventListener('click', function(){ desenharQuestaoTrilha(''); });
   $('qtProx').addEventListener('click', function(){ pedirQuestaoTrilha(QT.tema); });
   if($('qtProva')) $('qtProva').addEventListener('click', function(){ pedirQuestaoTrilha(''); });

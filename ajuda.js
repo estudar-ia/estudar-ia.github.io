@@ -129,7 +129,7 @@
         (ativo.i ? '<button type="button" class="ajVolta">Voltar</button>' : '') + '<button type="button" class="ajProx">' + (ativo.i === passos.length - 1 ? 'Entendi' : 'Próximo') + '</button></div>';
       card.querySelector('.ajProx').addEventListener('click', function () { if (ativo.i < passos.length - 1) { ativo.i++; mostrar(); } else fecharTour(true); });
       var v = card.querySelector('.ajVolta'); if (v) v.addEventListener('click', function () { ativo.i--; mostrar(); });
-      card.querySelector('.ajPular').addEventListener('click', function () { fecharTour(false); });
+      card.querySelector('.ajPular').addEventListener('click', function () { gravar('pulou:' + quem(), Date.now()); fecharTour(false); });
       if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       ativo.pos = function () {
         if (!ativo) return;
@@ -147,6 +147,8 @@
     window.addEventListener('scroll', function () { if (ativo && ativo.pos) ativo.pos(); }, true);
     mostrar();
   }
+  // quem tocou em "Pular o tutorial" não é interrompido nas outras telas por 7 dias (o botão 🎓 continua lá)
+  function pulouHaPouco() { var p = ler('pulou:' + quem()); return !!p && Date.now() - p < 7 * DIA; }
   // decide se mostra sozinho: nunca viu, ou (com reDias) ficou mais que isso sem entrar nesta parte
   function deveMostrar(tour) {
     var s = (REMOTO && REMOTO[tour.chave]) || ler(tour.chave + ':' + quem());
@@ -177,7 +179,7 @@
     if (t !== atual) { atual = t; prontoDesde = Date.now(); return; }   // espera a tela parar de mudar
     if (!t || ativo || Date.now() - prontoDesde < 1200) return;
     if (t._decidido) return; t._decidido = true;
-    if (deveMostrar(t)) iniciarTour(t); else anotarVisita(t);
+    if (deveMostrar(t)) { if (!pulouHaPouco()) iniciarTour(t); } else anotarVisita(t);
   }, 500);
 
   window.Ajuda = { tour: function (chave) { var t = TS.filter(function (x) { return x.chave === chave; })[0]; if (t) iniciarTour(t); }, esquecer: function () { TS.forEach(function (t) { gravar(t.chave + ':' + quem(), null); t._decidido = false; }); } };

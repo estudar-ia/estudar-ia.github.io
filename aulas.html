@@ -2524,7 +2524,7 @@ function desenharHub(m){
     '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><h2 style="margin:0">' + esc(mm.prova.titulo) + ' · ' + esc(mm.prova.data) + '</h2><span class="aviso">' + (mm.prova.dias === 0 ? 'é hoje' : 'em ' + mm.prova.dias + ' dia' + (mm.prova.dias === 1 ? '' : 's')) + (mm.prova.estimada ? ' (data estimada)' : '') + '</span></div>' +
     '<div style="display:flex;justify-content:space-between;font-size:13.5px;margin:10px 0 2px"><span>Seu preparo nos assuntos da prova ' + ajuda('Média do seu domínio em cada assunto que cai nesta prova. Usa as questões do estudo (pesam mais) e as questões respondidas em aula (pesam menos, porque a correção em sala é mais tranquila). Assunto sem nenhuma questão conta como zero.') + '</span><b>' + preparo + '%</b></div>' +
     '<div class="barraDom"><i style="width:' + preparo + '%;background:' + corDom(preparo) + '"></i></div>' +
-    (mm.aviso ? '<div class="' + (mm.modoFinal ? 'erro' : 'alerta') + '" style="margin:8px 0">' + esc(mm.aviso) + '</div>' : '') +
+    (mm.aviso ? '<div class="' + (mm.modoFinal ? 'erro' : 'alerta') + '" style="margin:8px 0">' + esc(mm.aviso) + '</div>' : '') + cartaoRascE(m) +
     (prox ? '<div class="convite" style="margin:12px 0;border-left-color:#2E62C6"><span class="aviso">Seu próximo passo</span><div style="font-weight:bold;margin:2px 0">' + esc(prox.texto) + '</div><div class="aviso">' + esc(prox.tema) + (prox.porque ? ' · ' + esc(prox.porque) : '') + '</div><div class="botoes" style="margin:8px 0 0"><button type="button" id="hubProx">Começar →</button></div></div>'
       : '<div class="ok" style="margin:12px 0">Você está em dia com os assuntos já dados. 👏 Treine as questões ou escolha um assunto abaixo.</div>') +
     '<p style="margin:12px 0 6px"><b>Escolha como estudar</b> ' + ajuda('<b>Seu próximo passo → Começar</b> é o caminho mais simples: o app escolhe por você e você só vai tocando em Começar.<br><br><b>🧭 Ver o plano</b>: mostra os passos de hoje e tudo o que falta até a prova. Primeiro passa pelos assuntos que você ainda não praticou, na ordem das aulas (cada um com 1 ▶ assistir a aula e 2 ✍ responder questões). Depois volta nos assuntos em que você foi pior. Mostra os passos de hoje, calculados para dar conta de tudo até a prova; passo feito sai da lista.<br><br><b>🎯 Escolher o assunto</b>: você decide. Os assuntos da prova aparecem em fila, na ordem das aulas; a cor mostra o seu domínio (verde = bem, amarelo = quase, vermelho = reforçar, cinza = ainda sem questões). Toque num assunto para assistir a aula, responder questões ou explicar, e use ← → para ir ao anterior ou ao próximo.<br><br>Tudo o que você faz num caminho conta no outro.') + '</p>' +
@@ -2543,6 +2543,7 @@ function desenharHub(m){
   el.innerHTML = h;
   el.querySelector('[data-voltar]').addEventListener('click', voltarListaAluno);
   var mmBase = {nome: mm.nome, professorId: mm.professorId, disciplinaId: mm.disciplinaId};
+  ligarRascE(m);
   if($('hubProx')) $('hubProx').addEventListener('click', function(){ EST.temaAtual = prox.temaId || ''; fazerTarefa(mmBase, prox, mm); });
   $('hubDiag').addEventListener('click', function(){ abrirDiagnostico(mmBase); });
   $('hubResp').addEventListener('click', function(){ abrirCaderno(mmBase); });
@@ -2626,7 +2627,7 @@ function abrirTreino(m){
   var espera = el.querySelector('.carregando');
   api('estudoInicio', {professorId: m.professorId, disciplinaId: m.disciplinaId}).then(function(r){
     if(!naTela(espera)) return;
-    var h = cabEstudo(m) + '<div class="caixa"><h2>📝 Treinar questões · ' + esc(m.nome) + '</h2>';
+    var h = cabEstudo(m) + '<div class="caixa"><h2>📝 Treinar questões · ' + esc(m.nome) + '</h2>' + cartaoRascE(m);
     if(r.prova) h += '<div class="ajudaEst" style="margin-top:0"><b>🎯 Próxima prova: ' + esc(r.prova.titulo) + ' · ' + esc(String(r.prova.data).split(' ')[0]) + '</b> (' + (r.prova.dias === 0 ? 'hoje' : 'em ' + r.prova.dias + ' dia' + (r.prova.dias > 1 ? 's' : '')) + ')' +
       (r.prova.foco ? (r.prova.aulas.length ? ' — cai: aula' + (r.prova.aulas.length > 1 ? 's ' : ' ') + r.prova.aulas.join(', ') + '.' : '') + ' As questões são só dos assuntos que caem nesta prova.' : ' — o professor não marcou os assuntos: as questões são de todas as aulas já dadas.') + '</div>';
     else h += '<p class="aviso" style="margin-top:0">Sem prova marcada: as questões são das aulas já dadas.</p>';
@@ -2640,8 +2641,8 @@ function abrirTreino(m){
     } else h += '<p class="aviso">Ainda não há assuntos liberados para estudo nesta matéria.</p>';
     h += '<div class="botoes" style="margin-top:14px"><button type="button" id="estAgora"' + (r.temas.length && r.restantesHoje ? '' : ' disabled') + '>▶ Estudar agora</button><button type="button" class="secundario" id="estRelBt">📈 Diagnóstico</button><button type="button" class="secundario" id="estCadBt">📒 Minhas respostas</button></div>' +
       '<p class="aviso" style="margin-top:6px">"Estudar agora" escolhe a questão para você: prioriza os assuntos da prova, os mais fracos e os que você não vê há mais tempo. ' +
-      (r.restantesHoje ? 'Hoje você ainda pode fazer ' + r.restantesHoje + ' correção(ões).' : '<b>Você usou as ' + r.limite + ' correções de hoje. Volte amanhã!</b>') + ' O estudo não vale nota: é treino para a prova.</p></div>';
-    el.innerHTML = h;
+      (r.restantesHoje ? 'Hoje você ainda pode fazer ' + r.restantesHoje + (r.restantesHoje === 1 ? ' correção.' : ' correções.') : '<b>Você usou as ' + r.limite + ' correções de hoje. Volte amanhã!</b>') + ' O estudo não vale nota: é treino para a prova.</p></div>';
+    el.innerHTML = h; ligarRascE(m);
     el.querySelector('[data-voltar]').addEventListener('click', function(){ abrirEstudo(m); });
     el.querySelectorAll('[data-tema]').forEach(function(b){ b.addEventListener('click', function(){ if(r.restantesHoje) pedirQuestaoEstudo(b.dataset.tema); }); });
     ligarAssuntosEstudo(el);
@@ -2683,6 +2684,24 @@ function estudoSemEnviar(){
   var ta = $('estResp'); if(ta && ta.offsetParent && !$('estEnviar').disabled && ta.value.trim().length >= 20) return true;
   return Array.prototype.some.call(document.querySelectorAll('[data-simresp]'), function(x){ return x.offsetParent && x.value.trim().length >= 20; });
 }
+// ✍ resposta do estudo começada: guardada neste aparelho por 3 dias (o celular recarrega a página sozinho e o texto se perdia)
+var RASC_E = 'rascE_' + String(token || '').slice(-16);
+function lerRascE(m){ try{ var g = JSON.parse(localStorage.getItem(RASC_E) || 'null'); if(!g || !g.q || !g.txt) return null; if(Date.now() - g.t > 3 * 86400000){ gravarLS(RASC_E, null); return null; } return g.p === m.professorId && g.d === m.disciplinaId ? g : null; }catch(e){ return null; } }
+function guardarRascE(){
+  var ta = $('estResp'); if(!ta || !EST.q || !EST.m) return;
+  if(ta.value.trim().length >= 10) gravarLS(RASC_E, JSON.stringify({t: Date.now(), p: EST.m.professorId, d: EST.m.disciplinaId, q: EST.q, u: EST.ultima || null, txt: ta.value}));
+  else { var g = lerRascE(EST.m); if(g && g.q.id === EST.q.id) gravarLS(RASC_E, null); }
+}
+function cartaoRascE(m){
+  var g = lerRascE(m); if(!g) return '';
+  return '<div class="convite" id="rascECartao" style="margin:12px 0;border-left-color:#F5C518"><span class="aviso">✍ Você começou a responder</span><div style="font-weight:bold;margin:2px 0">' + esc(g.q.enunciado) + '</div>' +
+    '<div class="aviso">“' + esc(g.txt.trim().slice(0, 90)) + (g.txt.trim().length > 90 ? '…' : '') + '”</div><div class="botoes" style="margin:8px 0 0"><button type="button" id="rascEIr">Continuar a resposta</button> <button type="button" class="link" id="rascENao">descartar</button></div></div>';
+}
+function ligarRascE(m){
+  if(!$('rascEIr')) return;
+  $('rascEIr').addEventListener('click', function(){ var g = lerRascE(m); if(!g) return; EST.q = g.q; EST.ultima = g.u; desenharQuestaoEstudo(g.txt); window.scrollTo(0, 0); });
+  $('rascENao').addEventListener('click', function(){ if(!confirm('Descartar a resposta que você começou?')) return; gravarLS(RASC_E, null); $('rascECartao').remove(); });
+}
 function podeSairEstudo(){ return !estudoSemEnviar() || confirm('Você escreveu uma resposta e ainda não enviou. Sair e perder o que escreveu?'); }
 window.addEventListener('beforeunload', function(e){ if(estudoSemEnviar()){ e.preventDefault(); e.returnValue = ''; } });
 function pedirQuestaoEstudo(temaId){
@@ -2706,7 +2725,7 @@ function desenharQuestaoEstudo(rascunhoTxt){
     '<textarea id="estResp" placeholder="Escreva sua resposta com suas palavras…" style="min-height:140px">' + esc(rascunhoTxt || '') + '</textarea>' +
     '<div class="botoes"><button type="button" id="estEnviar">Enviar resposta</button><button type="button" class="secundario" id="estPular">Pular esta questão</button></div><div id="estMsg"></div></div>';
   el.innerHTML = h;
-  el.querySelector('[data-voltar]').addEventListener('click', function(){ if(podeSairEstudo()) voltarEstudo(m); });
+  el.querySelector('[data-voltar]').addEventListener('click', function(){ guardarRascE(); if(lerRascE(m) || podeSairEstudo()) voltarEstudo(m); });
   var ta = $('estResp');
   // colar continua bloqueado (o microfone do teclado funciona normalmente)
   var barrar = function(e){ e.preventDefault(); $('estMsg').innerHTML = '<div class="erro">Escreva a resposta com suas palavras.</div>'; };
@@ -2715,14 +2734,15 @@ function desenharQuestaoEstudo(rascunhoTxt){
   $('estAjuda').addEventListener('change', function(){ $('estAjudaBox').classList.toggle('oculto', !this.checked); });
   EST.conf = '';
   el.querySelectorAll('[data-conf]').forEach(function(b){ b.addEventListener('click', function(){ EST.conf = b.dataset.conf; el.querySelectorAll('[data-conf]').forEach(function(x){ x.classList.toggle('secundario', x !== b); }); }); });
-  $('estPular').addEventListener('click', function(){ if(podeSairEstudo()) pedirQuestaoEstudo(EST.modo === 'hub' ? EST.temaAtual || '' : ''); });
+  ta.addEventListener('input', guardarRascE);
+  $('estPular').addEventListener('click', function(){ if(podeSairEstudo() && (gravarLS(RASC_E, null), true)) pedirQuestaoEstudo(EST.modo === 'hub' ? EST.temaAtual || '' : ''); });
   $('estEnviar').addEventListener('click', function(){
     var txt = ta.value.trim();
     if(txt.length < 10){ $('estMsg').innerHTML = '<div class="erro">Escreva sua resposta antes de enviar.</div>'; return; }
     var b = this; b.disabled = true; $('estMsg').innerHTML = '<p class="carregando">Corrigindo… (uns 10 a 20 segundos)</p>';
     var tentar = function(n){
       api('estudoResponder', {professorId: m.professorId, disciplinaId: m.disciplinaId, questaoId: q.id, resposta: txt, usouAjuda: $('estAjuda').checked, confianca: EST.conf || ''})
-        .then(function(r){ if(!naTela(b)) return; EST.ultima = r;   // saiu antes: a correção fica em Minhas respostas
+        .then(function(r){ var gR = lerRascE(m); if(gR && gR.q.id === q.id && gR.txt.trim() === txt) gravarLS(RASC_E, null); if(!naTela(b)) return; EST.ultima = r;   // saiu antes: a correção fica em Minhas respostas
           desenharCorrecaoEstudo(txt); })
         .catch(function(e){
           if(!naTela(b)) return;
@@ -2731,7 +2751,7 @@ function desenharQuestaoEstudo(rascunhoTxt){
             setTimeout(function(){ if(naTela(b)) { $('estMsg').innerHTML = '<p class="carregando">Corrigindo…</p>'; tentar(n + 1); } }, 40000 + Math.random() * 10000);
             return;
           }
-          b.disabled = false; $('estMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>';
+          b.disabled = false; $('estMsg').innerHTML = '<div class="erro">' + esc(e.message) + ' <b>Sua resposta está guardada neste aparelho.</b></div>';
         });
     };
     tentar(0);
@@ -2740,6 +2760,8 @@ function desenharQuestaoEstudo(rascunhoTxt){
 function desenharCorrecaoEstudo(txt){
   var m = EST.m, q = EST.q, r = EST.ultima, el = $('alunoDetalhe');
   var cor = r.nota >= 70 ? '#1a7a3c' : r.nota >= 50 ? '#b07d00' : '#c62828';
+  var foiBem = r.nota >= 90, corCont = foiBem ? '#1a7a3c' : r.nota >= 70 ? '#b07d00' : '#c62828';   // vermelho só quando há o que corrigir; com nota alta o botão principal é avançar
+  var btDeNovo = '<button type="button"' + (foiBem ? ' class="secundario"' : '') + ' id="estDeNovo">✍ Explicar de novo</button>', btProx = function(t){ return '<button type="button"' + (foiBem ? '' : ' class="secundario"') + ' id="estProx"' + (r.restantesHoje ? '' : ' disabled') + '>' + t + '</button>'; };
   var subiu = r.melhorAntes !== null && r.nota > r.melhorAntes;
   var h = cabEstudo(m) + '<div class="caixa"><p style="margin:0 0 6px"><span class="tag t-azul">' + esc(q.tema) + '</span></p><p style="font-weight:bold">' + esc(q.enunciado) + '</p>' + figEstudoHtml(q.figura) +
     '<details style="margin:0 0 8px"><summary class="link" style="font-size:13px">ver a sua resposta</summary><p class="aviso" style="white-space:pre-line;margin:6px 0 0">' + esc(txt) + '</p></details>' +
@@ -2747,18 +2769,18 @@ function desenharCorrecaoEstudo(txt){
       '<span class="aviso">tentativa ' + r.tentativa + (subiu ? ' · <b style="color:#1a7a3c">subiu de ' + dezEst(r.melhorAntes) + ' para ' + dezEst(r.nota) + '! 🎉</b>' : '') + ' · o estudo não vale nota</span></div>' +
     '<p class="aviso" style="margin:4px 0 8px">💪 Esta correção é mais exigente que a da prova, de propósito: quem vai bem aqui chega bem na prova.</p>' +
     '<div class="eixo" style="border-color:#1a7a3c"><b>✅ O que você acertou</b><br>' + esc(r.feedback.acertos) + '</div>' +
-    '<div class="eixo" style="border-color:#c62828"><b>🔬 Conteúdo técnico</b><br>' + esc(r.feedback.conteudo) + '</div>' +
+    '<div class="eixo" style="border-color:' + corCont + '"><b>🔬 Conteúdo técnico</b><br>' + esc(r.feedback.conteudo) + '</div>' +
     '<div class="eixo" style="border-color:#2E62C6"><b>🧩 Estrutura da resposta</b><br>' + esc(r.feedback.estrutura) + '</div>' +
     '<div class="eixo" style="border-color:#8a6100"><b>🧠 Forma de pensar</b><br>' + esc(r.feedback.pensamento) + '</div>' +
     htmlModelo(r.modelo) +
     (function(){
       var mm = EST.modo === 'hub' ? hubMateria(m) : null, ts = mm ? mm.temas || [] : [], i = ts.map(function(x){ return x.id; }).indexOf(EST.temaAtual), nx = i >= 0 && ts.length > 1 ? ts[(i + 1) % ts.length] : null;
-      if(!mm) return '<div class="botoes"><button type="button" id="estDeNovo">✍ Explicar de novo</button><button type="button" class="secundario" id="estProx"' + (r.restantesHoje ? '' : ' disabled') + '>Próxima questão</button><button type="button" class="secundario" id="estInicio">Voltar ao início</button></div>';
-      return '<div class="botoes"><button type="button" id="estDeNovo">✍ Explicar de novo</button><button type="button" class="secundario" id="estProx"' + (r.restantesHoje ? '' : ' disabled') + '>Outra questão deste assunto</button></div>' +
+      if(!mm) return '<div class="botoes">' + (foiBem ? btProx('Próxima questão') + btDeNovo : btDeNovo + btProx('Próxima questão')) + '<button type="button" class="secundario" id="estInicio">Voltar ao início</button></div>';
+      return '<div class="botoes">' + (foiBem ? btProx('Outra questão deste assunto') + btDeNovo : btDeNovo + btProx('Outra questão deste assunto')) + '</div>' +
         (nx ? '<div class="convite" style="margin:10px 0 0;border-left-color:#2E62C6"><span class="aviso">Próximo assunto da ' + esc(mm.prova.titulo) + '</span><div style="font-weight:bold;margin:2px 0 6px">' + esc(nx.nome) + '</div><button type="button" id="estProxAss" data-id="' + esc(nx.id) + '">Ir para o próximo assunto →</button></div>' : '') +
         '<div class="botoes"><button type="button" class="secundario" id="estInicio">Voltar aos assuntos</button></div>';
     })() +
-    '<p class="aviso">' + (r.restantesHoje ? 'Hoje você ainda pode fazer ' + r.restantesHoje + ' correção(ões).' : 'Você usou as correções de hoje. Volte amanhã!') + '</p></div>';
+    '<p class="aviso">' + (r.restantesHoje ? 'Hoje você ainda pode fazer ' + r.restantesHoje + (r.restantesHoje === 1 ? ' correção.' : ' correções.') : 'Você usou as correções de hoje. Volte amanhã!') + '</p></div>';
   el.innerHTML = h;
   el.querySelector('[data-voltar]').addEventListener('click', function(){ voltarEstudo(m); });
   $('estDeNovo').addEventListener('click', function(){ desenharQuestaoEstudo(''); });
@@ -3107,7 +3129,7 @@ function carregarTrilha(el, modo, abrirId, questoes){
   var abrir = function(){ Trilha.abrir(el, {api: api, token: function(){ return token; }, backend: BACKEND_AULAS}, {modo: modo, abrirId: abrirId || '', abrirQuestoes: !!questoes}); };
   if(window.Trilha){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a aula em trilha…</p>';
-  var sc = document.createElement('script'); sc.src = 'trilha.js?v=73';
+  var sc = document.createElement('script'); sc.src = 'trilha.js?v=74';
   sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a aula em trilha. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
@@ -7121,7 +7143,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 </script>
 <script src="figuras.js?v=2"></script>
 <script src="cabecalho.js?v=11"></script>
-<script src="ajuda.js?v=8"></script>
+<script src="ajuda.js?v=9"></script>
 <script src="avisos.js?v=13"></script>
 <script src="fazer-turmas.js?v=3"></script>
 <script src="ajudar.js?v=20"></script>
