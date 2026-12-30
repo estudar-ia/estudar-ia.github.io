@@ -61,6 +61,9 @@
   .pqRisc{text-decoration:line-through;color:var(--cinza)}
   .pqDiario li{margin:6px 0}
   .pqSelProj{display:none;margin-bottom:14px}
+  .pqSelProj>div{display:flex;gap:8px;align-items:center}.pqSelProj select{flex:1;min-width:0}.pqSelProj button{flex:none;white-space:nowrap}
+  .pqFiltro{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+  @media (max-width:700px){.pqPlanTab tr{display:grid;grid-template-columns:auto auto 1fr;gap:0 10px;border-bottom:1px solid #dfe7e2;padding:6px 0}.pqPlanTab tr:first-child{display:none}.pqPlanTab td{border:0;padding:2px 0}.pqPlanTab td.pqNum:nth-child(2)::before{content:"dia "}.pqPlanTab td:nth-child(4),.pqPlanTab td.pqQuem,.pqPlanTab td[colspan]{grid-column:1/-1;text-align:left}.pqPlanTab td.pqQuem br:first-of-type,.pqPlanTab td:nth-child(3) br{display:none}.pqPlanTab td.pqQuem .aviso,.pqPlanTab td:nth-child(3) .aviso{margin-left:6px}.pqPlanTab td:first-child{font-weight:bold}}
   label.pqArq{display:inline-block;font-size:14px;font-weight:bold;cursor:pointer;border:2px solid var(--navy);border-radius:6px;padding:8px 14px;background:#fff;color:var(--navy);position:relative}
   label.pqArq:hover{background:#EEF6F0}
   label.pqArq input{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}
@@ -243,7 +246,7 @@ function desenhar(){
   var lista = '<div class="pqLista"><div class="caixa"><h2>Em execução</h2>' + (ativos.length ? ativos.map(botaoProj).join('') : '<p class="aviso">Nenhum projeto em execução.</p>') +
     '<button id="pqNovo" style="width:100%;margin-top:6px">+ Novo projeto</button>' +
     (fechados.length ? '<details style="margin-top:10px"' + (encerrado(p) ? ' open' : '') + '><summary class="aviso">🏁 Projetos encerrados (' + fechados.length + ')</summary>' + fechados.map(botaoProj).join('') + '</details>' : '') + '</div></div>';
-  var sel = '<div class="pqSelProj"><label class="rot">Projeto</label><select id="pqSelProj">' + d.projetos.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.atual ? ' selected' : '') + '>' + esc(x.dados.titulo) + ' (' + esc(x.dados.tipo) + ')</option>'; }).join('') + '<option value="__novo">+ Novo projeto</option></select></div>';
+  var sel = '<div class="pqSelProj"><label class="rot" for="pqSelProj">Projeto</label><div><select id="pqSelProj">' + d.projetos.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.atual ? ' selected' : '') + '>' + esc(x.dados.titulo) + ' (' + esc(x.dados.tipo) + ')</option>'; }).join('') + '<option value="__novo">+ Novo projeto</option></select><button type="button" class="secundario mini" id="pqNovoCel">+ Novo</button></div></div>';
   sel = sel.replace(/<option value="([^"]+)"( selected)?>/g, function(m, id, s){ var x = d.projetos.filter(function(y){ return y.id === id; })[0]; return x && encerrado(x) ? '<option value="' + id + '"' + (s || '') + '>🏁 ' : m; });
   var en = p.enc || {estado: 'aberto'};
   var faixaEnc = en.estado === 'confirmar' ? '<div class="caixa" style="border-color:#B26A00"><p><b>' + esc(en.porNome) + ' encerrou o projeto</b> em ' + esc(en.em) + '. Procede?</p><p class="aviso">Encerrar só tira o projeto da lista "em execução"; nada é apagado e dá para reabrir depois.</p><div class="pqBts"><button id="pqEncSim">Sim, encerrar</button><button class="secundario" id="pqEncNao">Não, reabrir para todos</button></div></div>'
@@ -365,15 +368,22 @@ function htmlPlanilha(p){
     return String(a.dados.analiseNome).localeCompare(String(b.dados.analiseNome)) || (a.dados.dia || 0) - (b.dados.dia || 0) || String(a.dados.tratamento).localeCompare(String(b.dados.tratamento)); });
   if(!rs.length) return '<div class="caixa"><h2>📋 Planilha do projeto</h2><p class="aviso">Nenhum resultado ainda. Os resultados lançados aparecem aqui com média, desvio padrão e quem lançou.</p>' + htmlDescartados(p) + '</div>';
   var alertas = [];
+  // muitas linhas: filtro por análise; no celular já abre só na primeira (30/12/2026: 20 resultados davam 3 telas e meia)
+  var nomes = rs.map(function(r){ return r.dados.analiseNome; }).filter(function(n, i, l){ return l.indexOf(n) === i; }), so = (S.planAn || {})[p.id], filtra = nomes.length > 1 && rs.length > 8;
+  if(so === undefined && window.innerWidth <= 700) so = nomes[0];
+  if(!filtra || nomes.indexOf(so) === -1) so = '';
   var linhas = rs.map(function(r){
     var x = r.dados, e = estat(x.reps || []), alto = e.cv != null && e.cv >= 5 && e.n <= MUITAS_REPS;   // provadores discordam mesmo: não é defeito do equipamento
     if(alto) alertas.push('<b>' + esc(x.analiseNome) + (x.tratamento ? ' · ' + esc(x.tratamento) : '') + (x.dia != null ? ' · dia ' + x.dia : '') + '</b>: repetições bem diferentes entre si (CV ' + num(e.cv, 1) + '%). Vale conferir o equipamento ou repetir.');
+    if(so && x.analiseNome !== so) return '';   // os alertas de cima valem para todas
     var hist = S.histAberto[r.id] ? '<tr><td colspan="5" style="background:#fafcfb"><b>Histórico</b>' + r.historico.map(function(h){ return '<div class="aviso">' + esc(h.em) + ' · ' + esc(h.por) + ': ' + esc((h.dados.reps || []).map(function(v){ return num(v); }).join(' · ')) + (h.dados.dia != null ? ' (dia ' + h.dados.dia + ')' : '') + '</div>'; }).join('') + '</td></tr>' : '';
     return '<tr><td>' + esc(x.analiseNome) + (x.unidade ? ' <span class="aviso">(' + esc(x.unidade) + ')</span>' : '') + '</td><td class="pqNum">' + (x.dia != null ? x.dia : '—') + '</td><td>' + esc(x.tratamento || '') + (x.lote ? '<br><span class="aviso">' + esc(x.lote) + '</span>' : '') + '</td>' +
       '<td class="pqNum' + (alto ? ' pqFora' : '') + '">' + mediaDp(e) + (alto ? ' ⚠' : '') + '<br><span class="aviso">' + esc((x.reps || []).slice(0, MUITAS_REPS).map(function(v){ return num(v); }).join(' · ') + (e.n > MUITAS_REPS ? ' … (' + e.n + ' valores)' : '')) + '</span><div style="white-space:normal"><button class="link" data-corrigir="' + esc(r.id) + '">corrigir</button> · <button class="link" data-descartar="' + esc(r.id) + '">descartar</button>' + (r.historico.length ? ' · <button class="link" data-hist="' + esc(r.id) + '" aria-label="Ver o histórico">✎ ' + r.historico.length + '</button>' : '') + '</div></td>' +
-      '<td>' + esc(r.porNome) + '<br><span class="aviso">' + esc(r.em) + '</span>' + (x.fotoId ? '<br><a class="link" href="https://drive.google.com/file/d/' + esc(x.fotoId) + '/view" target="_blank" rel="noopener">📷 foto</a>' : '') + '</td></tr>' + hist;
+      '<td class="pqQuem">' + esc(r.porNome) + '<br><span class="aviso">' + esc(r.em) + '</span>' + (x.fotoId ? '<br><a class="link" href="https://drive.google.com/file/d/' + esc(x.fotoId) + '/view" target="_blank" rel="noopener">📷 foto</a>' : '') + '</td></tr>' + hist;
   }).join('');
-  return '<div class="caixa"><h2>📋 Planilha do projeto <span class="aviso" style="text-transform:none;letter-spacing:0;font-weight:normal">· ' + rs.length + ' registro(s)</span></h2><div class="pqTabela"><table><tr><th>Análise</th><th>Dia</th><th>Tratamento</th><th>Média ± DP</th><th>Quem</th></tr>' + linhas + '</table></div>' +
+  return '<div class="caixa"><h2>📋 Planilha do projeto <span class="aviso" style="text-transform:none;letter-spacing:0;font-weight:normal">· ' + rs.length + ' registro(s)</span></h2>' +
+    (filtra ? '<div class="pqFiltro">' + [''].concat(nomes).map(function(n){ return '<button type="button" class="' + (n === so ? '' : 'secundario ') + 'mini" data-planan="' + esc(n) + '" aria-pressed="' + (n === so) + '">' + (n ? esc(n) : 'Todas') + '</button>'; }).join('') + '</div>' : '') +
+    '<div class="pqTabela"><table class="pqPlanTab"><tr><th>Análise</th><th>Dia</th><th>Tratamento</th><th>Média ± DP</th><th class="pqQuem">Quem</th></tr>' + linhas + '</table></div>' +
     (alertas.length ? '<div class="pqAlerta">⚠ ' + alertas.join('<br>⚠ ') + '</div>' : '') +
     '<p class="aviso" style="margin:8px 0 0">DP = desvio padrão amostral (n − 1). ✎ = valor corrigido; clique para ver o histórico. Nada é apagado.</p>' + htmlDescartados(p) + '<div class="pqBts"><button class="secundario mini" id="pqCsv">⬇ Baixar planilha (Excel/CSV)</button></div></div>';
 }
@@ -742,6 +752,8 @@ function ligarProjeto(){
   document.querySelectorAll('[data-descartar]').forEach(function(b){ b.onclick = function(){ var m = prompt('Por que este resultado não vale? (ex.: lançado duas vezes; pHmetro descalibrado)\nEle sai das contas, mas fica guardado e dá para voltar.'); if(m === null) return; b.disabled = true; api('pesqDescartar', {projetoId: S.atual, id: b.getAttribute('data-descartar'), motivo: m}).then(function(d){ receber(d); planilhaDepois(S.atual); }).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
   document.querySelectorAll('[data-voltares]').forEach(function(b){ b.onclick = function(){ b.disabled = true; api('pesqDescartar', {projetoId: S.atual, id: b.getAttribute('data-voltares'), voltar: true}).then(function(d){ receber(d); planilhaDepois(S.atual); }).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
   document.querySelectorAll('[data-proj]').forEach(function(b){ b.onclick = function(){ S.atual = b.getAttribute('data-proj'); S.corrigindo = ''; desenhar(); }; });
+  var nc = $('pqNovoCel'); if(nc) nc.onclick = function(){ novoProjeto(); };
+  document.querySelectorAll('[data-planan]').forEach(function(b){ b.onclick = function(){ S.planAn = S.planAn || {}; S.planAn[S.atual] = b.dataset.planan; desenharSemPerder(['res']); }; });
   var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
   var gi = $('pqGrafIA'); if(gi) gi.onclick = function(){ var t = $('pqGrafPed').value.trim(), p = projAtual(); if(!t) return; gi.disabled = true; $('pqGrafMsg').textContent = 'montando…';
     api('pesqGrafico', {projetoId: p.id, pedido: t}).then(function(r){ S.grafIA = S.grafIA || {}; S.grafIA[p.id] = r.grafico; S.grafAberto = true; desenharSemPerder(['res']); }).catch(function(e){ gi.disabled = false; $('pqGrafMsg').textContent = ''; erroGeral(e.message); }); };
