@@ -145,6 +145,16 @@ function estat(reps){
   var dp = n > 1 ? Math.sqrt(reps.reduce(function(a, b){ return a + (b - m) * (b - m); }, 0) / (n - 1)) : null;   // desvio padrão amostral (n − 1)
   return {n: n, media: m, dp: dp, cv: dp != null && m !== 0 ? Math.abs(dp / m * 100) : null};
 }
+// média e desvio com as mesmas casas (o desvio com 2 algarismos significativos): 8,47 ± 0,44
+function mediaDp(e){
+  if(e.dp == null || !isFinite(e.dp)) return num(e.media); if(!e.dp) return num(e.media) + ' ± 0';
+  var c = Math.max(0, Math.min(4, 1 - Math.floor(Math.log(e.dp) / Math.LN10 + 1e-9))), f = function(v){ return Number(v).toLocaleString('pt-BR', {minimumFractionDigits: c, maximumFractionDigits: c}); };
+  return f(e.media) + ' ± ' + f(e.dp);
+}
+// muitos valores (teste sensorial): o que foi colado, separado por espaço, linha ou ponto e vírgula ("7,5" é decimal; "7, 8" são dois)
+var MUITAS_REPS = 10;
+function separaReps(t){ return String(t || '').replace(/,(?=\s)/g, ' ').split(/[\s;]+/).filter(Boolean); }
+function repsDigitadas(){ var c = $('pqRepsTxt'); return c ? separaReps(c.value) : [].map.call(document.querySelectorAll('[data-rep]'), function(i){ return i.value.trim(); }).filter(Boolean); }
 function dataBr(iso){ var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
 function diaCalc(loteNome, dataIso){
   var p = projAtual(), l = p && (p.dados.lotes || []).filter(function(x){ return x.nome === loteNome; })[0];
@@ -276,7 +286,7 @@ function htmlLancar(p){
     '<div><label class="rot" for="pqData">Data da análise</label><input type="date" id="pqData" value="' + esc(v.dataAnalise || '') + '"></div>' +
     '<div><label class="rot" for="pqDia">Dia após a produção</label><input type="number" id="pqDia" min="0" value="' + esc(v.dia != null ? v.dia : '') + '"><span class="aviso" id="pqDiaMsg"></span></div>' +
     '</div><label class="rot" style="margin-top:10px">Repetições' + (an.unidade ? ' (' + esc(an.unidade) + ')' : '') + '</label><div class="pqCampos" id="pqReps">' +
-    Array.apply(null, Array(nRep)).map(function(_, i){ return '<input inputmode="decimal" data-rep="' + i + '" placeholder="' + (i + 1) + 'ª" value="' + esc(reps[i] != null ? String(reps[i]).replace('.', ',') : '') + '">'; }).join('') + '</div>' +
+    (nRep > MUITAS_REPS ? '<div style="grid-column:1/-1"><textarea id="pqRepsTxt" rows="4" inputmode="decimal" aria-label="Valores" placeholder="Cole ou digite: 7 8 6 9 7…">' + esc(reps.map(function(v){ return String(v).replace('.', ','); }).join(' ')) + '</textarea><span class="aviso">Um valor por provador (ou repetição), separados por espaço ou um por linha. Previstos: ' + nRep + '; no máximo 150.</span></div>' : Array.apply(null, Array(nRep)).map(function(_, i){ return '<input inputmode="decimal" data-rep="' + i + '" placeholder="' + (i + 1) + 'ª" value="' + esc(reps[i] != null ? String(reps[i]).replace('.', ',') : '') + '">'; }).join('')) + '</div>' +
     '<div style="margin-top:10px"><label class="rot" for="pqObs">Observação (opcional)</label><input id="pqObs" maxlength="500" value="' + esc(cor ? v.obs || '' : '') + '"></div>' +
     '<div class="pqBts"><span class="aviso" id="pqPrevia"></span><span style="margin-left:auto"></span>' + (cor ? '<button class="secundario" id="pqCancelarCor">Cancelar</button>' : '') + '<button id="pqGravar">' + (cor ? 'Gravar correção' : 'Gravar') + '</button></div><div id="pqMsgLanc"></div></div>';
 }
@@ -349,11 +359,11 @@ function htmlPlanilha(p){
   if(!rs.length) return '<div class="caixa"><h2>📋 Planilha do projeto</h2><p class="aviso">Nenhum resultado ainda. Os resultados lançados aparecem aqui com média, desvio padrão e quem lançou.</p>' + htmlDescartados(p) + '</div>';
   var alertas = [];
   var linhas = rs.map(function(r){
-    var x = r.dados, e = estat(x.reps || []), alto = e.cv != null && e.cv >= 5;
+    var x = r.dados, e = estat(x.reps || []), alto = e.cv != null && e.cv >= 5 && e.n <= MUITAS_REPS;   // provadores discordam mesmo: não é defeito do equipamento
     if(alto) alertas.push('<b>' + esc(x.analiseNome) + (x.tratamento ? ' · ' + esc(x.tratamento) : '') + (x.dia != null ? ' · dia ' + x.dia : '') + '</b>: repetições bem diferentes entre si (CV ' + num(e.cv, 1) + '%). Vale conferir o equipamento ou repetir.');
     var hist = S.histAberto[r.id] ? '<tr><td colspan="5" style="background:#fafcfb"><b>Histórico</b>' + r.historico.map(function(h){ return '<div class="aviso">' + esc(h.em) + ' · ' + esc(h.por) + ': ' + esc((h.dados.reps || []).map(function(v){ return num(v); }).join(' · ')) + (h.dados.dia != null ? ' (dia ' + h.dados.dia + ')' : '') + '</div>'; }).join('') + '</td></tr>' : '';
     return '<tr><td>' + esc(x.analiseNome) + (x.unidade ? ' <span class="aviso">(' + esc(x.unidade) + ')</span>' : '') + '</td><td class="pqNum">' + (x.dia != null ? x.dia : '—') + '</td><td>' + esc(x.tratamento || '') + (x.lote ? '<br><span class="aviso">' + esc(x.lote) + '</span>' : '') + '</td>' +
-      '<td class="pqNum' + (alto ? ' pqFora' : '') + '">' + num(e.media) + (e.dp != null ? ' ± ' + num(e.dp) : '') + (alto ? ' ⚠' : '') + '<br><span class="aviso">' + esc((x.reps || []).map(function(v){ return num(v); }).join(' · ')) + '</span><div style="white-space:normal"><button class="link" data-corrigir="' + esc(r.id) + '">corrigir</button> · <button class="link" data-descartar="' + esc(r.id) + '">descartar</button>' + (r.historico.length ? ' · <button class="link" data-hist="' + esc(r.id) + '" aria-label="Ver o histórico">✎ ' + r.historico.length + '</button>' : '') + '</div></td>' +
+      '<td class="pqNum' + (alto ? ' pqFora' : '') + '">' + mediaDp(e) + (alto ? ' ⚠' : '') + '<br><span class="aviso">' + esc((x.reps || []).slice(0, MUITAS_REPS).map(function(v){ return num(v); }).join(' · ') + (e.n > MUITAS_REPS ? ' … (' + e.n + ' valores)' : '')) + '</span><div style="white-space:normal"><button class="link" data-corrigir="' + esc(r.id) + '">corrigir</button> · <button class="link" data-descartar="' + esc(r.id) + '">descartar</button>' + (r.historico.length ? ' · <button class="link" data-hist="' + esc(r.id) + '" aria-label="Ver o histórico">✎ ' + r.historico.length + '</button>' : '') + '</div></td>' +
       '<td>' + esc(r.porNome) + '<br><span class="aviso">' + esc(r.em) + '</span>' + (x.fotoId ? '<br><a class="link" href="https://drive.google.com/file/d/' + esc(x.fotoId) + '/view" target="_blank" rel="noopener">📷 foto</a>' : '') + '</td></tr>' + hist;
   }).join('');
   return '<div class="caixa"><h2>📋 Planilha do projeto <span class="aviso" style="text-transform:none;letter-spacing:0;font-weight:normal">· ' + rs.length + ' registro(s)</span></h2><div class="pqTabela"><table><tr><th>Análise</th><th>Dia</th><th>Tratamento</th><th>Média ± DP</th><th>Quem</th></tr>' + linhas + '</table></div>' +
@@ -428,9 +438,9 @@ function aplicarMudancasPesq(dados, ops){
     if(o.tipo === 'naoFara' && a && !a.naoFara){ a.naoFara = {motivo: String(o.motivo || '').slice(0, 300)}; feitas.push('"' + a.nome + '" não será feita' + (o.motivo ? ' (' + o.motivo + ')' : '')); }
     else if(o.tipo === 'refazer' && a && a.naoFara){ a.naoFara = null; feitas.push('"' + a.nome + '" volta a ser feita'); }
     else if(o.tipo === 'novaAnalise' && o.nome && !d.analises.some(function(q){ return semAcento(q.nome).trim() === semAcento(o.nome).trim(); })){   // nome igual, não parecido: "pH do soro" é nova mesmo com "pH" no projeto
- d.analises.push({nome: String(o.nome).slice(0, 80), unidade: String(o.unidade || '').slice(0, 30), dias: dias(o.dias), reps: Math.max(1, Math.min(10, Math.round(Number(o.reps) || 3))), naoFara: null}); feitas.push('nova análise "' + o.nome + '"' + (dias(o.dias).length ? ' nos dias ' + dias(o.dias).join(', ') : '')); }
+ d.analises.push({nome: String(o.nome).slice(0, 80), unidade: String(o.unidade || '').slice(0, 30), dias: dias(o.dias), reps: Math.max(1, Math.min(150, Math.round(Number(o.reps) || 3))), naoFara: null}); feitas.push('nova análise "' + o.nome + '"' + (dias(o.dias).length ? ' nos dias ' + dias(o.dias).join(', ') : '')); }
     else if(o.tipo === 'diasAnalise' && a && dias(o.dias).length){ a.dias = dias(o.dias); feitas.push('"' + a.nome + '" nos dias ' + a.dias.join(', ')); }
-    else if(o.tipo === 'repsAnalise' && a && Number(o.reps) >= 1){ a.reps = Math.min(10, Math.round(Number(o.reps))); feitas.push('"' + a.nome + '" com ' + a.reps + ' repetições'); }
+    else if(o.tipo === 'repsAnalise' && a && Number(o.reps) >= 1){ a.reps = Math.min(150, Math.round(Number(o.reps))); feitas.push('"' + a.nome + '" com ' + a.reps + ' repetições'); }
     else if(o.tipo === 'datasProjeto' && (dt(o.inicio) || dt(o.fim))){ if(dt(o.inicio)) d.inicio = o.inicio; if(dt(o.fim)) d.fim = o.fim; feitas.push('projeto de ' + dataBr(d.inicio) + ' a ' + dataBr(d.fim)); }
     else if(o.tipo === 'novoLote' && o.nome){ d.lotes.push({nome: String(o.nome).slice(0, 60), data: dt(o.data)}); feitas.push('novo lote "' + o.nome + '"' + (dt(o.data) ? ' produzido em ' + dataBr(o.data) : '')); }
     else if(o.tipo === 'dataLote' && o.nome && dt(o.data)){ var l = d.lotes.filter(function(x){ return semAcento(x.nome) === semAcento(o.nome); })[0]; if(l){ l.data = o.data; feitas.push('"' + l.nome + '" produzido em ' + dataBr(o.data)); } }
@@ -576,7 +586,7 @@ function htmlEditor(){
   var e = S.editando, tipos = ['IC', 'Extensão', 'TCC', 'DNP', 'Outro'], papeis = ['orientador', 'coorientador', 'aluno', 'colaborador'];
   var linhaAn = function(a, i){
     return '<div class="pqLinhaEd" data-an="' + i + '"><input data-f="nome" placeholder="Análise (ex.: Acidez titulável)" value="' + esc(a.nome) + '"><input data-f="unidade" placeholder="Unidade" value="' + esc(a.unidade || '') + '">' +
-      '<input data-f="dias" placeholder="Dias (ex.: 0, 15, 21)" value="' + esc(a.diasTxt ? a.diasBruto : (a.dias || []).join(', ')) + '"><input data-f="reps" type="number" min="1" max="10" title="Repetições" value="' + esc(a.reps || 3) + '"><button class="link" data-tiraran="' + i + '">tirar</button>' +
+      '<input data-f="dias" placeholder="Dias (ex.: 0, 15, 21)" value="' + esc(a.diasTxt ? a.diasBruto : (a.dias || []).join(', ')) + '"><input data-f="reps" type="number" min="1" max="150" title="Repetições (no teste sensorial, o número de provadores)" value="' + esc(a.reps || 3) + '"><button class="link" data-tiraran="' + i + '">tirar</button>' +
       '<label class="pqNao"><input type="checkbox" data-f="nao"' + (a.naoFara ? ' checked' : '') + '> não será feita' + (a.naoFara ? '<input type="text" data-f="motivo" placeholder="motivo" value="' + esc(a.naoFara.motivo || '') + '">' : '') + '</label></div>';
   };
   return '<div class="caixa"><h2>' + (e.id ? '✏️ Editar projeto' : '+ Novo projeto') + '</h2>' + (e.deModelo ? '<div class="pqAlerta" style="margin:0 0 12px">🚀 Este é um modelo. Escreva o título e troque as análises, os dias e os tratamentos pelos seus. Nada é criado antes de você salvar.</div>' : '') +
@@ -737,16 +747,16 @@ function ligarProjeto(){
     previa();
   };
   var previa = function(){
-    var v = [].map.call(document.querySelectorAll('[data-rep]'), function(i){ return i.value.trim(); }).filter(Boolean).map(function(s){ return Number(s.replace(',', '.')); });
+    var v = repsDigitadas().map(function(s){ return Number(s.replace(',', '.')); });
     if(!v.length || v.some(function(x){ return !isFinite(x); })){ $('pqPrevia').textContent = v.length ? 'Use só números (vírgula ou ponto).' : ''; return; }
-    var e = estat(v); $('pqPrevia').textContent = 'média ' + num(e.media) + (e.dp != null ? ' ± ' + num(e.dp) + ' (CV ' + num(e.cv, 1) + '%)' : '');
+    var e = estat(v); $('pqPrevia').textContent = (e.n > 1 ? e.n + ' valores · ' : '') + 'média ' + mediaDp(e) + (e.dp != null ? ' (CV ' + num(e.cv, 1) + '%)' : '');
   };
   $('pqAn').onchange = function(){ S.ultimo = {analise: $('pqAn').value, tratamento: $('pqTr') && $('pqTr').value, lote: $('pqLo') && $('pqLo').value, dataAnalise: $('pqData').value, dia: $('pqDia').value}; var dig = [].map.call(document.querySelectorAll('[data-rep]'), function(i){ return i.value; }), ob = $('pqObs').value; if(S.corrigindo){ atualizaDia(); return; } desenhar(); document.querySelectorAll('[data-rep]').forEach(function(i, k){ if(dig[k]) i.value = dig[k]; }); $('pqObs').value = ob; $('pqData').onchange(); };
   $('pqData').onchange = atualizaDia; if($('pqLo')) $('pqLo').onchange = atualizaDia;
-  document.querySelectorAll('[data-rep]').forEach(function(i){ i.oninput = previa; });
+  document.querySelectorAll('[data-rep],#pqRepsTxt').forEach(function(i){ i.oninput = previa; });
   atualizaDia();
   $('pqGravar').onclick = function(){
-    var bt = this, reps = [].map.call(document.querySelectorAll('[data-rep]'), function(i){ return i.value.trim(); }).filter(Boolean), msg = $('pqMsgLanc');
+    var bt = this, reps = repsDigitadas(), msg = $('pqMsgLanc');
     if(!reps.length){ msg.innerHTML = '<div class="pqAlerta">Digite pelo menos uma repetição.</div>'; return; }
     if(!$('pqData').value && $('pqDia').value === ''){ msg.innerHTML = '<div class="pqAlerta">Informe a data da análise (ou o dia após a produção).</div>'; return; }
     var dados = {projetoId: p.id, id: S.corrigindo || '', analise: $('pqAn').value, tratamento: $('pqTr') ? $('pqTr').value : '', lote: $('pqLo') ? $('pqLo').value : '',
