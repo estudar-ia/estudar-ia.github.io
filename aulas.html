@@ -813,9 +813,35 @@ function mostrarLogin(){
   $('tAluno').classList.add('oculto'); $('tProf').classList.add('oculto'); }
 
 /* ---------------- início ---------------- */
+// 30/12/2026: a tela abre na hora com o "quem está logado" da última visita deste aparelho e confere com o servidor em paralelo
+// (antes ficava 3 a 4 s em "Carregando…"). Só serve para desenhar a tela: o servidor confere o login em cada pedido.
+var SESSAO_K = 'ip_sessao';
+function ondeSessao(){ return localStorage.getItem('ip_token') ? localStorage : sessionStorage; }   // junto do login: some com ele
+function sessaoGuardada(){
+  try{ var g = JSON.parse(ondeSessao().getItem(SESSAO_K) || 'null');
+    return g && g.k === token.slice(-16) && Date.now() - g.t < 7 * 86400000 && g.r && g.r.logado && !g.r.acesso ? g.r : null; }catch(e){ return null; }
+}
+function guardarSessao(r){
+  try{ if(!r || !r.logado || r.acesso) ondeSessao().removeItem(SESSAO_K);
+    else ondeSessao().setItem(SESSAO_K, JSON.stringify({k: token.slice(-16), t: Date.now(), r: r})); }catch(e){}
+}
+function papelDaSessao(r){ return [r.email, !!r.professor, !!r.admin, !!r.acesso].join('|'); }
 function iniciar(){
   if(!token){ mostrarLogin(); return; }
+  var g = sessaoGuardada();
+  if(g){
+    var abrir = function(){ abrirComSessao(g); };
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', abrir); else abrir();
+  }
   api('sessao').then(function(r){
+    guardarSessao(r);
+    if(!g){ abrirComSessao(r); return; }
+    if(!r.logado){ mostrarLogin(); return; }
+    if(papelDaSessao(r) !== papelDaSessao(g) && !(G && G.fase === 'gravando')){ location.reload(); return; }   // mudou o acesso: abre de novo, já com o novo
+    sessao = r;
+  }).catch(function(e){ $('tCarregando').classList.add('oculto'); erroGeral(e.message); });
+}
+function abrirComSessao(r){
     $('tCarregando').classList.add('oculto');
     if(!r.logado){ mostrarLogin(); return; }
     sessao = r;
@@ -840,7 +866,6 @@ function iniciar(){
     if(r.professor){ $('visao').classList.remove('oculto'); var cA = false; try{ cA = sessionStorage.getItem('ip_como_aluno') === '1'; }catch(e){} trocarVisao(cA ? 'aluno' : 'prof'); }
     else trocarVisao('aluno');
     try{ if(new URLSearchParams(location.search).get('msgs')){ history.replaceState(null, '', location.pathname); setTimeout(function(){ abrirMensagens(); }, 300); } }catch(x){}
-  }).catch(function(e){ $('tCarregando').classList.add('oculto'); erroGeral(e.message); });
 }
 /* ---- "Mais funções" (28/11/2026): lista que abre no cabeçalho, com as outras partes da plataforma ---- */
 function menuMaisHTML(prof){
