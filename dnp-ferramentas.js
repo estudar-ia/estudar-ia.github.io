@@ -7,6 +7,7 @@ var DNPX = (function(){
     conceito: {icone: '📱', nome: 'Teste de opinião por QR code', para: 'As pessoas respondem no celular delas, sem conta.', etapas: [3, 5]},
     formula: {icone: '🧮', nome: 'Formulação e custo do teste', para: 'Coloquem as quantidades; a plataforma estima o custo do teste.', etapas: [4]},
     nutri: {icone: '🧾', nome: 'Tabela nutricional', para: 'Façam no programa do site e tragam os dados para cá.', etapas: [4]},
+    confere: {icone: '🔎', nome: 'Conferir o produto', para: 'A plataforma cruza a promessa, a receita, o preço e o teste e mostra o que não combina.', etapas: [4, 5, 6]},
     lei: {icone: '⚖️', nome: 'Conferir a legislação', para: 'Quais normas valem para o produto e o que olhar em cada uma.', etapas: [4]},
     ficha: {icone: '📄', nome: 'Ficha do produto', para: 'Uma página com tudo, pronta para imprimir.', etapas: [6]},
     roteiro: {icone: '🎤', nome: 'Roteiro da apresentação', para: '5 minutos, com o que vocês já descobriram.', etapas: [6]},
@@ -66,7 +67,7 @@ var DNPX = (function(){
   function desenha(){
     if(!el || !document.body.contains(el)) return; var f = FERR[qual], d = D[op.projetoId], fo = document.activeElement, fi = fo && el.contains(fo) && (fo.getAttribute('data-dnx') || ''), ab = {};
     el.querySelectorAll('details[data-dnx-det]').forEach(function(x){ ab[x.getAttribute('data-dnx-det')] = x.open; });
-    el.innerHTML = '<div class="dnpCaixa" id="dnxTela"><button type="button" class="link" id="dnxVolta">← Voltar à trilha</button><h3 style="margin-top:8px">' + f.icone + ' ' + esc(f.nome) + '</h3><p class="dnpAj">' + esc(f.para) + '</p>' + (d ? TELAS[qual](d) : '<p>Carregando…</p>') + '<div class="dnpErro" id="dnxMsg" role="alert">' + esc(msg) + '</div></div>';
+    el.innerHTML = '<div class="dnpCaixa" id="dnxTela"><button type="button" class="link" id="dnxVolta">← Voltar à trilha</button><h3 style="margin-top:8px">' + f.icone + ' ' + esc(f.nome) + '</h3><p class="dnpAj">' + esc(f.para) + '</p>' + (d ? (['ficha', 'roteiro', 'arte'].indexOf(qual) !== -1 ? confereHtml(d, true) : '') + TELAS[qual](d) : '<p>Carregando…</p>') + '<div class="dnpErro" id="dnxMsg" role="alert">' + esc(msg) + '</div></div>';
     el.querySelectorAll('details[data-dnx-det]').forEach(function(x){ var k = x.getAttribute('data-dnx-det'); if(k in ab) x.open = ab[k]; });
     q('#dnxVolta').onclick = function(){ if(E && E.mudou && !confirm('Sair sem salvar o que você mudou?')) return; E = null; op.voltar(); };
     if(!d) return;
@@ -95,7 +96,10 @@ var DNPX = (function(){
   function foto(k, rot){ return '<div class="dnxCp">' + esc(rot) + (E[k] ? '<br><img class="dnxImg" alt="" src="' + E[k] + '"><button type="button" class="link" data-dnx-tirafoto="' + k + '">tirar</button>' : '') + '<input type="file" accept="image/*" data-dnx-foto="' + k + '" aria-label="' + esc(rot) + '"></div>'; }
   function assinado(i){ return '<span class="dnpAj">' + esc(i.por) + ' · ' + esc(i.em) + '</span>'; }
   var LINHAS = [['preco', 'Preço', rs], ['peso', 'Peso (g ou mL)', pt], ['p100', 'Preço por 100 g', rs], ['kcal', 'Calorias (kcal/100 g)', pt], ['acucar', 'Açúcares (g/100 g)', pt], ['gordura', 'Gorduras (g/100 g)', pt], ['sodio', 'Sódio (mg/100 g)', pt], ['proteina', 'Proteínas (g/100 g)', pt], ['alegacoes', 'O que a embalagem promete'], ['ingredientes', 'Ingredientes'], ['falta', '💡 O que falta nele']];
+  // mesma conferência que o servidor entrega à IA; aparece também antes da ficha, do roteiro e do rótulo
+  function confereHtml(d, so){ var l = (d.conferir || []).filter(function(c){ return !so || c.nivel === 'erro'; }); return l.map(function(c){ return '<div class="dnpPasso" style="border-left:4px solid ' + (c.nivel === 'erro' ? '#b42318' : c.nivel === 'ok' ? '#0B6B3A' : '#d99a00') + '"><b>' + (c.nivel === 'erro' ? '✋ Não combina' : c.nivel === 'ok' ? '✓ Combina' : '👀 Olhem isto') + '</b><br>' + esc(c.texto) + '</div>'; }).join(''); }
   var TELAS = {
+    confere: function(d){ return confereHtml(d) || '<p>Nada para conferir ainda. Preencham a trilha e salvem a formulação; o que não combinar aparece aqui.</p>'; },
     foto: function(){
       if(E) return '<div class="dnpPasso">' + campo('nome', 'Produto') + '<div class="dnxDois">' + campo('marca', 'Marca') + campo('preco', 'Preço (R$)', {num: 1}) + campo('peso', 'Peso (g ou mL)', {num: 1}) + campo('kcal', 'Calorias (kcal em 100 g)', {num: 1}) + campo('acucar', 'Açúcares (g em 100 g)', {num: 1}) + campo('gordura', 'Gorduras (g em 100 g)', {num: 1}) + campo('sodio', 'Sódio (mg em 100 g)', {num: 1}) + campo('proteina', 'Proteínas (g em 100 g)', {num: 1}) + '</div>' +
         campo('alegacoes', 'O que a embalagem promete', {max: 300}) + campo('ingredientes', 'Ingredientes', {longo: 3}) + campo('falta', '💡 O que falta nele, na opinião de vocês?', {max: 300, ex: 'Ex.: é muito doce; não tem opção sem lactose'}) + botoes(true) + '</div>';
@@ -223,6 +227,7 @@ var DNPX = (function(){
   function bt(i, f){ var b = q('#' + i); if(b) b.onclick = function(){ f(b); }; }
   function cada(at, f){ el.querySelectorAll('[' + at + ']').forEach(function(b){ b.onclick = function(){ f(b, b.getAttribute(at)); }; }); }
   var LIGA = {
+    confere: function(){},
     foto: function(){
       var f = q('#dnxFoto'); if(f) f.onchange = function(){ var a = [].slice.call(f.files, 0, 3), minha = op, demais = f.files.length > 3; if(!a.length) return; lendo = true; msg = ''; desenha(); Promise.all(a.map(function(x){ return lerArquivo(x, 1600); })).then(function(b){ return chama({op: 'lerRotulo', fotos: b}); }).then(function(r){ lendo = false; if(minha !== op) return; novos = novos.concat(r.produtos); msg = r.produtos.length ? (demais ? 'Li só as 3 primeiras fotos. Enviem as outras em seguida.' : '') : 'A IA não achou nenhum produto legível. Tentem uma foto mais de perto, sem reflexo.'; desenha(); }).catch(function(e){ lendo = false; if(minha !== op) return; msg = e.message; desenha(); }); };
       bt('dnxNovo', function(){ E = {tipo: 'concorrente', dados: {nome: '', ingredientes: ''}, mudou: false}; desenha(); }); cada('data-dnx-lido', function(b, i){ E = {tipo: 'concorrente', dados: novos[+i], mudou: true}; novos.splice(+i, 1); desenha(); }); cada('data-dnx-descarta', function(b, i){ novos.splice(+i, 1); desenha(); });

@@ -421,9 +421,21 @@ setInterval(function(){
 }, 1000);
 
 /* ---------------- início ---------------- */
+// sessão guardada pelo Aula por IA (aulas.html): abre na hora e confere o login em paralelo. Só a tela: quem decide o que cada um vê é o servidor
+function sessaoGuardada(){
+  try{ var g = JSON.parse((localStorage.getItem('ip_token') ? localStorage : sessionStorage).getItem('ip_sessao') || 'null');
+    return g && g.k === token.slice(-16) && Date.now() - g.t < 7 * 86400000 && g.r && g.r.logado && !g.r.acesso && g.r.professor ? g.r : null; }catch(e){ return null; }
+}
 function iniciar(){
   if(!token){ mostrarLogin(); return; }
+  var g = sessaoGuardada();
+  if(g){ var abrir = function(){ abrirComSessao(g); }; if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', abrir); else abrir(); }
   api('sessao').then(function(r){
+    if(g && r.logado && r.professor && r.email === g.email && !r.acesso){ sessao = r; return; }   // confirmou: nada muda na tela
+    abrirComSessao(r);
+  }).catch(function(e){ if(g) return; $('tCarregando').classList.add('oculto'); erroGeral(e.message); });
+}
+function abrirComSessao(r){
     $('tCarregando').classList.add('oculto');
     if(!r.logado){ mostrarLogin(); return; }
     sessao = r;
@@ -434,7 +446,6 @@ function iniciar(){
     if(r.professor) chipIAForte();
     if(r.professor){ $('visao').classList.remove('oculto'); trocarVisao('prof'); }
     else trocarVisao('aluno');
-  }).catch(function(e){ $('tCarregando').classList.add('oculto'); erroGeral(e.message); });
 }
 function lerPref(){ try{ return localStorage.getItem('provas_visao'); }catch(e){ return null; } }
 function trocarVisao(v){

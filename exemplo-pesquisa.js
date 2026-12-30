@@ -142,8 +142,10 @@ var EXEMPLO = (function(){
     var n = notas.length, r1 = function(v){ return Math.round(v * 10) / 10; }, m = CRITERIOS.map(function(c, i){ return n ? notas.reduce(function(s, x){ return s + x.v[i]; }, 0) / n : null; });
     var r = {n: n, medias: m.map(function(v){ return v == null ? null : r1(v); }), geral: n ? r1(m.reduce(function(a, b){ return a + b; }, 0) / m.length) : null, comentarios: notas.map(function(x){ return x.c; }).filter(Boolean)}; if(quem) r.quem = notas.map(function(x){ return {nome: x.por, de: GRUPOS[x.de], v: x.v, c: x.c}; }); return r;
   }
+  // resultado de dnpConferir_ (servidor) para os dados deste exemplo; um teste confere que é o mesmo
+  var CONFERIR = [{nivel: "ok",texto: "Preço de venda: o produto de vocês sai a R$ 7,09 por 100 g; os concorrentes ficam em torno de R$ 7,38. Está na mesma faixa."}];
   function ferr(){
-    var l = E.extras.map(function(i){ var x = copia(i); if(x.tipo === 'conceito') x.tab = tabula(x.dados, x.id === 'DX4' ? E.resp : []); return x; }), A = E.aval, r = {itens: l, normas: copia(NORMAS), normasEm: NORMAS_EM, criterios: CRITERIOS.slice(), docente: vis === 'docente'};
+    var l = E.extras.map(function(i){ var x = copia(i); if(x.tipo === 'conceito') x.tab = tabula(x.dados, x.id === 'DX4' ? E.resp : []); return x; }), A = E.aval, r = {itens: l, conferir: copia(CONFERIR), normas: copia(NORMAS), normasEm: NORMAS_EM, criterios: CRITERIOS.slice(), docente: vis === 'docente'};
     r.aval = {id: 'AVEX', aberto: A.aberto, grupos: ['PJEXG2', 'PJEXG3'].map(function(g){ var m = A.notas.filter(function(x){ return x.para === g && x.por === 'Ana'; })[0]; return {id: g, titulo: GRUPOS[g], frase: FRASE[g], minha: m ? {v: m.v, c: m.c} : null}; })};
     if(A.liberado) r.aval.resultado = medias(A.notas.filter(function(x){ return x.para === 'PJEXDNP'; })); return r;
   }
@@ -240,6 +242,7 @@ var EXEMPLO = (function(){
     conceito: ['📱 Teste de opinião', 'O grupo mostrou duas ideias e 38 pessoas responderam pelo QR code. A plataforma diz se a preferência é clara ou se ainda pode ser acaso. Ninguém precisa de login: dá para imprimir o cartaz e colar na parede. Aponte a câmera para o QR: ele abre uma página de exemplo, que não guarda a resposta.'],
     formula: ['🧮 Formulação', 'Compare “Teste 1” e “Teste 2” no seletor. Mude a quantidade de baru e veja o custo do teste mudar na hora. É só uma estimativa, com ingredientes e embalagem: não inclui energia, funcionários nem equipamentos.'],
     nutri: ['🧾 Tabela nutricional', 'O grupo levou a formulação para o programa de tabela nutricional do site, escolheu cada alimento e trouxe o arquivo de volta. A conta é a do programa. Repare que o produto precisa de <b>duas lupas</b>: descobrir isso cedo ajuda a mudar a receita. As composições deste exemplo são aproximadas.'],
+    confere: ['🔎 Conferir o produto', 'Aqui a plataforma cruza o que o grupo <b>promete</b> com a receita, o preço dos concorrentes, o custo e quem provou. É conta, não é IA. Se alguém escrevesse “sem açúcar” numa receita com mel, apareceria em vermelho.'],
     lei: ['⚖️ Legislação', 'A IA escolheu as normas que valem para um gelado com castanha e cacau, e o grupo anotou o que encontrou em cada uma. Nem tudo está marcado: é assim mesmo durante o projeto.'],
     ficha: ['📄 Ficha', 'Ninguém digitou isto tudo: a ficha junta a trilha, a formulação, a tabela nutricional, os testes e a legislação. O grupo só completou nome, foto, conservação e alergênicos. Clique em Imprimir para ver em uma folha.'],
     roteiro: ['🎤 Roteiro', 'A IA montou a partir do que o grupo já tinha, e eles ajustaram. Onde está escrito <b>FALTA</b>, a informação ainda não existe: a IA avisa em vez de inventar.'],
