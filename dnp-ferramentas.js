@@ -60,23 +60,27 @@ var DNPX = (function(){
   /* ---------- tela da ferramenta ---------- */
   function montar(alvo, opcoes){
     estilo(); if(!op || op.projetoId !== opcoes.projetoId || qual !== opcoes.ferramenta){ E = null; novos = []; iguais = null; fSel = ''; }
-    el = alvo; op = opcoes; qual = op.ferramenta; msg = ''; desenha(); var minha = op;
+    el = alvo; op = opcoes; qual = op.ferramenta; msg = ''; trazRasc(); desenha(); var minha = op;
     chama({op: 'lista'}).then(function(){ if(minha === op) desenha(); }).catch(function(e){ if(minha === op) avisa(e.message); });
     if(qual === 'galeria') chama({op: 'galeria'}).then(function(r){ if(minha === op){ iguais = r; desenha(); } }).catch(function(e){ if(minha === op) avisa(e.message); });
   }
+  // o celular descarta a página ao abrir a câmera ou outro aplicativo, sem perguntar nada: o que foi digitado fica guardado e volta (30/12/2026)
+  function guardaRasc(){ if(!op || !el || !document.body.contains(el)) return; try{ if(E && E.mudou && E.tipo !== 'lei') sessionStorage.setItem('dnx_rasc', JSON.stringify({p: op.projetoId, f: qual, e: E})); else sessionStorage.removeItem('dnx_rasc'); }catch(x){} }
+  function largaRasc(){ try{ sessionStorage.removeItem('dnx_rasc'); }catch(x){} }
+  function trazRasc(){ if(E) return; try{ var r = JSON.parse(sessionStorage.getItem('dnx_rasc') || 'null'); if(r && r.p === op.projetoId && r.f === qual && r.e && r.e.dados){ E = r.e; if(E.id) fSel = E.id; msg = 'Trouxe de volta o que você tinha digitado e não salvou. Confira e clique em Salvar.'; } }catch(x){} }
   function desenha(){
     if(!el || !document.body.contains(el)) return; var f = FERR[qual], d = D[op.projetoId], fo = document.activeElement, fi = fo && el.contains(fo) && (fo.getAttribute('data-dnx') || ''), ab = {};
     el.querySelectorAll('details[data-dnx-det]').forEach(function(x){ ab[x.getAttribute('data-dnx-det')] = x.open; });
     el.innerHTML = '<div class="dnpCaixa" id="dnxTela"><button type="button" class="link" id="dnxVolta">← Voltar à trilha</button><h3 style="margin-top:8px">' + f.icone + ' ' + esc(f.nome) + '</h3><p class="dnpAj">' + esc(f.para) + '</p>' + (d ? (['ficha', 'roteiro', 'arte'].indexOf(qual) !== -1 ? confereHtml(d, true) : '') + TELAS[qual](d) : '<p>Carregando…</p>') + '<div class="dnpErro" id="dnxMsg" role="alert">' + esc(msg) + '</div></div>';
     el.querySelectorAll('details[data-dnx-det]').forEach(function(x){ var k = x.getAttribute('data-dnx-det'); if(k in ab) x.open = ab[k]; });
-    q('#dnxVolta').onclick = function(){ if(E && E.mudou && !confirm('Sair sem salvar o que você mudou?')) return; E = null; op.voltar(); };
+    q('#dnxVolta').onclick = function(){ if(E && E.mudou && !confirm('Sair sem salvar o que você mudou?')) return; E = null; largaRasc(); op.voltar(); };
     if(!d) return;
     el.querySelectorAll('[data-dnx]').forEach(function(c){ var h = function(){ poe(E.dados, c.getAttribute('data-dnx').split('.'), c.value); E.mudou = true; if(qual === 'formula') contas(); }; c.oninput = h; if(c.tagName === 'SELECT') c.onchange = h; });
     el.querySelectorAll('[data-dnx-foto]').forEach(function(c){ c.onchange = function(){ var f2 = c.files[0]; if(!f2) return; var e = E; fotoPequena(f2).then(function(t){ if(E !== e) return; E[c.getAttribute('data-dnx-foto')] = t; E.mudou = true; desenha(); }).catch(function(x){ avisa(x.message); }); }; });
     el.querySelectorAll('[data-dnx-tirafoto]').forEach(function(b){ b.onclick = function(){ E[b.getAttribute('data-dnx-tirafoto')] = ''; E.mudou = true; desenha(); }; });
     el.querySelectorAll('[data-dnx-apaga]').forEach(function(b){ b.onclick = function(){ if(confirm('Apagar este item para todo o grupo?')) manda(b, {op: 'apagar', id: b.getAttribute('data-dnx-apaga')}, function(){ E = null; fSel = ''; }, 'Apagando…'); }; });
     el.querySelectorAll('[data-dnx-edita]').forEach(function(b){ b.onclick = function(){ edita(b.getAttribute('data-dnx-edita')); }; });
-    var s = q('#dnxSalva'); if(s) s.onclick = function(){ salvar(s); }; var n = q('#dnxNao'); if(n) n.onclick = function(){ E = null; msg = ''; desenha(); };
+    var s = q('#dnxSalva'); if(s) s.onclick = function(){ salvar(s); }; var n = q('#dnxNao'); if(n) n.onclick = function(){ E = null; largaRasc(); msg = ''; desenha(); };
     el.querySelectorAll('[data-dnx-vai]').forEach(function(b){ b.onclick = function(){ if(!sai()) return; E = null; op.abrir(b.getAttribute('data-dnx-vai')); }; });
     el.querySelectorAll('[data-dnx-arte]').forEach(function(b){ b.onclick = function(){ if(!sai()) return; E = null; op.abrir('arte'); }; });
     LIGA[qual](d); if(fi){ var c = q('[data-dnx="' + fi + '"]'); if(c) c.focus({preventScroll: true}); }
@@ -89,7 +93,7 @@ var DNPX = (function(){
     ['peso', 'preco', 'kcal', 'acucar', 'gordura', 'sodio', 'proteina', 'perda', 'unidade', 'embalagem', 'outros', 'lucro', 'taxas'].forEach(function(k){ if(k in dados && !(k === 'embalagem' && e.tipo === 'ficha')) dados[k] = num(dados[k]); });
     (dados.ingredientes && dados.ingredientes.forEach && e.tipo === 'formula' ? dados.ingredientes : []).forEach(function(i){ ['g', 'preco', 'pacote'].forEach(function(k){ i[k] = num(i[k]); }); }); (dados.cartoes || []).forEach(function(k){ k.preco = num(k.preco); });
     var o = {op: 'salvar', tipo: e.tipo, id: e.id, v: e.v, dados: dados}; if(e.tipo === 'conceito' || e.tipo === 'ficha'){ o.img1 = e.img1 || ''; o.img2 = e.img2 || ''; }
-    return manda(b, o, function(r){ E = null; if(depois) depois(r); });
+    return manda(b, o, function(r){ E = null; largaRasc(); if(depois) depois(r); });
   }
   function campo(k, rot, o){ o = o || {}; return '<label class="dnxCp">' + esc(rot) + (o.longo ? '<textarea class="dnpCampo" rows="' + o.longo + '" maxlength="' + (o.max || 900) + '" data-dnx="' + k + '" placeholder="' + esc(o.ex || '') + '">' + esc(tira(E.dados, k)) + '</textarea>' : '<input class="dnpCampo" data-dnx="' + k + '" maxlength="' + (o.max || 100) + '"' + (o.num ? ' inputmode="decimal"' : '') + ' value="' + esc(tira(E.dados, k)) + '" placeholder="' + esc(o.ex || '') + '">') + (o.dica ? '<span class="dnpAj">' + esc(o.dica) + '</span>' : '') + '</label>'; }
   function botoes(apaga){ return '<div class="dnpBts"><button type="button" id="dnxSalva">Salvar</button><button type="button" class="secundario" id="dnxNao">Cancelar</button>' + (apaga && E.id ? '<button type="button" class="link" data-dnx-apaga="' + E.id + '">Apagar</button>' : '') + '</div>'; }
@@ -223,7 +227,7 @@ var DNPX = (function(){
     b.innerHTML = '<div>Massa total: <b>' + pt(c.total, 1) + ' g</b> · custo estimado da receita: <b>' + rs(c.lote) + '</b></div>' + (c.unidades != null ? '<div>Rende <b>' + c.unidades + '</b> ' + (c.unidades === 1 ? 'unidade' : 'unidades') + ' · custo estimado de cada uma: <b>' + rs(c.custoUnidade) + '</b></div>' : '<div class="dnpAj">Digitem o peso de uma unidade para ver o custo e o preço.</div>') +
       (c.preco != null ? '<div style="font-size:18px">Preço estimado: <b>' + rs(c.preco) + '</b></div><div class="dnpAj">custo ÷ (1 − lucro − impostos)</div>' : '') + (c.lote ? '<div class="dnpAj" style="margin-top:6px"><b>⚠️ É só uma estimativa do teste</b>, com o que vocês digitaram. Não inclui energia, funcionários, equipamentos, aluguel, transporte nem perdas da indústria. Na indústria, o custo é outro.</div>' : '') + (c.margemRuim ? '<div class="dnpErro">Lucro e impostos juntos precisam ser menos de 100% do preço.</div>' : '') + (c.semPreco.length ? '<div class="dnpErro">Falta o preço ou o tamanho do pacote de: ' + esc(c.semPreco.join(', ')) + '. A estimativa está menor do que deveria.</div>' : '') + (c.semPeso.length ? '<div class="dnpErro">Falta a quantidade de: ' + esc(c.semPeso.join(', ')) + '.</div>' : '');
   }
-  function sai(){ return !(E && E.mudou) || confirm('Sair sem salvar o que você mudou?'); }
+  function sai(){ var ok = !(E && E.mudou) || confirm('Sair sem salvar o que você mudou?'); if(ok) largaRasc(); return ok; }
   function bt(i, f){ var b = q('#' + i); if(b) b.onclick = function(){ f(b); }; }
   function cada(at, f){ el.querySelectorAll('[' + at + ']').forEach(function(b){ b.onclick = function(){ f(b, b.getAttribute(at)); }; }); }
   var LIGA = {
@@ -290,6 +294,8 @@ var DNPX = (function(){
       '@media(max-width:760px){.dnxIng{grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid #D5E9F5;padding-bottom:6px}.dnxNome{grid-column:1/3}.dnxPct{grid-column:3;grid-row:1}}';
     document.head.appendChild(s);
   }
+  if(document.addEventListener) document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden') guardaRasc(); });
+  if(window.addEventListener) window.addEventListener('pagehide', guardaRasc);
   if(window.addEventListener) window.addEventListener('beforeunload', function(e){ if(E && E.mudou && el && document.body.contains(el)){ e.preventDefault(); e.returnValue = ''; } });
   return {FERR: FERR, caixa: caixa, ligarCaixa: ligarCaixa, montar: montar, externa: externa, calcular: calcular, pAcaso: pAcaso, num: num};
 })();
