@@ -770,7 +770,9 @@
     if (!tokenAtual()) { if (++tentativas < 40) setTimeout(iniciar, 1500); return; }
     // 06/12/2026: na Progressão a página faz muitos pedidos ao abrir; se a 'sessao' falhar, tenta de novo (antes o botão não aparecia)
     var deNovo = function () { if (!ehProf && ++tentativas < 40) setTimeout(iniciar, 4000); };
-    chamar('sessao', {}).then(function (s) {
+    // a página já perguntou quem está logado? aproveita a resposta; se ela falhou, a próxima tentativa pergunta de novo
+    var daPagina = window.SessaoPagina; window.SessaoPagina = null;
+    (daPagina || chamar('sessao', {})).then(function (s) {
       if (!s) { deNovo(); return; }
       if (s.logado === false || !s.professor || ehProf) return;
       ehProf = true; criarBotao();

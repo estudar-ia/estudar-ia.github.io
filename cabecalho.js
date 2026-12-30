@@ -83,8 +83,10 @@
   }
   function buscarEMontar(el) {
     var t = token(); if (!t || !el) return;
-    fetch(BACKEND, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'sessao', dados: { token: t } }) })
-      .then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) montar(el, j.resultado); }).catch(function () {});
+    // SessaoPagina: a resposta do login desta página, aproveitada pelo ajudar.js (um pedido a menos ao abrir)
+    window.SessaoPagina = fetch(BACKEND, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'sessao', dados: { token: t } }) })
+      .then(function (r) { return r.json(); }).then(function (j) { return j && j.ok ? j.resultado : null; }).catch(function () { return null; });
+    window.SessaoPagina.then(function (r) { if (r) montar(el, r); }).catch(function () {});
   }
   window.CabUnico = { montar: montar, buscarEMontar: buscarEMontar, itensMais: itensMais };
   // páginas com <div id="cabUnico"> montam sozinhas

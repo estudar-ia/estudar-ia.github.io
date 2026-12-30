@@ -833,7 +833,7 @@ function iniciar(){
     var abrir = function(){ abrirComSessao(g); };
     if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', abrir); else abrir();
   }
-  api('sessao').then(function(r){
+  (window.SessaoPagina = api('sessao')).then(function(r){
     guardarSessao(r);
     if(!g){ abrirComSessao(r); return; }
     if(!r.logado){ mostrarLogin(); return; }
@@ -7167,11 +7167,11 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="figuras.js?v=2"></script>
-<script src="cabecalho.js?v=11"></script>
+<script src="cabecalho.js?v=12"></script>
 <script src="ajuda.js?v=9"></script>
 <script src="avisos.js?v=13"></script>
 <script src="fazer-turmas.js?v=3"></script>
-<script src="ajudar.js?v=20"></script>
+<script src="ajudar.js?v=21"></script>
 <script src="chat.js?v=7"></script>
 </body>
 </html>
