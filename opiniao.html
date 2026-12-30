@@ -17,7 +17,7 @@ var SERVIDOR = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4Blc
 var raiz = document.getElementById('raiz'), exemplo = /[?&]t=exemplo\b/.test(location.search), codigo = (location.search.match(/[?&]t=([a-f0-9]{14})\b/) || [])[1] || '', R = {c: [], prefere: 0}, ordem = [], C = [];
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function api(acao, dados){
-  return fetch(SERVIDOR, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: dados})}).then(function(r){ return r.json(); }, function(){ throw new Error('Sem internet. Tente de novo.'); })
+  return fetch(SERVIDOR, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: dados})}).then(function(r){ return r.json().catch(function(){ throw new Error('O servidor demorou para responder. Espere alguns segundos e tente de novo.'); }); }, function(){ throw new Error('Sem internet. Tente de novo.'); })
     .then(function(j){ if(!j.ok) throw new Error(j.erro === 'OCUPADO' ? 'Muita gente respondendo agora. Espere alguns segundos e envie de novo.' : j.erro || 'Não deu certo. Tente de novo.'); return j.resultado; });
 }
 function aparelho(){ var v = ''; try{ v = localStorage.getItem('opiniao_ap') || ''; }catch(e){} if(!v){ var b = new Uint8Array(12); crypto.getRandomValues(b); v = [].map.call(b, function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); try{ localStorage.setItem('opiniao_ap', v); }catch(e){} } return v; }

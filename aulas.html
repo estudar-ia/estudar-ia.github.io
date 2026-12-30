@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<script src="rede.js?v=1" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aula por IA — Engenharia de Alimentos</title>
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -714,6 +715,8 @@ function api(acao, dados, tentativa){
     return j.resultado;
   })
   .catch(function(e){
+    // consulta que voltou sem resposta: tenta de novo (gravação, não: poderia gravar duas vezes)
+    if(e.semResposta && ACOES_SO_LEITURA.indexOf(acao) !== -1 && tentativa < 2) return esperar(1500 + Math.random() * 1500).then(function(){ return api(acao, dados, tentativa + 1); });
     if(e instanceof TypeError){ var x = new Error('Sem conexão com o servidor. Verifique sua internet e tente de novo.'); x.rede = true; throw x; }
     throw e;
   });
