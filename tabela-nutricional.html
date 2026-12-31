@@ -32,6 +32,7 @@ function tokenSalvo(){
     return t;
   }catch(e){ return ''; }
 }
+setInterval(function(){ try{ if(sessionStorage.getItem('ip_token')) localStorage.setItem('ip_vivo', String(Date.now())); }catch(e){} }, 30000);   // sem "manter conectado": esta aba avisa que continua aberta
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function mostrar(h){ document.getElementById('corpo').innerHTML = h; }
 function irParaLogin(){

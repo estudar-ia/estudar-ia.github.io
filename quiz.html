@@ -1286,7 +1286,8 @@
 // ============================================================
 // servidor do Aula por IA (ações quiz…). A sessão é a mesma da plataforma; quem confere se é o administrador é o servidor.
 const SERVIDOR_QUIZ = "https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec";
-function tokenQuiz() { try { return localStorage.getItem('ip_token') || sessionStorage.getItem('ip_token') || ''; } catch (e) { return ''; } }
+function tokenQuiz() { try { var t = localStorage.getItem('ip_token'); if (t) return t; t = sessionStorage.getItem('ip_token') || ''; var vivo = Number(localStorage.getItem('ip_vivo') || 0); if (t && vivo && Date.now() - vivo > 3 * 60000) { sessionStorage.removeItem('ip_token'); return ''; } if (t) localStorage.setItem('ip_vivo', String(Date.now())); return t; } catch (e) { return ''; } }
+setInterval(function(){ try{ if(sessionStorage.getItem('ip_token')) localStorage.setItem('ip_vivo', String(Date.now())); }catch(e){} }, 30000);   // sem "manter conectado": esta aba avisa que continua aberta
 async function apiQuiz(acao, dados) {
   const resp = await fetch(SERVIDOR_QUIZ, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: acao, dados: dados || {} }) });
   const r = await resp.json();

@@ -21,7 +21,8 @@ h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.15rem;color:#1d4f9f;margin:22p
 var MD_SERVIDOR = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
 (function () {
   var c = document.getElementById('mdCorpo'), t = '';
-  try { t = localStorage.getItem('ip_token') || sessionStorage.getItem('ip_token') || ''; } catch (e) { t = ''; }
+  t = (function () { try { var t = localStorage.getItem('ip_token'); if (t) return t; t = sessionStorage.getItem('ip_token') || ''; var vivo = Number(localStorage.getItem('ip_vivo') || 0); if (t && vivo && Date.now() - vivo > 3 * 60000) { sessionStorage.removeItem('ip_token'); return ''; } if (t) localStorage.setItem('ip_vivo', String(Date.now())); return t; } catch (e) { return ''; } })();
+  setInterval(function(){ try{ if(sessionStorage.getItem('ip_token')) localStorage.setItem('ip_vivo', String(Date.now())); }catch(e){} }, 30000);   // sem "manter conectado": esta aba avisa que continua aberta
   function cria(tag, texto, pai) { var e = document.createElement(tag); e.textContent = texto; (pai || c).appendChild(e); return e; }
   function entrar() { c.textContent = ''; cria('p', 'Esta página é só para alunos e professores. Entre com a sua conta do Aula por IA para abrir o material.'); var a = cria('a', 'Entrar no Aula por IA'); a.className = 'mdBotao'; a.href = 'index.html?voltar=material'; }
   function carregar() {
