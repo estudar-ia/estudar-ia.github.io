@@ -3938,38 +3938,91 @@ function abrirGestaoCfg(){
   s.onerror = function(){ delete corpo.dataset.carregando; s.remove(); corpo.innerHTML = '<div class="erro">Não consegui abrir a gestão agora. Confira a internet e abra de novo.</div>'; };
   document.head.appendChild(s);
 }
-// ---- Configurações: arquivos para imprimir (31/12/2026) ---- pasta do Miguel e da Diana: abre sem entrar no Google; o servidor confere de novo
+// ---- Configurações: arquivos para imprimir (31/12/2026) ---- cada um só vê a própria pasta; não precisa entrar no Google. O servidor confere de novo
+var ARQEXT = {pasta: ''};
 function carregarArqExt(){
   var cx = $('cfgArqExt'); if(!cx) return;
-  var pode = !!(sessao && (sessao.admin || sessao.arqExt)); cx.classList.toggle('oculto', !pode); if(!pode || cx.dataset.ligada) return; cx.dataset.ligada = '1';
+  var pode = !!(sessao && (sessao.admin || sessao.arqExt)); cx.classList.toggle('oculto', !pode); if(!pode) return;
+  // sempre começa fechada (pedido do Miguel): esta não lembra que estava aberta
+  try { var ab = JSON.parse(localStorage.getItem('cfgAbertas') || '{}'); delete ab.cfgArqExt; localStorage.setItem('cfgAbertas', JSON.stringify(ab)); } catch(e){}
+  if(cx.classList.contains('aberta')){ cx.classList.remove('aberta'); cx.classList.add('recolhida'); }
+  if(cx.dataset.ligada) return; cx.dataset.ligada = '1';
   cx.querySelector('h2').addEventListener('click', function(){ setTimeout(function(){ if(cx.classList.contains('aberta')) listarArqExt(''); }, 0); });
-  setTimeout(function(){ if(cx.classList.contains('aberta')) listarArqExt(''); }, 60);
+  cx.addEventListener('dragover', function(e){ e.preventDefault(); });
+  cx.addEventListener('drop', function(e){ e.preventDefault(); if($('arqExtEnviar') && e.dataTransfer.files.length) enviarArqExt(e.dataTransfer.files); });
 }
-function listarArqExt(pasta){
-  var c = $('cfgArqExtCorpo'); c.innerHTML = '<p class="aviso">Carregando os arquivos…</p>';
-  api('arqExtListar', {pasta: pasta}).then(function(r){
-    var h = '';
-    if(!pasta){
-      h += '<p style="margin-top:0">Toque no arquivo para abrir: PDF e imagem abrem em outra aba, prontos para imprimir; os outros baixam. Não precisa entrar no Google. Os mais novos vêm primeiro.</p>' +
-        '<details style="margin:0 0 12px"><summary class="link">📤 Enviar arquivos sem fazer login</summary><p style="margin:8px 0">Este link é só seu. Guarde nos favoritos do celular e do computador: quem abre consegue <b>mandar</b> arquivos para esta pasta, mas não vê o que há nela. Não divulgue.</p>' +
-        '<div class="botoes" style="margin-top:0"><button type="button" id="arqExtIr">Abrir a página de envio</button><button type="button" class="secundario" id="arqExtCopiar">Copiar o link</button><button type="button" class="secundario" id="arqExtTrocar">Trocar o link</button></div><p class="aviso" id="arqExtMsg" role="status"></p></details>';
-    } else h += '<p style="margin-top:0"><button type="button" class="secundario" id="arqExtVoltar">← Voltar</button> <b>📁 ' + esc(r.nome) + '</b></p>';
+function listarArqExt(pasta, recado){
+  var c = $('cfgArqExtCorpo'); ARQEXT.pasta = pasta; c.innerHTML = '<p class="aviso">Carregando os arquivos…</p>';
+  return api('arqExtListar', {pasta: pasta}).then(function(r){
+    if(ARQEXT.pasta !== pasta) return;   // já abriu outra pasta
+    if(r.criar) return criarArqExt(r);
+    var h = pasta ? '<p style="margin-top:0"><button type="button" class="secundario" id="arqExtVoltar">← Voltar</button> <b>📁 ' + esc(r.nome) + '</b></p>'
+      : '<p style="margin-top:0">Só você vê estes arquivos. Toque para abrir: PDF e imagem abrem em outra aba, prontos para imprimir; os outros baixam. Não precisa entrar no Google.</p>';
+    h += '<div class="botoes" style="margin-top:0"><button type="button" id="arqExtEnviar">📤 Enviar arquivos</button><input type="file" id="arqExtArq" class="oculto" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.jpg,.jpeg,.png"></div>' +
+      '<div class="aviso" id="arqExtAviso" role="status" style="white-space:pre-line;margin:8px 0">' + esc(recado || '') + '</div>';
     h += r.pastas.map(function(p){ return '<button type="button" class="arqExtItem" data-arqpasta="' + esc(p.id) + '">📁 ' + esc(p.nome) + '</button>'; }).join('') +
-      r.arquivos.map(function(a){ return '<button type="button" class="arqExtItem" data-arqid="' + esc(a.id) + '">📄 ' + esc(a.nome) + '<span class="aviso"> · ' + new Date(a.em).toLocaleDateString('pt-BR') + '</span></button>'; }).join('');
+      r.arquivos.map(function(a){ return '<div class="arqExtLinha"><button type="button" class="arqExtItem" data-arqid="' + esc(a.id) + '">📄 ' + esc(a.nome) + '<span class="aviso"> · ' + new Date(a.em).toLocaleDateString('pt-BR') + '</span></button>' +
+        '<button type="button" class="arqExtTirar" data-arqtirar="' + esc(a.id) + '" aria-label="Excluir ' + esc(a.nome) + '" title="Excluir">🗑</button></div>'; }).join('');
     if(!r.pastas.length && !r.arquivos.length) h += '<p class="aviso">Nenhum arquivo aqui.</p>';
-    c.innerHTML = h + '<p class="aviso" id="arqExtAviso" role="status"></p>';
+    c.innerHTML = h;
     Array.prototype.forEach.call(c.querySelectorAll('[data-arqpasta]'), function(b){ b.onclick = function(){ listarArqExt(b.dataset.arqpasta); }; });
     Array.prototype.forEach.call(c.querySelectorAll('[data-arqid]'), function(b){ b.onclick = function(){ abrirArqExt(b); }; });
+    Array.prototype.forEach.call(c.querySelectorAll('[data-arqtirar]'), function(b){ b.onclick = function(){ tirarArqExt(b); }; });
     if($('arqExtVoltar')) $('arqExtVoltar').onclick = function(){ listarArqExt(''); };
-    if(pasta) return;
-    var link = function(k){ return new URL('enviar-arquivo.html#' + k, location.href).href; }, chave = r.link, diz = function(t){ $('arqExtMsg').textContent = t; };
-    $('arqExtIr').onclick = function(){ window.open(link(chave), '_blank', 'noopener'); };
-    $('arqExtCopiar').onclick = function(){ navigator.clipboard.writeText(link(chave)).then(function(){ diz('Link copiado.'); }, function(){ diz('Não consegui copiar. Abra a página de envio e copie o endereço.'); }); };
-    $('arqExtTrocar').onclick = function(){
-      var b = $('arqExtTrocar'); if(b.dataset.certo !== '1'){ b.dataset.certo = '1'; diz('O link atual deixa de funcionar. Toque de novo para trocar.'); return; }
-      b.disabled = true; api('arqExtTrocarLink').then(function(x){ chave = x.link; diz('Link trocado. Guarde o novo nos favoritos.'); }).catch(function(e){ diz(e.message); }).then(function(){ b.disabled = false; b.dataset.certo = ''; });
-    };
-  }).catch(function(e){ c.innerHTML = '<div class="erro">' + esc(e.message) + '</div><button type="button" class="secundario" id="arqExtDeNovo">Tentar de novo</button>'; $('arqExtDeNovo').onclick = function(){ listarArqExt(pasta); }; });
+    var arq = $('arqExtArq'); $('arqExtEnviar').onclick = function(){ arq.click(); };
+    arq.onchange = function(){ enviarArqExt(arq.files); };
+    if(r.trazer) trazerArqExt();
+  }).catch(function(e){ if(ARQEXT.pasta !== pasta) return; c.innerHTML = '<div class="erro">' + esc(e.message) + '</div><button type="button" class="secundario" id="arqExtDeNovo">Tentar de novo</button>'; $('arqExtDeNovo').onclick = function(){ listarArqExt(pasta); }; });
+}
+function enviarArqExt(arquivos){
+  var lista = Array.prototype.slice.call(arquivos), pasta = ARQEXT.pasta, bt = $('arqExtEnviar'), ruins = [], fila = Promise.resolve(); if(!lista.length || bt.disabled) return; bt.disabled = true;
+  lista.forEach(function(f, i){
+    fila = fila.then(function(){
+      if($('arqExtAviso')) $('arqExtAviso').textContent = 'Enviando ' + (i + 1) + ' de ' + lista.length + ': ' + f.name + '… não feche esta página.';
+      if(f.size > 30 * 1024 * 1024) throw new Error('passa de 30 MB.');
+      return new Promise(function(ok, ruim){ var l = new FileReader(); l.onload = function(){ ok(String(l.result).split(',')[1] || ''); }; l.onerror = function(){ ruim(new Error('não consegui ler o arquivo.')); }; l.readAsDataURL(f); })
+        .then(function(dados){ return api('arqExtEnviar', {pasta: pasta, nome: f.name, dados: dados}); });
+    }).catch(function(e){ ruins.push('✖ ' + f.name + ': ' + e.message); });
+  });
+  return fila.then(function(){ var bons = lista.length - ruins.length;
+    bt.disabled = false; if(ARQEXT.pasta === pasta) return listarArqExt(pasta, (bons ? '✅ ' + (bons === 1 ? 'Arquivo enviado.' : bons + ' arquivos enviados.') + '\n' : '') + ruins.join('\n')); });
+}
+function tirarArqExt(b){
+  var av = $('arqExtAviso'), nome = b.getAttribute('aria-label').replace(/^Excluir /, '');
+  if(b.dataset.certo !== '1'){ b.dataset.certo = '1'; b.textContent = 'Excluir?'; setTimeout(function(){ if(!b.disabled){ b.dataset.certo = ''; b.textContent = '🗑'; } }, 5000); return; }
+  b.disabled = true; b.textContent = '…';
+  api('arqExtExcluir', {id: b.dataset.arqtirar}).then(function(){ b.parentNode.remove(); av.textContent = 'Excluído: ' + nome + '. Fica 30 dias na lixeira do Google Drive.'; })
+    .catch(function(e){ b.disabled = false; b.dataset.certo = ''; b.textContent = '🗑'; av.textContent = e.message; });
+}
+function trazerArqExt(){
+  var av = $('arqExtAviso'); if(ARQEXT.trazendo) return; ARQEXT.trazendo = true; av.textContent = 'Trazendo os seus arquivos da pasta antiga… pode levar alguns minutos.';
+  var passo = function(){ return api('arqExtTrazer').then(function(x){ if(!x.faltam) return; if($('arqExtAviso')) $('arqExtAviso').textContent = 'Trazendo os seus arquivos da pasta antiga… faltam ' + x.faltam + '.'; return passo(); }); };
+  passo().then(function(){ ARQEXT.trazendo = false; if(!ARQEXT.pasta) listarArqExt('', '✅ Seus arquivos antigos já estão aqui.'); }).catch(function(e){ ARQEXT.trazendo = false; if($('arqExtAviso')) $('arqExtAviso').textContent = 'Não terminei de trazer os arquivos antigos: ' + e.message + ' Abra esta caixa de novo para continuar.'; });
+}
+// a pasta nasce no Drive da própria pessoa (o navegador pede ao Google só os arquivos criados por aqui) e é compartilhada com a conta da plataforma
+function criarArqExt(r){
+  var c = $('cfgArqExtCorpo');
+  c.innerHTML = '<p style="margin-top:0">A sua pasta <b>' + esc(r.nome) + '</b> ainda não existe. Toque no botão e entre no Google com <b>' + esc(r.email) + '</b>: ela é criada no <b>seu</b> Google Drive.</p>' +
+    '<p>É só esta vez, de preferência no seu computador. Depois você envia, abre e exclui por aqui, sem entrar no Google na faculdade. Para isso, a pasta fica compartilhada com a conta que faz a plataforma funcionar (a do Prof. Miguel); nesta tela, só você vê os seus arquivos.</p>' +
+    '<div class="botoes"><button type="button" id="arqExtCriar">Criar a minha pasta</button></div><p class="aviso" id="arqExtAviso" role="status"></p>';
+  $('arqExtCriar').onclick = function(){
+    var b = this, av = $('arqExtAviso'), tk = ''; b.disabled = true; av.textContent = 'Abrindo o Google…';
+    var g = function(caminho, corpo){ return fetch('https://www.googleapis.com/drive/v3/' + caminho, {method: corpo ? 'POST' : 'GET', headers: Object.assign({Authorization: 'Bearer ' + tk}, corpo ? {'Content-Type': 'application/json'} : {}), body: corpo ? JSON.stringify(corpo) : undefined})
+      .then(function(x){ if(!x.ok) throw new Error('O Google Drive respondeu ' + x.status + '. Tente de novo.'); return x.json(); }); };
+    tokenArqExt(r.email).then(function(t){ tk = t; av.textContent = 'Criando a pasta…';
+      return g('files?fields=files(id)&q=' + encodeURIComponent("name='" + r.nome + "' and mimeType='application/vnd.google-apps.folder' and trashed=false and 'me' in owners")); })
+      .then(function(j){ return j.files && j.files.length ? j.files[0] : g('files?fields=id', {name: r.nome, mimeType: 'application/vnd.google-apps.folder'}); })
+      .then(function(p){ return g('files/' + p.id + '/permissions?sendNotificationEmail=false', {type: 'user', role: 'writer', emailAddress: r.conta}).then(function(){ return api('arqExtCriarPasta', {id: p.id}); }); })
+      .then(function(){ return listarArqExt(''); }).catch(function(e){ b.disabled = false; av.textContent = e.message; });
+  };
+}
+function tokenArqExt(email){
+  var pronto = window.google && google.accounts && google.accounts.oauth2 ? Promise.resolve() : new Promise(function(ok, ruim){ var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok; s.onerror = function(){ ruim(new Error('Não deu para falar com o Google.')); }; document.head.appendChild(s); });
+  return pronto.then(function(){ return new Promise(function(ok, ruim){
+    google.accounts.oauth2.initTokenClient({client_id: '1032500948433-kavbmg0kj85ht9d911nr0iloliru3qk6.apps.googleusercontent.com', scope: 'https://www.googleapis.com/auth/drive.file', login_hint: email,
+      callback: function(x){ if(x.error) ruim(new Error('Google Drive: ' + x.error)); else ok(x.access_token); },
+      error_callback: function(e){ ruim(new Error(e && e.type === 'popup_closed' ? 'Você fechou a janela do Google antes de autorizar.' : 'O navegador bloqueou a janela do Google: permita pop-ups para este site e tente de novo.')); } }).requestAccessToken({prompt: ''});
+  }); });
 }
 function abrirArqExt(b){
   // a aba nasce no toque (depois da resposta o navegador bloquearia); só PDF e imagem abrem, o resto baixa
