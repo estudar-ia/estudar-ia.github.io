@@ -1085,15 +1085,17 @@ function desenharAbertas(grupos){
     var n = g.questoes.length, feitaQ = function(q){ return !q.aguardando && (q.respondida || q.esgotada); }, feitas = g.questoes.filter(feitaQ);
     var listaFeitas = g.questoes.map(function(q, i){ return feitaQ(q) ? '<div style="padding:6px 0;border-top:1px dashed var(--linha);font-size:14px">' + (q.respondida ? '✓ ' : '⏱ não deu tempo · ') + '<span class="aviso">' + (i + 1) + ' de ' + n + ' · </span>' + esc(q.enunciado) + '</div>' : ''; }).join('');
     var notaRes = '<p class="aviso" style="margin:6px 0 0">Se acertou ou errou (fechadas e abertas) aparece em "Minhas matérias" quando as questões fecharem — antes disso o gabarito fica escondido, para ninguém passar a resposta.</p>';
+    var dup = g.questoes.map(function(q, i){ return q.jaTinha ? i + 1 : 0; }).filter(Boolean);
+    var avisoDup = dup.length ? '<div class="erro" role="status">Questão ' + dup.join(' e ') + ': você já tinha respondido em outra aba ou aparelho. Vale a primeira resposta.</div>' : '';
     // tudo respondido: só uma linha discreta (abre para ver as questões), para não atrapalhar o resto da página
     if(g.presente && n && feitas.length === n)
-      return '<details class="caixa" style="padding:8px 14px;border-left:5px solid #1a7a3c"><summary style="cursor:pointer">✓ <b>Questões da aula ' + g.aulaNumero + '</b> · ' + esc(g.disciplina) + ' <span class="aviso">— respondidas · fecham em <span class="contagem" data-fim="' + g.fechaEm + '" data-desvio="' + desvio + '">' + mmss(g.fechaEm - g.agora) + '</span></span></summary>' + listaFeitas + notaRes + '</details>';
+      return avisoDup + '<details class="caixa" style="padding:8px 14px;border-left:5px solid #1a7a3c"><summary style="cursor:pointer">✓ <b>Questões da aula ' + g.aulaNumero + '</b> · ' + esc(g.disciplina) + ' <span class="aviso">— respondidas · fecham em <span class="contagem" data-fim="' + g.fechaEm + '" data-desvio="' + desvio + '">' + mmss(g.fechaEm - g.agora) + '</span></span></summary>' + listaFeitas + notaRes + '</details>';
     var h = '<div class="alerta"><div class="linha" style="border:0;padding:0"><b>Questões abertas · ' + esc(g.disciplina) + ' · aula ' + g.aulaNumero +
       '</b><span>fecha em <span class="contagem" data-fim="' + g.fechaEm + '" data-desvio="' + desvio + '">' + mmss(g.fechaEm - g.agora) + '</span></span></div>';
     if(!g.presente){
       return h + '<p style="margin:10px 0 0">Você não está na chamada desta aula. Se você está em sala, peça ao professor para marcar sua presença.</p></div>';
     }
-    h += '</div>';
+    h += '</div>' + avisoDup;
     if(g.questoes.some(function(q){ return q.tipo !== 'fechada' && !q.respondida && !q.esgotada; }))
       h += '<div class="antifraude" role="note"><span class="ic" aria-hidden="true">🛡️</span><span><b>Anti-fraude por IA ativo.</b> Não saia desta tela enquanto responde.</span></div>';
     g.questoes.forEach(function(q, i){
@@ -1180,7 +1182,7 @@ function desenharAbertas(grupos){
       api('responder', {professorId: pid, questaoId: qid, resposta: r, sinais: env}).then(function(res){
         if(res && res.aberta) corrigirComFila(pid, qid, 0);
         delete enviandoQ[qid]; delete rascunho[qid]; delete sinais[qid]; guardarRascunhoQ();
-        trocarQuestaoNaTela(pid, qid, function(q){ q.respondida = true; return q; });
+        trocarQuestaoNaTela(pid, qid, function(q){ q.respondida = true; q.jaTinha = !!(res && res.jaTinha); return q; });
       }).catch(function(e){ delete enviandoQ[qid];
         var c = $('qAbertas').querySelector('[data-q="' + qid + '"]'), b2 = c && c.querySelector('[data-enviar]'); if(!b2) return;   // a tela pode ter sido redesenhada no meio
         b2.disabled = false; b2.textContent = 'Enviar resposta'; c.querySelector('[data-msg]').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
