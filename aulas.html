@@ -2262,7 +2262,7 @@ function desenharHub(m){
     '<div id="hubPainel"></div>' +
     (temas.length ? '<p style="margin:16px 0 4px"><b>Assuntos da ' + esc(mm.prova.titulo) + '</b> <span class="aviso">· na ordem das aulas · a cor mostra o seu domínio · deslize para ver todos</span></p>' +
       '<div class="hubFaixa" id="hubFaixa">' + temas.map(function(t, i){ return '<button type="button" class="hubChip" data-chip="' + i + '"' + (t.relev === 'baixa' ? ' style="opacity:.6" title="pouco cobrado na profissão"' : '') + '><span class="pt" style="background:' + corDom(domT(t)) + '"></span>' + (t.relev === 'alta' ? '🔑 ' : '') + esc(t.nome) + '</button>'; }).join('') + '</div>' +
-      '<div id="hubTema"></div>' : '<p class="aviso" style="margin-top:14px">Os assuntos aparecem depois das aulas gravadas.</p>') +
+      '<div id="hubTema"></div>' : '<p class="aviso" style="margin-top:14px">Os assuntos aparecem aqui depois das aulas dadas. Antes disso, use <b>📝 Treinar questões misturadas</b> e a aba Biblioteca de aulas.</p>') +
     htmlModoRevisao(mm, mi) +
     '<div class="botoes" style="margin-top:12px"><button type="button" class="secundario mini" id="hubDiag">🔎 Diagnóstico</button><button type="button" class="secundario mini" id="hubResp">📒 Minhas respostas</button><button type="button" class="secundario mini" id="hubTodas">🎯 Todas as matérias</button></div></div>';
   el.innerHTML = h;
@@ -2355,7 +2355,7 @@ function abrirTreino(m){
     var h = cabEstudo(m) + '<div class="caixa"><h2>📝 Treinar questões · ' + esc(m.nome) + '</h2>' + cartaoRascE(m);
     if(r.prova) h += '<div class="ajudaEst" style="margin-top:0"><b>🎯 Próxima prova: ' + esc(r.prova.titulo) + ' · ' + esc(String(r.prova.data).split(' ')[0]) + '</b> (' + (r.prova.dias === 0 ? 'hoje' : 'em ' + r.prova.dias + ' dia' + (r.prova.dias > 1 ? 's' : '')) + ')' +
       (r.prova.foco ? (r.prova.aulas.length ? ' — cai: aula' + (r.prova.aulas.length > 1 ? 's ' : ' ') + r.prova.aulas.join(', ') + '.' : '') + ' As questões são só dos assuntos que caem nesta prova.' : ' — o professor não marcou os assuntos: as questões são de todas as aulas já dadas.') + '</div>';
-    else h += '<p class="aviso" style="margin-top:0">Sem prova marcada: as questões são das aulas já dadas.</p>';
+    else h += '<p class="aviso" style="margin-top:0">' + (r.temas.length && !r.temas.some(function(t){ return (t.aulas || []).length; }) ? 'As aulas ainda não começaram: por enquanto, valem os assuntos da Biblioteca de aulas.' : 'Sem prova marcada: as questões são das aulas já dadas.') + '</p>';
     h += '<div style="display:flex;gap:24px;flex-wrap:wrap;margin:10px 0">' +
       '<div><span class="aviso">questões feitas</span><div class="numEst">' + r.questoes + '</div></div>' +
       '<div><span class="aviso">média</span><div class="numEst">' + dezEst(r.media) + '</div></div>' +
