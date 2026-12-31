@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><script src="rede.js?v=1" defer></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🧪 Laboratórios — Aula por IA</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0E2A5C">
+<link rel="stylesheet" href="laboratorio-agenda.css?v=1">
+<style>
+:root{--texto:#1f3346;--menu:#17389C;--azul:#17389C}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;color:var(--texto);background:#fff;font-size:16px;line-height:1.45}
+.lbTudo{max-width:1120px;margin:0 auto}
+.lbTopo{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;background:#eef2fa;border-top:4px solid #17389C;padding:16px 20px;margin-bottom:16px}
+.lbTopo h1{margin:0;font-size:28px;font-weight:400;color:#17389C}.lbTopo p{margin:4px 0 0;font-size:15px}
+.lbCx{border:1px solid #cfd9e6;border-radius:12px;padding:12px 14px;margin-bottom:14px}.lbCx h2{margin:0 0 6px;font-size:18px;color:#17389C}
+.lbRes{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #e3e9f1;padding:8px 0}.lbRes:first-of-type{border-top:0}
+.lbRes>div{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.lbRes small{display:block;font-size:14px;color:#51616f}
+.lbBt{font:inherit;font-size:15px;min-height:44px;padding:6px 14px;border:1.5px solid #b3261e;border-radius:8px;background:#fff;color:#b3261e;cursor:pointer}.lbBt[disabled]{opacity:.6}
+.lbErro{color:#b3261e;margin:6px 0 0}.lbErro:empty{display:none}
+@media(max-width:600px){body{padding:10px}.lbTopo{padding:14px}.lbTopo h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="lbTudo">
+  <header class="lbTopo"><div><h1>🧪 Laboratórios</h1><p>Veja os horários livres e reserve com a sua conta.</p></div><div id="cabUnico"></div></header>
+  <section class="lbCx" aria-live="polite"><h2>Minhas próximas reservas</h2><div id="lbMinhas">Carregando…</div><p class="lbErro" id="lbErro"></p></section>
+  <nav class="ag-labs" aria-label="Laboratório" id="lbLabs"></nav>
+  <div class="agenda" id="agendaLab">Abrindo a agenda…</div>
+</div>
+<script>
+var LB_SERVIDOR = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
+var AGENDA_CONTA = { nome: '', email: '', professor: false, projetos: [], projeto: '', meus: {}, mandar: null, mudou: null };
+(function () {
+  function $(i) { return document.getElementById(i); }
+  function cria(tag, texto, pai, classe) { var e = document.createElement(tag); e.textContent = texto; if (classe) e.className = classe; if (pai) pai.appendChild(e); return e; }
+  // a volta do login perde o endereço completo: guarda o laboratório e o projeto escolhidos
+  var busca = location.search; try { if (!busca) busca = sessionStorage.getItem('lab_volta') || ''; sessionStorage.removeItem('lab_volta'); } catch (e) { /* segue */ }
+  var q = new URLSearchParams(busca), lab = q.get('lab') === 'vegetal' ? 'vegetal' : 'animal', proj = /^\w{3,40}$/.test(q.get('p') || '') ? q.get('p') : '', C = AGENDA_CONTA;
+  var t = (function () { try { var t = localStorage.getItem('ip_token'); if (t) return t; t = sessionStorage.getItem('ip_token') || ''; var vivo = Number(localStorage.getItem('ip_vivo') || 0); if (t && vivo && Date.now() - vivo > 3 * 60000) { sessionStorage.removeItem('ip_token'); return ''; } if (t) localStorage.setItem('ip_vivo', String(Date.now())); return t; } catch (e) { return ''; } })();
+  setInterval(function () { try { if (sessionStorage.getItem('ip_token')) localStorage.setItem('ip_vivo', String(Date.now())); } catch (e) { /* segue */ } }, 30000);   // sem "manter conectado": esta aba avisa que continua aberta
+  function entrar() { try { sessionStorage.setItem('lab_volta', '?lab=' + lab + (proj ? '&p=' + proj : '')); } catch (e) { /* segue */ } location.replace('index.html?voltar=laboratorio'); }
+  if (!t) { entrar(); return; }
+  C.projeto = proj;
+  [['animal', 'Origem Animal'], ['vegetal', 'Origem Vegetal']].forEach(function (x) { var a = cria('a', x[1], $('lbLabs')); a.href = 'laboratorio.html?lab=' + x[0] + (proj ? '&p=' + proj : ''); if (x[0] === lab) a.setAttribute('aria-current', 'page'); });
+  [['https://script.google.com/macros/s/AKfycbwj9b6wi2XJ7c_GawiHj1WSpSZZunzt1WlSQiZRwcf_CzbFeg1k9fdbMUUPfcLSMmnwSQ/exec', 'Química ↗'], ['https://docs.google.com/forms/d/e/1FAIpQLSfj2nTqaHHpeZmhr_RruWh4oKgmTnfAG8d5-vnkOHBOmeBS8g/viewform', 'Físico-Química ↗']].forEach(function (x) { var a = cria('a', x[1], $('lbLabs')); a.href = x[0]; a.target = '_blank'; a.rel = 'noopener'; });
+  $('agendaLab').dataset.lab = lab;
+  function api(acao, dados, tent) {
+    return fetch(LB_SERVIDOR, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: acao, dados: Object.assign({}, dados, { token: t }) }) }).then(function (r) { return r.json(); }).then(function (r) {
+      if (r.ok) return r.resultado; if (r.erro === 'SESSAO') { entrar(); throw { aviso: 'Sua sessão expirou. Entre de novo.' }; }
+      if (r.erro === 'OCUPADO') { if ((tent || 0) < 3) return new Promise(function (s) { setTimeout(s, 1500 + Math.random() * 2000); }).then(function () { return api(acao, dados, (tent || 0) + 1); }); throw { aviso: 'O servidor está ocupado. Tente de novo em instantes.' }; }
+      throw { aviso: String(r.erro || 'Não deu certo agora.') };
+    });
+  }
+  C.mandar = function (o) { return o.acao === 'cancelar' ? api('labCancelar', { lab: o.lab, id: o.id, todas: o.todas }) : api('labReservar', { lab: o.lab, fim: o.fim, prof: o.prof, n: o.n, vezes: o.vezes, projeto: o.projeto, horarios: o.horarios }); };
+  var DN = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  function hora(d) { return d.getHours() + 'h' + (d.getMinutes() ? ('0' + d.getMinutes()).slice(-2) : ''); }
+  function desenhar(r) {
+    var cx = $('lbMinhas'), agora = Date.now(), l = r.reservas.filter(function (x) { return x.fim > agora; }), tudo = false; cx.textContent = '';
+    if (!l.length) { cx.textContent = 'Nenhuma reserva por enquanto. Escolha um dia no calendário abaixo.'; return; }
+    function linha(x) {
+      var a = new Date(x.ini), b = new Date(x.fim), d = cria('div', '', cx, 'lbRes'), e = cria('div', '', d);
+      cria('b', DN[a.getDay()] + ', ' + a.getDate() + '/' + (a.getMonth() + 1) + ', das ' + hora(a) + ' às ' + hora(b), e); cria('small', x.nomeLab + (x.texto ? ' · ' + x.texto : '') + (x.meu ? '' : ' · reservado por ' + x.quem), e);
+      if (!x.meu) return; var bt = cria('button', 'Cancelar', d, 'lbBt'); bt.type = 'button'; bt.setAttribute('aria-label', 'Cancelar a reserva de ' + a.getDate() + '/' + (a.getMonth() + 1));
+      bt.onclick = function () {
+        if (!confirm('Cancelar a reserva de ' + a.getDate() + '/' + (a.getMonth() + 1) + ', das ' + hora(a) + ' às ' + hora(b) + '?' + (x.rep ? ' Só este dia é cancelado; para cancelar todas as semanas, clique na reserva no calendário.' : ''))) return;
+        bt.disabled = true; bt.textContent = 'Cancelando…'; $('lbErro').textContent = '';
+        api('labCancelar', { lab: x.lab, id: x.ev }).then(function () { if (C.recarregar) C.recarregar(); return C.mudou(); }).catch(function (er) { bt.disabled = false; bt.textContent = 'Cancelar'; $('lbErro').textContent = er && er.aviso || 'A internet falhou no meio do caminho. Recarregue a página para ver se cancelou.'; });
+      };
+    }
+    l.slice(0, 5).forEach(linha);
+    if (l.length > 5) { var m = cria('button', 'Ver todas (' + l.length + ')', cx, 'lbBt'); m.type = 'button'; m.style.cssText = 'border-color:#17389C;color:#17389C;margin-top:6px'; m.onclick = function () { m.remove(); l.slice(5).forEach(linha); }; }
+  }
+  C.mudou = function () {
+    return api('labMinhas', {}).then(function (r) {
+      C.nome = r.nome; C.email = r.email; C.professor = r.professor; C.projetos = r.projetos; C.meus = {}; r.reservas.forEach(function (x) { if (x.meu) C.meus[x.ev] = 1; }); $('lbErro').textContent = '';
+      desenhar(r); if (C.chegou) C.chegou();
+    }).catch(function (e) { if (!C.nome) $('lbMinhas').textContent = ''; $('lbErro').textContent = 'Não consegui ver as suas reservas agora. ' + (e && e.aviso || e && e.message || ''); });
+  };
+  C.mudou();
+})();
+</script>
+<script src="laboratorio-agenda.js?v=1" defer></script>
+<script src="cabecalho.js?v=14" defer></script>
+</body>
+</html>

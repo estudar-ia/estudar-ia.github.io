@@ -30,11 +30,11 @@
 
   function semAula(s) { return !!(s && s.acesso && s.acesso.estado === 'semaula'); }   // autorizado sem o Aula por IA (Controle de cadastros)
   function itensMais(prof) {
-    return prof ? [['aulas.html', '🏫 Aula por IA'], ['provas.html', '📝 Prova por IA'], ['pesquisa.html', '🔬 Pesquisa e Projetos'], ['aulas.html?diario=1', '📋 Preencher o diário automaticamente'],
+    return prof ? [['aulas.html', '🏫 Aula por IA'], ['provas.html', '📝 Prova por IA'], ['pesquisa.html', '🔬 Pesquisa e Projetos'], ['laboratorio.html', '🧪 Laboratórios'], ['aulas.html?diario=1', '📋 Preencher o diário automaticamente'],
       ['progressao.html?docs=1', '📂 Meus certificados'],
       ['progressao.html', '📊 Progressão / Relatório'], ['curriculo.html', '📄 Currículo e Lattes'], ['index.html', '🎙️ Estudar com IA']]
       : [['curriculo.html?docs=1', '📂 Meus certificados'], ['index.html', '🎙️ Estudar com IA (Avaliador)'], ['extensao.html', '⏱️ Carga horária de extensão'],
-        ['entrevista.html', '💼 Treino de entrevista'], ['curriculo.html', '📄 Currículo e Lattes'], ['pesquisa.html', '🔬 Pesquisa e Projetos'], ['aulas.html', '🏫 Aula por IA']];
+        ['entrevista.html', '💼 Treino de entrevista'], ['curriculo.html', '📄 Currículo e Lattes'], ['pesquisa.html', '🔬 Pesquisa e Projetos'], ['laboratorio.html', '🧪 Laboratórios'], ['instalar.html', '📱 Instalar no celular'], ['aulas.html', '🏫 Aula por IA']];
   }
   // 🔄 a revisão da madrugada corrigiu uma resposta da IA: a pessoa (ou o grupo) vê uma vez, no alto da página
   function mostrarCorrecoes(el) {

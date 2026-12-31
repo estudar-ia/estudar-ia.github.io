@@ -691,7 +691,7 @@ function mmss(ms){ var s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s 
   if(m >= 60) return Math.floor(m / 60) + ' h ' + ((m % 60) < 10 ? '0' : '') + (m % 60) + ' min';   // prazos longos (até 24 h)
   return (m < 10 ? '0' : '') + m + ':' + (x < 10 ? '0' : '') + x; }
 
-var ACOES_SO_LEITURA = ['sessao', 'professores', 'materias', 'minhasMaterias', 'questoesAbertas', 'minhasNotas', 'apostila', 'minhasProvas', 'acompanhar', 'estudoInicio', 'estadoAula', 'aulaAtual'];
+var ACOES_SO_LEITURA = ['sessao', 'labMinhas', 'professores', 'materias', 'minhasMaterias', 'questoesAbertas', 'minhasNotas', 'apostila', 'minhasProvas', 'acompanhar', 'estudoInicio', 'estadoAula', 'aulaAtual'];
 function esperar(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
 function api(acao, dados, tentativa){
   tentativa = tentativa || 0;
@@ -1284,7 +1284,7 @@ function desenharCartaoAvisos(){
   } else if(!adiado){
     el.innerHTML = '<div class="cartaoAvisos"><b>🔔 Ativar avisos no celular</b><br><span style="font-size:14px">Saiba na hora quando o professor liberar questões, quando faltarem 20 minutos para fechar, quando sua prova for corrigida e quando houver recado da turma. Você pode desligar quando quiser.</span>' +
       '<div class="botoes" style="margin-top:8px"><button type="button" class="mini" id="avAtivar">Ativar avisos</button>' + fechar + '</div>' +
-      (ehAndroid() ? '<p class="aviso" style="margin:6px 0 0;font-size:12.5px">Quando o Chrome perguntar, toque em <b>Permitir</b>. Dica: em ⋮ → <b>Adicionar à tela inicial</b> (ou "Instalar app"), o Aula por IA ganha um ícone como os outros apps.</p>' : '') +
+      (ehAndroid() ? '<p class="aviso" style="margin:6px 0 0;font-size:12.5px">Quando o Chrome perguntar, toque em <b>Permitir</b>. Dica: <a class="link" href="instalar.html" style="font-size:12.5px">instale o Aula por IA</a> e ele ganha um ícone como os outros apps.</p>' : '') +
       '<div id="avisosMsg"></div></div>';
   } else el.innerHTML = '';
   var bt = $('avAtivar');
@@ -2756,7 +2756,7 @@ function carregarAgendaJs(el, acoes){
   var abrir = function(){ AgendaProf.abrir(el, {api: api, esc: esc, backend: BACKEND_AULAS, acoes: acoes}); };
   if(window.AgendaProf){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a agenda…</p>';
-  var sc = document.createElement('script'); sc.src = 'agenda.js?v=13'; sc.onload = abrir;
+  var sc = document.createElement('script'); sc.src = 'agenda.js?v=14'; sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a agenda. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
 }
@@ -3138,7 +3138,7 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="figuras.js?v=2"></script>
-<script src="cabecalho.js?v=13"></script>
+<script src="cabecalho.js?v=14"></script>
 <script src="ajuda.js?v=10"></script>
 <script src="avisos.js?v=13"></script>
 <script src="fazer-turmas.js?v=3"></script>

@@ -11,7 +11,11 @@
   function dois(n) { return (n < 10 ? '0' : '') + n; }
   function chaveDia(d) { return d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()); }
   function grupo(k) { return (D.grupos.filter(function (g) { return g.chave === k; })[0]) || { chave: k, nome: k, cor: '#6b7280' }; }
-  function visiveis() { var oc = D.cfg.ocultos || []; return D.eventos.filter(function (e) { return D.cfg.aqui[e.grupo] !== false && oc.indexOf(e.id) === -1; }); }
+  // 🧪 reservas de laboratório: vêm num pedido à parte (outro programa), para a agenda não esperar por elas
+  var LAB = [], labErro = false;
+  function eventos() { return LAB.length ? D.eventos.concat(LAB).sort(function (a, b) { return a.ini - b.ini; }) : D.eventos; }
+  function buscarLab() { C.api('labMinhas', {}).then(function (r) { labErro = false; LAB = r.reservas || []; if (LAB.length && D) desenhar(); }).catch(function () { labErro = true; if (D) desenhar(); }); }
+  function visiveis() { var oc = D.cfg.ocultos || []; return eventos().filter(function (e) { return D.cfg.aqui[e.grupo] !== false && oc.indexOf(e.id) === -1; }); }
   function doDia(k) { var p = k.split('-'), a = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime(), b = a + 86400000 - 1;
     return visiveis().filter(function (e) { return e.ini <= b && (e.ate || e.ini) >= a; }); }
   function estilo() {
@@ -65,6 +69,7 @@
     var k = e.id.split(':')[0], dis = ocupado ? ' disabled' : '', erro = AE.msg ? '<div class="erro">' + esc(AE.msg) + '</div>' : '';
     var caixa = function (tit, corpo, bts) { return '<div class="agd-cfg" style="margin:8px 0 0"><b>' + tit + '</b>' + corpo + erro + '<div class="agd-bts">' + (bts || '') + '<button type="button" class="secundario" data-ag="acedcancelar">Fechar</button></div></div>'; };
     var nota = function (s) { return '<p style="margin:6px 0 0;font-size:14px">' + s + '</p>'; };
+    if (k === 'lab') return caixa('🧪 Reserva de laboratório', nota(e.meu ? 'É a sua reserva: use <b>Abrir</b> para cancelar ou marcar outro horário. Ela também está no seu Google Agenda, pelo convite do e-mail.' : 'Reservado por <b>' + esc(e.quem) + '</b> para o projeto de que você participa. Só quem reservou pode cancelar.'));
     if (k === 'ac') return D.admin && !D.aluno ? htmlCorrigir() : caixa('🗓️ Data do calendário acadêmico', nota('Só o administrador corrige as datas do calendário. Se não quiser vê-la, use 🙈 Esconder esta data.'));
     if (D.aluno) return caixa('ℹ️ Quem muda esta data', nota(k === 'tb' ? 'O trabalho e a data de entrega são do professor da disciplina; a descrição está acima.' : k === 'pv' ? 'A prova é marcada pelo professor da disciplina.' : k === 'vs' ? 'O prazo da vista vem da prova corrigida; quem muda é o professor.' : /^pf/.test(k) ? 'Prazo do projeto final pelas normas do TCC; a defesa é a que o seu grupo marcou no formulário.' : 'Esta data vem da plataforma.'));
     if (e.edita === 'lembrete') return caixa('✏️ Mudar este lembrete', '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><input data-aed="titulo" value="' + esc(AE.titulo) + '" aria-label="Do que lembrar"><input type="date" data-aed="dia" value="' + esc(AE.dia) + '" style="width:170px" aria-label="Data"></div>',
@@ -81,7 +86,7 @@
     return caixa('ℹ️ Prazo da plataforma', nota('Vem de ' + esc(e.fonte || 'outra tela da plataforma') + ' e some sozinho quando a tarefa é feita. Para mudar ou excluir, ' + (e.link ? 'use <b>Abrir</b>' : 'vá à tela de origem') + '. No 🔔 Avisos você pode marcar como resolvido ou adiar.'));
   }
   function abrirFicha(id) {
-    var e = D.eventos.filter(function (q) { return q.id === id; })[0]; if (!e) return;
+    var e = eventos().filter(function (q) { return q.id === id; })[0]; if (!e) return;
     if (AE && AE.id === id) { AE = null; desenhar(); return; }
     var x = new Date(e.ini), dia = x.getFullYear() + '-' + dois(x.getMonth() + 1) + '-' + dois(x.getDate());
     AE = { id: e.id, titulo: e.titulo, inicio: dataTxt(e.ini), fim: e.ate ? dataTxt(e.ate) : '', nivel: e.nivel || 'todos', tipo: e.tipo || 'outro', desc: e.descricao || '', dia: dia, hora: dia + 'T' + dois(x.getHours()) + ':' + dois(x.getMinutes()), msg: '' };
@@ -97,9 +102,9 @@
     return '<div class="agd-ev' + (ac ? ' agd-eac' : '') + '" data-agev="' + esc(e.id) + '" style="border-left-color:' + g.cor + '"><div class="agd-q">' + (ac ? '<span class="agd-chip">🗓️ Calendário</span>' : '') + esc(quando(e)) + '<span class="agd-tp" style="color:' + g.cor + '">' + esc(g.nome) + '</span></div>' +
       '<b>' + esc(e.titulo) + '</b>' + (e.texto ? '<div class="agd-tx">' + esc(e.texto) + '</div>' : '') +
       '<div class="agd-bts">' + (e.link ? '<a class="link" href="' + esc(e.link) + '">Abrir</a>' : '') +
-      '<a class="link" target="_blank" rel="noopener" href="' + esc(linkGoogle(e)) + '">➕ Google Agenda</a>' +
+      (e.meu ? '' : '<a class="link" target="_blank" rel="noopener" href="' + esc(linkGoogle(e)) + '">➕ Google Agenda</a>') +
       (/^ac:/.test(e.id) ? '<button type="button" class="link" data-ag="ocultar" data-id="' + esc(e.id) + '">🙈 Esconder esta data</button>' : '') +
-      '<button type="button" class="link" data-ag="evabrir" data-id="' + esc(e.id) + '">' + (D.aluno ? 'ℹ️ Quem muda esta data' : '✏️ Mudar ou excluir') + '</button></div>' + (AE && AE.id === e.id ? htmlFicha(e) : '') + '</div>';
+      '<button type="button" class="link" data-ag="evabrir" data-id="' + esc(e.id) + '">' + (D.aluno || /^lab:/.test(e.id) ? 'ℹ️ Quem muda esta data' : '✏️ Mudar ou excluir') + '</button></div>' + (AE && AE.id === e.id ? htmlFicha(e) : '') + '</div>';
   }
   // períodos (várias datas) viram uma faixa só por semana, como no Google; datas do calendário acadêmico têm fundo claro
   // (pano de fundo) e as da plataforma, listra à esquerda (as suas tarefas). Feriado pinta o dia.
@@ -231,6 +236,7 @@
       '<button type="button" class="secundario mini agd-nav" data-ag="prox" aria-label="Próximo mês">▶</button><span class="agd-dir"><button type="button" class="secundario mini" data-ag="hoje">Hoje</button>' +
       (D.admin ? '<button type="button" class="secundario mini" data-ag="acad" aria-expanded="' + AC.aberto + '">🗓️ Calendário acadêmico</button>' : '') +
       '<button type="button" class="secundario mini" data-ag="cfg" aria-expanded="' + cfgAberta + '">⚙ Configurar</button></span></div>' +
+      '<p style="margin:0 0 10px"><a class="link" href="laboratorio.html">🧪 Reservar laboratório</a>' + (labErro ? ' <span class="aviso">Não consegui ver as suas reservas agora.</span>' : '') + '</p>' +
       (AC.aberto && D.admin ? htmlAcad() : '') + (cfgAberta ? htmlCfg() : '') +
       ((D.anosAcad || []).some(function (a) { return a.url; }) ? '<p class="aviso" style="margin:0 0 8px">' + D.anosAcad.filter(function (a) { return a.url; }).map(function (a) { return '<a class="link" target="_blank" rel="noopener" href="' + esc(a.url) + '">📄 Calendário acadêmico ' + a.ano + '</a>'; }).join(' · ') + '</p>' : '') + htmlGrade() + htmlLista() + '</div>';
   }
@@ -238,6 +244,7 @@
   function carregar() {
     el.innerHTML = '<div class="caixa"><p class="carregando">Juntando as datas…</p></div>';
     C.api(C.acoes.abrir, {}).then(function (r) { D = r; desenhar(); }).catch(function (e) { erro(e.message); });
+    buscarLab();
   }
   function salvarCfg() {
     clearTimeout(tSalvar); recado = 'Salvando…'; desenhar();

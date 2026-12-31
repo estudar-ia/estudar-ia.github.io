@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aula por IA</title>
+<meta name="description" content="Como instalar o Aula por IA no celular ou no computador.">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0E2A5C">
+<meta name="apple-mobile-web-app-title" content="Aula por IA">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1f3346;background:#f4f6f9;font-size:17px;line-height:1.5}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}.insTopo{text-align:center}.insTopo img{width:92px;height:92px;border-radius:20px}
+h1{font-size:26px;color:#17389C;margin:10px 0 4px}h2{font-size:19px;color:#17389C;margin:0 0 6px}.insTopo p{margin:0 0 18px}
+.insCx{background:#fff;border:1px solid #cfd9e6;border-radius:14px;padding:16px;margin:0 0 14px}.insCx ol{margin:0;padding-left:22px}.insCx li{margin:6px 0}
+.insBt{display:block;width:100%;min-height:52px;padding:13px;border:0;border-radius:12px;background:#17389C;color:#fff;font:bold 18px Arial,Helvetica,sans-serif;text-align:center;text-decoration:none;cursor:pointer;margin:0 0 14px}
+.insBt.insClaro{background:#fff;color:#17389C;border:2px solid #17389C}.insOculto{display:none!important}.insNota{font-size:15px;color:#51616f}
+</style>
+</head>
+<body>
+<main>
+  <div class="insTopo"><img src="icone-192.png" alt=""><h1>Aula por IA no seu celular</h1><p>Fica com ícone, abre como os outros aplicativos e pode avisar quando houver questão, nota ou recado. É grátis e não ocupa quase nada.</p></div>
+  <button type="button" class="insBt insOculto" id="insJa">📱 Instalar agora</button>
+  <p id="insMsg" role="status" class="insCx insOculto"></p>
+  <section class="insCx" id="insAndroid"><h2>Android (Chrome)</h2><ol><li>Toque nos <b>três pontinhos ⋮</b>, no alto à direita.</li><li>Toque em <b>Adicionar à tela inicial</b> ou <b>Instalar app</b>.</li><li>Confirme em <b>Instalar</b>.</li></ol></section>
+  <section class="insCx" id="insIphone"><h2>iPhone (Safari)</h2><ol><li>Abra esta página no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima).</li><li>Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</li></ol></section>
+  <section class="insCx" id="insPc"><h2>Computador (Chrome ou Edge)</h2><ol><li>Clique no ícone de <b>instalar</b>, no fim da barra de endereço.</li><li>Confirme em <b>Instalar</b>.</li></ol></section>
+  <a class="insBt insClaro" href="aulas.html">Abrir o Aula por IA</a>
+  <p class="insNota">Abriu este link pelo WhatsApp ou Instagram e não achou a opção? Abra no Chrome (Android) ou no Safari (iPhone).</p>
+  <p class="insNota">Depois de instalar, entre com a sua conta e toque em <b>Ativar avisos</b>.</p>
+</main>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, ua = navigator.userAgent, pedido = null;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), and = /Android/i.test(ua);
+  // mostra primeiro o passo a passo do aparelho da pessoa; no computador mostra os três
+  if (ios || and) { $('insPc').classList.add('insOculto'); $(ios ? 'insAndroid' : 'insIphone').classList.add('insOculto'); } else $('insPc').parentNode.insertBefore($('insPc'), $('insAndroid'));
+  function dizer(t) { $('insMsg').textContent = t; $('insMsg').classList.remove('insOculto'); }
+  function pronto() { $('insJa').classList.add('insOculto'); dizer('✓ O Aula por IA está instalado. Procure o ícone na tela do aparelho.'); }
+  if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) pronto();
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedido = e; $('insJa').classList.remove('insOculto'); });
+  $('insJa').onclick = function () { if (!pedido) return; pedido.prompt(); pedido.userChoice.then(function (r) { pedido = null; $('insJa').classList.add('insOculto'); if (r.outcome !== 'accepted') dizer('Tudo bem. Se mudar de ideia, siga os passos abaixo.'); }); };
+  addEventListener('appinstalled', pronto);
+})();
+</script>
+</body>
+</html>

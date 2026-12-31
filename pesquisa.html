@@ -593,7 +593,19 @@ function ligarRelatorio(){
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Relatorio - ' + p.dados.titulo.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) + '.doc'; a.click(); };
   var e = $('pqRelEnc'); if(e) e.onclick = function(){ var x = $('pqEncerrar'); if(x) x.click(); };
 }
+/* 🧪 reservas de laboratório do projeto (labMinhas): pedido à parte, guardado por 1 minuto para não repetir a cada redesenho */
+var LABPQ = {em: 0, pede: null, lista: []};
+function ligarLab(p){
+  if(!$('pqLab') || window.EXEMPLO) return;
+  var hora = function(d){ return d.getHours() + 'h' + (d.getMinutes() ? String(d.getMinutes()).padStart(2, '0') : ''); };
+  var mostrar = function(){ var el = $('pqLab'); if(!el || !projAtual() || projAtual().id !== p.id) return; var l = LABPQ.lista.filter(function(r){ return r.projeto === p.id && r.fim > Date.now(); });
+    el.innerHTML = l.length ? '<ul>' + l.slice(0, 12).map(function(r){ var a = new Date(r.ini); return '<li><b>' + a.toLocaleDateString('pt-BR') + ', das ' + hora(a) + ' às ' + hora(new Date(r.fim)) + '</b> · ' + esc(r.nomeLab) + (r.atividade ? ' · ' + esc(r.atividade) : '') + ' <span class="aviso">(' + esc(r.quem) + ')</span></li>'; }).join('') + '</ul>' + (l.length > 12 ? '<p class="aviso">e mais ' + (l.length - 12) + '.</p>' : '') : '<p class="aviso">Nenhuma reserva para este projeto.</p>'; };
+  if(Date.now() - LABPQ.em < 60000){ mostrar(); return; }
+  LABPQ.pede = LABPQ.pede || api('labMinhas', {}).then(function(r){ LABPQ.lista = r.reservas; LABPQ.em = Date.now(); LABPQ.pede = null; }, function(e){ LABPQ.pede = null; throw e; });
+  LABPQ.pede.then(mostrar).catch(function(){ if($('pqLab')) $('pqLab').innerHTML = '<p class="aviso">Não consegui ver as reservas agora.</p>'; });
+}
 function ligarReunioes(){
+  if(projAtual()) ligarLab(projAtual());
   var p = projAtual(); if(!p) return;
   var m = $('pqReuMarcar'); if(m) m.onclick = function(){
     var dt = $('pqReuData').value, hj = new Date(), hoje = hj.getFullYear() + '-' + String(hj.getMonth() + 1).padStart(2, '0') + '-' + String(hj.getDate()).padStart(2, '0');
@@ -618,6 +630,7 @@ function htmlDiario(p){
     '<p class="aviso">Vai para o Diário e para a 📅 Agenda de toda a equipe (e para o Google Agenda de quem sincroniza). As coletas pendentes também aparecem lá.</p></div>';
   var lembs = (p.dados.lembretes || []).filter(function(r){ return r.data >= hoje; }).sort(function(a, b){ return a.data.localeCompare(b.data); });
   if(lembs.length) htmlReu += '<div class="caixa"><h2>🔔 Lembretes do projeto</h2><p class="aviso">Criados pelo 💬 Chat do projeto. Estão na 📅 Agenda de toda a equipe.</p><ul>' + lembs.map(function(r){ return '<li><b>' + dataBr(r.data) + '</b> · ' + esc(r.texto) + (r.por ? ' <span class="aviso">(' + esc(r.por) + ')</span>' : '') + ' <button class="link" data-pqtiralemb="' + esc(r.id) + '">tirar</button></li>'; }).join('') + '</ul></div>';
+  htmlReu += '<div class="caixa"><h2>🧪 Laboratório</h2><div id="pqLab"><p class="aviso">' + (window.EXEMPLO ? 'Aqui aparecem as reservas de laboratório do grupo.' : 'Vendo as reservas…') + '</p></div>' + (window.EXEMPLO ? '' : '<div class="pqBts"><a class="link" href="laboratorio.html?p=' + encodeURIComponent(p.id) + '">+ Reservar laboratório para este projeto</a></div>') + '</div>';
   return htmlReu + '<div class="caixa"><h2>🗂 Diário do projeto</h2>' + (p.diario.length ? '<ul class="pqDiario">' + p.diario.map(function(x){ return '<li><b>' + esc(x.em) + '</b> · ' + esc(x.por) + ' ' + esc(x.texto) + '</li>'; }).join('') + '</ul>' : '<p class="aviso">Nada ainda.</p>') + '</div>';
 }
 
@@ -974,7 +987,7 @@ document.addEventListener('click', function(e){
 });
 carregar();
 </script>
-<script src="cabecalho.js?v=13"></script>
+<script src="cabecalho.js?v=14"></script>
 <script src="avisos.js?v=13"></script>
 <script src="ajudar.js?v=21"></script>
 </body></html>
