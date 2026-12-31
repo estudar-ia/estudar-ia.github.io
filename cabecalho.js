@@ -25,6 +25,7 @@
     '.cabU .cabLista a:hover{background:#eef2fa}.cabU .cabLista span{color:#888}' +
     '.cabU .cabBts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}' +
     '.cabU .cabBts a{display:inline-flex;align-items:center;gap:6px;background:#fff;color:#17389C;border:1.5px solid #17389C;border-radius:4px;padding:6px 13px;font-size:13px;font-weight:bold;text-decoration:none}' +
+    '.cabUPai{margin-left:auto}' +   // sem espaço ao lado do título, o bloco cai para a linha de baixo e continua à direita
     '@media (max-width:520px){.cabU{width:100%;min-width:0}.cabUPai{width:100%}}';
   document.head.appendChild(css);
 
