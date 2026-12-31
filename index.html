@@ -1801,7 +1801,44 @@ function mostrar(id, manterPosicao){
   // Só rola quando a tela realmente muda; o filtro de nível pede para manter.
   if(!manterPosicao && id !== telaAtual) window.scrollTo({top:0, behavior:'smooth'});
   telaAtual = id;
+  if(id === 'pFinal') largarFala(); else if(id === 'pParcial') guardarFala(); else if(['pInicio', 'pCurriculo', 'pSubtopico', 'pFala'].indexOf(id) !== -1) oferecerFala(id);
 }
+
+/* ---------- a explicação em andamento não se perde (30/12/2026) ----------
+   O voltar do celular, ou o próprio celular ao descartar a página, apagava as rodadas já faladas.
+   Fica guardada só nesta aba, para a mesma conta e o mesmo assunto, por até 12 horas; some ao terminar ou recomeçar. */
+var FALA = {};
+function ctxFala(){ return String((sessao && sessao.token) || 'visitante').slice(-16) + '|' + (colega ? 'c:' + colega.tema : typeof embutido !== 'undefined' && embutido ? 'e:' + subEmbutido : 's'); }
+function largarFala(){ FALA.pediu = true; try{ sessionStorage.removeItem('ip_fala'); }catch(e){} var c = document.getElementById('cxFala'); if(c) c.remove(); }
+function guardarFala(){
+  if(['pFala', 'pParcial', 'pProcessando'].indexOf(telaAtual) === -1) return;
+  var e = {}, k, txt = campo().value; for(k in estado) e[k] = estado[k];
+  var falta = e.turnos.length > e.rodada;   // enviada, mas a IA ainda não respondeu: volta como texto pronto para enviar
+  if(falta){ txt = e.turnos[e.turnos.length - 1].resposta; e.turnos = e.turnos.slice(0, -1); }
+  var noParecer = telaAtual === 'pParcial' || telaAtual === 'pProcessando' && !falta;
+  if(!e.turnos.length && txt.trim().split(/\s+/).length < 10) return;
+  try{ sessionStorage.setItem('ip_fala', JSON.stringify({ctx: ctxFala(), em: Date.now(), estado: e, sub: subtopicoAtual, txt: noParecer ? '' : txt, parcial: !!(noParecer && e.ultimoParcial)})); }catch(x){}
+}
+function lerFala(){ try{ var g = JSON.parse(sessionStorage.getItem('ip_fala') || 'null'); return g && g.ctx === ctxFala() && Date.now() - g.em < 432e5 ? g : null; }catch(e){ return null; } }
+function oferecerFala(id){
+  if(!FALA || FALA.pediu) return; var g = lerFala(), ja = document.getElementById('cxFala'); if(!g) return;
+  if(ja){ document.getElementById(id).insertBefore(ja, document.getElementById(id).firstChild); return; }
+  if(id === 'pFala' && estado.turnos.length) return;
+  var c = document.createElement('div'); c.id = 'cxFala'; c.className = 'convite'; c.style.marginBottom = '14px';
+  c.innerHTML = '<p style="margin:0 0 8px"><b>Você tem uma explicação em andamento</b>' + (g.sub ? ' sobre ' + esc(g.sub.nome) : '') + (g.estado.rodada ? ': ' + g.estado.rodada + (g.estado.rodada > 1 ? ' rodadas já avaliadas.' : ' rodada já avaliada.') : ', ainda não enviada.') + '</p>' +
+    '<div class="botoes" style="margin-top:0"><button type="button" onclick="retomarFala()">Continuar de onde parei</button><button type="button" class="link" onclick="largarFala()">descartar</button></div>';
+  var p = document.getElementById(id); p.insertBefore(c, p.firstChild);
+}
+function retomarFala(){
+  var g = lerFala(); largarFala(); if(!g) return;
+  subtopicoAtual = g.sub;
+  if(g.parcial){ estado = g.estado; mostrarParcial(estado.ultimoParcial); return; }
+  if(g.estado.rodada){ estado = g.estado; continuar(); } else { if(colega) comecarColega(); else if(g.sub) comecarSubtopico(); else comecar(); estado.segundos = g.estado.segundos || 0; }
+  campo().value = g.txt; guardarFala();
+}
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden') guardarFala(); });
+window.addEventListener('pagehide', guardarFala);
+window.addEventListener('load', function(){ if(['pInicio', 'pCurriculo', 'pSubtopico', 'pFala'].indexOf(telaAtual) !== -1) oferecerFala(telaAtual); });
 
 function desenharPassos(){
   var p = document.getElementById('passos');
@@ -1833,7 +1870,7 @@ function comecar(){
   mostrar('pFala');
 }
 
-function recomecar(){ if(gravando) pararGravacao(); if(colega){ comecarColega(); return; } mostrar('pInicio'); }
+function recomecar(){ if(gravando) pararGravacao(); largarFala(); if(colega){ comecarColega(); return; } mostrar('pInicio'); }
 
 function continuar(){
   document.getElementById('conviteTitulo').textContent =
