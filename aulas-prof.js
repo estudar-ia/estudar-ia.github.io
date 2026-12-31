@@ -4217,7 +4217,7 @@ function detalheUso(m){
 function lerModelosIA(agora){
   var el = $('cfgModelosIA'); if(!el) return; if(agora) el.innerHTML = '<p class="carregando">Conferindo com o Google…</p>';
   api('modelosIA', {agora: agora}).then(function(r){
-    var cor = {ok: '#1b7a3d', antigo: '#b07d00', data: '#b07d00', perto: '#c62828', saiu: '#c62828', sumiu: '#c62828'};
+    var cor = {ok: '#1b7a3d', antigo: '#b07d00', data: '#b07d00', perto: '#c62828', saiu: '#c62828', sumiu: '#c62828', morto: '#c62828', parte: '#b07d00'};
     el.innerHTML = '<h4>Situação dos modelos no Google</h4>' + (r.erro ? '<p class="erro">A última conferência não funcionou: ' + esc(r.erro) + '</p>' : '') +
       (r.situacao.length ? '<ul style="margin:4px 0 8px;padding-left:18px;font-size:14px">' + r.situacao.map(function(x){ return '<li style="overflow-wrap:anywhere"><b>' + esc(x.modelo) + '</b> <span class="aviso">· ' + esc(x.uso) + '</span><br><span style="color:' + (cor[x.estado] || '#444') + '">' + esc(x.texto) + '</span></li>'; }).join('') + '</ul>' : '') +
       (r.novos.length ? '<p style="margin:4px 0;font-size:14px"><b>Modelos novos:</b> ' + r.novos.slice().reverse().map(function(n){ return esc(n.m) + (n.gratis ? ' (' + esc(n.gratis) + ')' : '') + ', visto em ' + esc(n.em.split('-').reverse().join('/')); }).join('; ') + '</p>' : '') +
