@@ -2425,7 +2425,7 @@ function conferirRevisao(ped, r){
 }
 // questões de múltipla escolha do módulo (estilo ENADE no ENADE): geradas uma vez e guardadas
 function questoesRevisao(mi, mais, box){
-  box.innerHTML = '<p class="carregando">' + (mais ? 'Criando mais questões…' : 'Preparando as questões…') + ' (uns 20 segundos)</p>';
+  box.innerHTML = '<p class="carregando">' + (mais ? 'Criando mais questões…' : 'Preparando as questões…') + ' (uns 30 segundos: cada questão é conferida antes de chegar a você)</p>';
   api('revisaoQuestoes', {modulo: mi, mais: !!mais}).then(function(r){
     var qs = r.questoes || [], L = 'ABCDE';
     box.innerHTML = qs.map(function(q, qi){
@@ -2438,7 +2438,7 @@ function questoesRevisao(mi, mais, box){
       var k = b.dataset.qrev.split(':'), q = qs[Number(k[0])], ai = Number(k[1]), certo = ai === q.correta;
       box.querySelectorAll('[data-qrev^="' + k[0] + ':"]').forEach(function(x){ x.classList.remove('certa', 'errada'); });
       b.classList.add(certo ? 'certa' : 'errada');
-      box.querySelector('[data-qret="' + k[0] + '"]').innerHTML = '<div class="' + (certo ? 'ok' : 'erro') + '" style="margin:6px 0">' + (certo ? '✓ Correta! ' : '✗ A correta é a ' + L.charAt(q.correta) + '. ') + esc(q.comentario) + '</div>';
+      box.querySelector('[data-qret="' + k[0] + '"]').innerHTML = '<div class="' + (certo ? 'ok' : 'erro') + '" style="margin:6px 0;white-space:pre-line">' + (certo ? '✓ Correta! ' : '✗ A correta é a ' + L.charAt(q.correta) + '. ') + (/^[✓✗] /.test(q.comentario) ? '\n' : '') + esc(q.comentario) + '</div>';
     }); });
     var bm = box.querySelector('[data-qmais]'); if(bm) bm.addEventListener('click', function(){ questoesRevisao(mi, true, box); });
   }).catch(function(e){ box.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
