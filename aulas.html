@@ -2975,7 +2975,7 @@ function composicaoAluno(r){
   var c = r.composicao; if(!c || !c.meu) return '';
   var mf = c.meu.mediaFinal !== null && c.meu.mediaFinal !== undefined && c.meu.situacao !== 'aprovado';
   return '<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:8px"><span class="grande">' + nota10(mf ? c.meu.mediaFinal : c.meu.final) + '</span><span class="aviso">' + (mf ? 'média final (com a prova final)' : 'média do semestre') + ' de 10' +
-    (c.meu.parcial ? ' · <span class="tag t-warn">parcial</span>' : '') + '</span>' + (c.meu.situacao ? ' ' + tagSituacao(c.meu) : '') + '</div>' +
+    (c.meu.parcial ? ' · <span class="tag t-warn">parcial</span>' : '') + '</span>' + (c.meu.situacao ? ' ' + tagSituacao(c.meu, c) : '') + '</div>' +
     tabelaNotaAluno(c) +
     '<div class="calc" style="margin-top:10px">Média do semestre = ' + formulaFinal(c, c.meu) + '</div>' + linhaSituacao(c, c.meu, true) +
     '<p class="aviso" style="margin-top:6px">Cada célula mostra os pontos que você já tem nesse item, no valor que ele tem na etapa. Embaixo, a nota de 0 a 10 que deu esses pontos. ' +
@@ -3015,12 +3015,13 @@ function tabelaNotaAluno(c){
       h += '<td><span class="ptsCel' + (falta ? ' vazio' : '') + '"><b>' + (falta && !pts ? '—' : nota10(pts)) + '</b> de ' + nota10(vale) + (prov ? '*' : '') + (abaixo ? ' <span style="color:#B3261E">!</span>' : '') + '</span>' +
         '<br><span class="aviso">' + esc(sub.join(' · ')) + '</span></td>';
     });
-    h += '<td><span class="nota n' + classe(n.nota * 10) + '">' + nota10(n.nota) + '</span><br><span class="aviso">de 10' + (n.parcial ? ' · parcial' : '') + '</span></td></tr>';
+    var semNota = et.itens.every(function(it, j){ return !(it.valor > 0) || n.itens[j].nota === null; });   // etapa que ainda não aconteceu não é nota 0
+    h += semNota ? '<td><b>—</b><br><span class="aviso">ainda sem nota</span></td></tr>' : '<td><span class="nota n' + classe(n.nota * 10) + '">' + nota10(n.nota) + '</span><br><span class="aviso">de 10' + (n.parcial ? ' · parcial' : '') + '</span></td></tr>';
   });
   h += '<tr class="linhaFinal"><td><b>Média do semestre</b></td><td colspan="' + tipos.length + '"><span class="aviso">' + (iguais ? 'média das etapas' : 'média ponderada das etapas') + '</span></td>' +
     '<td><span class="nota n' + classe(c.meu.final * 10) + '">' + nota10(c.meu.final) + '</span></td></tr>';
   var pf = c.meu.pf || {nota: null};
-  if(c.meu.precisaFinal || pf.nota !== null){
+  if((c.meu.precisaFinal && !andamentoNota(c, c.meu)) || pf.nota !== null){
     h += '<tr><td><b>Prova final</b></td><td colspan="' + tipos.length + '"><span class="aviso">' + (pf.nota === null ? (pf.situacao || 'ainda sem nota') + ' · precisa de ' + nota10(c.meu.precisaNaFinal) : 'média final = (semestre + final) ÷ 2') + '</span></td>' +
       '<td>' + (pf.nota === null ? '<span class="aviso">—</span>' : '<span class="nota n' + classe(pf.nota * 10) + '">' + nota10(pf.nota) + (pf.provisoria ? '*' : '') + '</span>') + '</td></tr>';
     if(c.meu.mediaFinal !== null && c.meu.mediaFinal !== undefined) h += '<tr class="linhaFinal"><td><b>Média final</b></td><td colspan="' + tipos.length + '"><span class="aviso">(semestre + final) ÷ 2</span></td><td><span class="nota n' + classe(c.meu.mediaFinal * 10) + '">' + nota10(c.meu.mediaFinal) + '</span></td></tr>';
@@ -5222,11 +5223,11 @@ function abrirNotas(){
     h += '<div class="caixa"><h2>Média e situação</h2><div class="tabelaBox"><table><thead><tr><th>Aluno</th>' + cp.etapas.map(function(et){ return '<th>' + esc(et.nome) + '</th>'; }).join('') +
       '<th>Média do semestre</th><th>Situação</th><th>Prova final</th><th>Média final</th></tr></thead><tbody>' + r.alunos.map(function(al, i){
         var f = cp.porAluno[al.id], pf = f.pf || {nota: null, automatica: null};
-        var dicaPF = [pf.situacao, pf.ajustada && pf.automatica !== null ? 'automática: ' + nota10(pf.automatica) : '', f.precisaFinal ? 'precisa de ' + nota10(f.precisaNaFinal) + ' para passar' : ''].filter(Boolean).join(' · ');
+        var dicaPF = [pf.situacao, pf.ajustada && pf.automatica !== null ? 'automática: ' + nota10(pf.automatica) : '', f.precisaFinal && !andamentoNota(cp, f) ? 'precisa de ' + nota10(f.precisaNaFinal) + ' para passar' : ''].filter(Boolean).join(' · ');
         return '<tr class="linhaAluno" data-al="' + i + '"><td>' + esc(al.nome) + '</td>' + f.etapas.map(function(n){
           return '<td><span class="cel c' + classe(n.nota * 10) + '">' + nota10(n.nota) + (n.parcial ? '*' : '') + '</span></td>';
         }).join('') + '<td><span class="nota n' + classe(f.final * 10) + '">' + nota10(f.final) + (f.parcial ? '*' : '') + '</span></td>' +
-          '<td>' + tagSituacao(f) + '</td>' +
+          '<td>' + tagSituacao(f, cp) + '</td>' +
           '<td>' + (f.precisaFinal || pf.nota !== null ? '<input type="number" min="0" max="10" step="0.1" class="notaInp notaPF" data-item="PF" data-aluno="' + esc(al.id) + '" data-auto="' + (pf.automatica === null || pf.automatica === undefined ? '' : pf.automatica) + '" data-orig="' + (pf.nota === null ? '' : pf.nota) + '" value="' + (pf.nota === null ? '' : pf.nota) + '" placeholder="—" title="' + esc(dicaPF) + '" aria-label="' + esc('Prova final de ' + al.nome) + '">' +
             (pf.provisoria ? '<span class="tag t-warn" title="provisória">*</span>' : '') + (pf.ajustada ? '<span class="tag t-azul" title="nota lançada/ajustada por você">✎</span>' : '') : '<span class="aviso">—</span>') + '</td>' +
           '<td>' + (f.mediaFinal !== null && f.mediaFinal !== undefined ? '<span class="nota n' + classe(f.mediaFinal * 10) + '">' + nota10(f.mediaFinal) + (f.parcial || pf.provisoria ? '*' : '') + '</span>' : '<span class="aviso">—</span>') + '</td></tr>';
@@ -5321,7 +5322,21 @@ function linhasEtapa(et, n){
 }
 
 // Situação pela regra da instituição (média ≥ 7 passa; senão prova final e (média + final) ÷ 2 ≥ 5)
-function tagSituacao(f){
+// com nota por sair, a média conta 0 no que falta: "prova final" no meio do semestre era falso (igual à do servidor)
+function andamentoNota(cp, f) {
+  if (!f || f.situacao !== 'prova final' || !f.parcial || cp.temProvaFinal) return null;
+  var falta = 0, tem = 0, pesos = 0, onde = [], D = (cp.regra || { direta: 7 }).direta;
+  cp.etapas.forEach(function (et, k) {
+    var n = f.etapas[k], v = 0; pesos += et.peso; tem += n.nota * et.peso;
+    (et.itens || []).forEach(function (it, j) { if (it.valor > 0 && n.itens && n.itens[j] && n.itens[j].nota === null) v += it.valor; });   // semestre arquivado antigo não traz os itens
+    if (v > 0 && et.peso > 0) { falta += v * et.peso; onde.push(et.nome); }
+  });
+  if (!falta) return null;
+  return { onde: onde.join(' e '), precisa: Math.max(0, Math.ceil((D * pesos - tem) / falta * 100 - 1e-6) / 10) };
+}
+function tagSituacao(f, cp){
+  var an = cp && andamentoNota(cp, f);
+  if(an) return '<span class="tag t-azul">em andamento</span><br><span class="aviso">falta nota em ' + esc(an.onde) + '</span>';
   var p = f.parcial ? '*' : '';
   if(f.situacao === 'aprovado') return '<span class="tag t-ok">aprovado' + p + '</span>';
   if(f.situacao === 'aprovado na final') return '<span class="tag t-ok">aprovado na final' + p + '</span>';
@@ -5333,10 +5348,12 @@ function linhaSituacao(cp, f, paraAluno){
   if(!f.situacao) return '';
   var R = cp.regra || {direta: 7, final: 5}, pf = f.pf || {nota: null};
   var t;
-  if(f.situacao === 'aprovado') t = (paraAluno ? '✓ Aprovado(a): ' : 'Aprovado: ') + 'média do semestre ' + nota10(f.final) + ' (mínimo ' + nota10(R.direta) + ' para passar direto).';
+  var an = andamentoNota(cp, f);
+  if(an) t = '<b>Semestre em andamento:</b> ainda falta nota em ' + esc(an.onde) + ', e a média acima conta 0 no que falta. ' + (an.precisa <= 10 ? 'Para passar direto (média ' + nota10(R.direta) + '), ' + (paraAluno ? 'você precisa' : 'precisa') + ' de pelo menos <b>' + nota10(an.precisa) + '</b> de 10 no que falta.' : 'Mesmo com 10 no que falta a média não chega a ' + nota10(R.direta) + ': ' + (paraAluno ? 'conte com a prova final e capriche no que falta, porque isso diminui a nota de que você vai precisar nela.' : 'vai para a prova final.'));
+  else if(f.situacao === 'aprovado') t = (paraAluno ? '✓ Aprovado(a): ' : 'Aprovado: ') + 'média do semestre ' + nota10(f.final) + ' (mínimo ' + nota10(R.direta) + ' para passar direto).';
   else if(f.situacao === 'prova final') t = 'Média do semestre ' + nota10(f.final) + ', abaixo de ' + nota10(R.direta) + ': ' + (paraAluno ? 'você faz' : 'faz') + ' a <b>prova final</b> e precisa de pelo menos <b>' + nota10(f.precisaNaFinal) + '</b> nela para passar (média final = (semestre + final) ÷ 2 ≥ ' + nota10(R.final) + ').' + (pf.situacao ? ' Prova final: ' + esc(pf.situacao) + '.' : '');
   else t = 'Média final = (' + nota10(f.final) + ' + ' + nota10(pf.nota) + ') ÷ 2 = <b>' + nota10(f.mediaFinal) + '</b>: ' + (f.situacao === 'reprovado' ? 'reprovado (precisava de ' + nota10(R.final) + ').' : 'aprovado na prova final.');
-  return '<div class="calc" style="margin-top:6px">' + t + (f.parcial ? ' <span class="aviso">(parcial: ainda falta alguma nota ou há nota provisória)</span>' : '') + '</div>';
+  return '<div class="calc" style="margin-top:6px">' + t + (f.parcial && !an ? ' <span class="aviso">(parcial: ainda falta alguma nota ou há nota provisória)</span>' : '') + '</div>';
 }
 function formulaFinal(cp, f){
   var iguais = pesosIguais(cp.etapas);
