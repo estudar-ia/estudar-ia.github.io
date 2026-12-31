@@ -429,7 +429,7 @@ function abrirAba(a){
   if(a === 'notas') abrirNotas();
   if(a === 'hist') abrirHistorico();
   if(a === 'insc') carregarInscricoes();
-  if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); carregarSombraAdmin(); carregarGestaoCfg(); }
+  if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); carregarSombraAdmin(); carregarGestaoCfg(); carregarArqExt(); }
   if(a === 'chat') abrirChat($('pChat'));
   if(a === 'trilha') abrirTrilhaAba();
   if(a === 'agenda') abrirAgendaAba();
@@ -3937,6 +3937,52 @@ function abrirGestaoCfg(){
   s.onload = function(){ delete corpo.dataset.carregando; abrirGestaoCfg(); };
   s.onerror = function(){ delete corpo.dataset.carregando; s.remove(); corpo.innerHTML = '<div class="erro">Não consegui abrir a gestão agora. Confira a internet e abra de novo.</div>'; };
   document.head.appendChild(s);
+}
+// ---- Configurações: arquivos para imprimir (31/12/2026) ---- pasta do Miguel e da Diana: abre sem entrar no Google; o servidor confere de novo
+function carregarArqExt(){
+  var cx = $('cfgArqExt'); if(!cx) return;
+  var pode = !!(sessao && (sessao.admin || sessao.arqExt)); cx.classList.toggle('oculto', !pode); if(!pode || cx.dataset.ligada) return; cx.dataset.ligada = '1';
+  cx.querySelector('h2').addEventListener('click', function(){ setTimeout(function(){ if(cx.classList.contains('aberta')) listarArqExt(''); }, 0); });
+  setTimeout(function(){ if(cx.classList.contains('aberta')) listarArqExt(''); }, 60);
+}
+function listarArqExt(pasta){
+  var c = $('cfgArqExtCorpo'); c.innerHTML = '<p class="aviso">Carregando os arquivos…</p>';
+  api('arqExtListar', {pasta: pasta}).then(function(r){
+    var h = '';
+    if(!pasta){
+      h += '<p style="margin-top:0">Toque no arquivo para abrir: PDF e imagem abrem em outra aba, prontos para imprimir; os outros baixam. Não precisa entrar no Google. Os mais novos vêm primeiro.</p>' +
+        '<details style="margin:0 0 12px"><summary class="link">📤 Enviar arquivos sem fazer login</summary><p style="margin:8px 0">Este link é só seu. Guarde nos favoritos do celular e do computador: quem abre consegue <b>mandar</b> arquivos para esta pasta, mas não vê o que há nela. Não divulgue.</p>' +
+        '<div class="botoes" style="margin-top:0"><button type="button" id="arqExtIr">Abrir a página de envio</button><button type="button" class="secundario" id="arqExtCopiar">Copiar o link</button><button type="button" class="secundario" id="arqExtTrocar">Trocar o link</button></div><p class="aviso" id="arqExtMsg" role="status"></p></details>';
+    } else h += '<p style="margin-top:0"><button type="button" class="secundario" id="arqExtVoltar">← Voltar</button> <b>📁 ' + esc(r.nome) + '</b></p>';
+    h += r.pastas.map(function(p){ return '<button type="button" class="arqExtItem" data-arqpasta="' + esc(p.id) + '">📁 ' + esc(p.nome) + '</button>'; }).join('') +
+      r.arquivos.map(function(a){ return '<button type="button" class="arqExtItem" data-arqid="' + esc(a.id) + '">📄 ' + esc(a.nome) + '<span class="aviso"> · ' + new Date(a.em).toLocaleDateString('pt-BR') + '</span></button>'; }).join('');
+    if(!r.pastas.length && !r.arquivos.length) h += '<p class="aviso">Nenhum arquivo aqui.</p>';
+    c.innerHTML = h + '<p class="aviso" id="arqExtAviso" role="status"></p>';
+    Array.prototype.forEach.call(c.querySelectorAll('[data-arqpasta]'), function(b){ b.onclick = function(){ listarArqExt(b.dataset.arqpasta); }; });
+    Array.prototype.forEach.call(c.querySelectorAll('[data-arqid]'), function(b){ b.onclick = function(){ abrirArqExt(b); }; });
+    if($('arqExtVoltar')) $('arqExtVoltar').onclick = function(){ listarArqExt(''); };
+    if(pasta) return;
+    var link = function(k){ return new URL('enviar-arquivo.html#' + k, location.href).href; }, chave = r.link, diz = function(t){ $('arqExtMsg').textContent = t; };
+    $('arqExtIr').onclick = function(){ window.open(link(chave), '_blank', 'noopener'); };
+    $('arqExtCopiar').onclick = function(){ navigator.clipboard.writeText(link(chave)).then(function(){ diz('Link copiado.'); }, function(){ diz('Não consegui copiar. Abra a página de envio e copie o endereço.'); }); };
+    $('arqExtTrocar').onclick = function(){
+      var b = $('arqExtTrocar'); if(b.dataset.certo !== '1'){ b.dataset.certo = '1'; diz('O link atual deixa de funcionar. Toque de novo para trocar.'); return; }
+      b.disabled = true; api('arqExtTrocarLink').then(function(x){ chave = x.link; diz('Link trocado. Guarde o novo nos favoritos.'); }).catch(function(e){ diz(e.message); }).then(function(){ b.disabled = false; b.dataset.certo = ''; });
+    };
+  }).catch(function(e){ c.innerHTML = '<div class="erro">' + esc(e.message) + '</div><button type="button" class="secundario" id="arqExtDeNovo">Tentar de novo</button>'; $('arqExtDeNovo').onclick = function(){ listarArqExt(pasta); }; });
+}
+function abrirArqExt(b){
+  // a aba nasce no toque (depois da resposta o navegador bloquearia); só PDF e imagem abrem, o resto baixa
+  var nome = b.firstChild.textContent, naAba = /\.(pdf|png|jpe?g)$/i.test(nome), aba = naAba ? window.open('', '_blank') : null, av = $('arqExtAviso');
+  if(aba) aba.document.write('<p style="font-family:Arial;padding:20px">Abrindo o arquivo…</p>');
+  b.disabled = true; av.textContent = 'Abrindo ' + nome.replace('📄 ', '') + '…';
+  api('arqExtAbrir', {id: b.dataset.arqid}).then(function(x){
+    var bin = atob(x.dados), v = new Uint8Array(bin.length); for(var i = 0; i < bin.length; i++) v[i] = bin.charCodeAt(i);
+    var abre = /^(application\/pdf|image\/(png|jpeg))$/.test(x.mime), u = URL.createObjectURL(new Blob([v], {type: abre ? x.mime : 'application/octet-stream'}));
+    if(abre && aba && !aba.closed) aba.location.href = u;
+    else { if(aba) aba.close(); var a = document.createElement('a'); a.href = u; a.download = x.nome; document.body.appendChild(a); a.click(); a.remove(); }
+    setTimeout(function(){ URL.revokeObjectURL(u); }, 600000); av.textContent = abre && aba ? '' : 'Baixado: ' + x.nome;
+  }).catch(function(e){ if(aba) aba.close(); av.textContent = e.message; }).then(function(){ b.disabled = false; });
 }
 // ---- Configurações: caixas recolhidas ----
 function recolherCaixasCfg(){

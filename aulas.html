@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Aula por IA">
 <script src="dnp.js?v=8" defer></script>
 <script>/* telas do professor: arquivo à parte, só para professor. Mudou o aulas-prof.js? O robô troca o ?v= sozinho ao publicar */
-window.AULAS_PROF_JS = 'aulas-prof.js?v=7f402bb0';
+window.AULAS_PROF_JS = 'aulas-prof.js?v=f92f9593';
 try{ if(/"professor":(true|\{)/.test(localStorage.getItem('ip_sessao') || sessionStorage.getItem('ip_sessao') || '')){ var lkP = document.createElement('link'); lkP.rel = 'preload'; lkP.as = 'script'; lkP.href = window.AULAS_PROF_JS; document.head.appendChild(lkP); } }catch(e){}
 </script>
 <script>/* QR Code da sala: guarda o código para a conta nova entrar sem esperar a autorização */
@@ -554,6 +554,8 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
         #cfgCadastros td.cadAcoes button { display: block; width: 100%; margin: 2px 0; white-space: nowrap; }
         #pCfg .caixa.novidade > h2.cabRec { color: #c62828; }
         #pCfg .caixa.novidade > h2.cabRec::after { content: '  ● novo'; font-size: 12px; font-weight: bold; color: #c62828; }
+        .arqExtItem { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 11px 12px; background: #fff; color: #1d4f9f; border: 1px solid #cfd9e6; border-radius: 8px; font-size: 14.5px; overflow-wrap: anywhere; }
+        .arqExtItem:hover, .arqExtItem:focus { background: #f1f6fd; }
         .aba.temNovidade::after { content: ' ●'; color: #c62828; }
         #pCfg h3.cfgGrupo { margin: 26px 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--cinza, #6b7280); }
         #pCfg h3.cfgGrupo:first-of-type { margin-top: 4px; }
@@ -595,6 +597,7 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
           </div>
         </div>
       </div>
+      <div class="caixa oculto" id="cfgArqExt"><h2>🖨️ Arquivos para imprimir</h2><div id="cfgArqExtCorpo"></div></div>
       <div class="caixa" id="cfgAudios"></div>
       <h3 class="cfgGrupo oculto" id="cfgGrupoAdm">🛡 Administração (só você vê)</h3>
       <div class="caixa oculto" id="cfgCadastros"></div>
