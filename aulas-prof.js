@@ -3958,7 +3958,7 @@ function listarArqExt(pasta, recado){
     if(r.criar) return criarArqExt(r);
     var h = pasta ? '<p style="margin-top:0"><button type="button" class="secundario" id="arqExtVoltar">← Voltar</button> <b>📁 ' + esc(r.nome) + '</b></p>'
       : '<p style="margin-top:0">Só você vê estes arquivos. Toque para abrir: PDF e imagem abrem em outra aba, prontos para imprimir; os outros baixam. Não precisa entrar no Google.</p>';
-    h += '<div class="botoes" style="margin-top:0"><button type="button" id="arqExtEnviar">📤 Enviar arquivos</button><input type="file" id="arqExtArq" class="oculto" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.jpg,.jpeg,.png"></div>' +
+    h += '<div class="botoes" style="margin-top:0"><button type="button" id="arqExtEnviar">📤 Enviar arquivos</button><input type="file" id="arqExtArq" class="oculto" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.jpg,.jpeg,.png">' + (/^https:\/\/drive\.google\.com\//.test(r.url || '') ? '<a class="link" id="arqExtDrive" target="_blank" rel="noopener" style="align-self:center" href="' + esc(r.url) + '">📂 Abrir no Google Drive</a>' : '') + '</div>' +
       '<div class="aviso" id="arqExtAviso" role="status" style="white-space:pre-line;margin:8px 0">' + esc(recado || '') + '</div>';
     h += r.pastas.map(function(p){ return '<button type="button" class="arqExtItem" data-arqpasta="' + esc(p.id) + '">📁 ' + esc(p.nome) + '</button>'; }).join('') +
       r.arquivos.map(function(a){ return '<div class="arqExtLinha"><button type="button" class="arqExtItem" data-arqid="' + esc(a.id) + '">📄 ' + esc(a.nome) + '<span class="aviso"> · ' + new Date(a.em).toLocaleDateString('pt-BR') + '</span></button>' +
