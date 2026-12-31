@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Material didático — Engenharia de Alimentos</title>
+<script src="rede.js?v=1" defer></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a;background:#f4f6f9;line-height:1.45}
+header{background:#2c69c8;color:#fff;padding:18px 16px}header a{color:#fff}main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.15rem;color:#1d4f9f;margin:22px 0 6px}h3{font-size:1rem;margin:10px 0 6px}
+.mdPasta{display:block;background:#fff;border:1px solid #cfd9e6;border-radius:10px;padding:13px 14px;margin:8px 0;color:#1d4f9f;text-decoration:none}.mdPasta:hover,.mdPasta:focus{border-color:#1d4f9f}
+.mdBotao{display:inline-block;background:#1d4f9f;color:#fff;border:0;border-radius:10px;padding:13px 18px;font-size:1rem;text-decoration:none;cursor:pointer}
+</style>
+</head>
+<body>
+<header><h1>Material didático</h1><a href="https://estudar-ia.github.io/site-engalimentos/">← Site da Engenharia de Alimentos</a></header>
+<main id="mdCorpo" aria-live="polite"><p>Carregando…</p></main>
+<script>
+var MD_SERVIDOR = 'https://script.google.com/macros/s/AKfycbyK-YXssnq1iBhqVAPMl4BlccH7eI1-0U9EqqOKV7vgK0qJSe9rgo51XZKxK45V2gOj/exec';
+(function () {
+  var c = document.getElementById('mdCorpo'), t = '';
+  try { t = localStorage.getItem('ip_token') || sessionStorage.getItem('ip_token') || ''; } catch (e) { t = ''; }
+  function cria(tag, texto, pai) { var e = document.createElement(tag); e.textContent = texto; (pai || c).appendChild(e); return e; }
+  function entrar() { c.textContent = ''; cria('p', 'Esta página é só para alunos e professores. Entre com a sua conta do Aula por IA para abrir o material.'); var a = cria('a', 'Entrar no Aula por IA'); a.className = 'mdBotao'; a.href = 'index.html?voltar=material'; }
+  function carregar() {
+    fetch(MD_SERVIDOR, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'materialDidatico', dados: { token: t } }) }).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) { if (r.erro === 'SESSAO') return entrar(); throw new Error(r.erro === 'OCUPADO' ? 'O servidor está ocupado. Tente de novo em instantes.' : r.erro); }
+      c.textContent = ''; cria('p', 'Material para uso dos alunos. Não divulgue em outros lugares.'); var antes = '';
+      r.resultado.grupos.forEach(function (g) {
+        if (g.curso !== antes) { cria('h2', g.curso); antes = g.curso; }
+        cria('h3', g.professor);
+        g.pastas.forEach(function (p) { var a = cria('a', '📁 ' + p.nome); a.className = 'mdPasta'; a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; });
+      });
+    }).catch(function (e) { c.textContent = ''; cria('p', 'Não consegui abrir agora: ' + e.message); var b = cria('button', 'Tentar de novo'); b.type = 'button'; b.className = 'mdBotao'; b.onclick = function () { c.textContent = 'Carregando…'; carregar(); }; });
+  }
+  if (t) carregar(); else entrar();
+})();
+</script>
+</body>
+</html>
