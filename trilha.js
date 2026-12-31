@@ -222,7 +222,7 @@ function inicio(){
 }
 
 /* ===================== LISTA, CRIAÇÃO E ESTATÍSTICA ===================== */
-function nomeDisc(id){ var d = L.disciplinas.filter(function(x){ return x.id === id; })[0]; return d ? d.nome : '—'; }
+function nomeDisc(id){ var d = L.disciplinas.filter(function(x){ return x.id === id; })[0]; return d ? d.nome : (L.nomes && L.nomes[id]) || '—'; }
 var ABRIR_ID = '', ABRIR_QUEST = false;   // vindo do plano: abre esta aula (e, se pedido, já nas questões)
 var MODO = 'prof';   // 'prof': monta e gerencia as trilhas; 'aluno': só assiste e interage
 function desenharLista(){
