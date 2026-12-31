@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Aula por IA">
 <script src="dnp.js?v=8" defer></script>
 <script>/* telas do professor: arquivo à parte, só para professor. Mudou o aulas-prof.js? O robô troca o ?v= sozinho ao publicar */
-window.AULAS_PROF_JS = 'aulas-prof.js?v=3d900a00';
+window.AULAS_PROF_JS = 'aulas-prof.js?v=aab534ff';
 try{ if(/"professor":(true|\{)/.test(localStorage.getItem('ip_sessao') || sessionStorage.getItem('ip_sessao') || '')){ var lkP = document.createElement('link'); lkP.rel = 'preload'; lkP.as = 'script'; lkP.href = window.AULAS_PROF_JS; document.head.appendChild(lkP); } }catch(e){}
 </script>
 <script>/* QR Code da sala: guarda o código para a conta nova entrar sem esperar a autorização */
@@ -499,7 +499,7 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
       <button type="button" class="aba abaChat" data-aba="chat" aria-pressed="false" style="display:none">🤖 Chat com IA</button><!-- substituído pelo 💡 Posso ajudar? (ajudar.js), 05/12/2026 -->
     </div>
     <div id="discBarra" class="caixa oculto"></div>
-    <div id="avisoChave" class="convite oculto">Cadastre sua chave do Gemini em <b>Configurações</b>. Sem ela, gravação, questões e apostila ficam bloqueadas.</div>
+    <div id="avisoChave" class="convite oculto">Cadastre sua chave do Gemini em <b>Configurações</b>. Sem ela, gravação, questões e apostila ficam bloqueadas. <button type="button" class="link" id="avisoChaveIr">Cadastrar agora</button></div>
 
     <div id="pAula">
       <div id="aulaTopo"></div>
@@ -566,22 +566,21 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
 
       <h3 class="cfgGrupo">👤 Você</h3>
       <div class="caixa" id="cfgConta">
-        <h2>👤 Minha conta</h2>
-        <p style="margin-top:0">Nome, e-mail, senha, chave do Gemini da conta e "manter conectado".</p>
-        <div class="botoes" style="margin-top:0"><a class="link" href="index.html?conta=1">Abrir minha conta</a></div>
+        <h2>👤 Minha conta e senha</h2>
+        <div id="cfgContaCorpo"><p class="carregando">Carregando…</p></div>
       </div>
-      <div class="caixa">
-        <h2>Chave do Gemini</h2>
-        <p>Todas as tarefas de IA das suas matérias usam só as suas chaves. Elas ficam guardadas no servidor; aqui aparece só o final de cada uma.</p>
+      <div class="caixa" id="cfgChave">
+        <h2>🔑 Chave do Gemini</h2>
+        <p style="margin-top:0">Todas as tarefas de IA das suas matérias usam só as suas chaves. Elas ficam guardadas no servidor; aqui aparece só o final de cada uma.</p>
         <div id="listaChaves"></div>
+        <div id="cfgChaveGuia"></div>
         <label class="rot" for="novaChave" style="margin-top:14px">Acrescentar chave</label>
-        <input type="password" id="novaChave" placeholder="Cole a chave aqui (começa com AIza ou AQ.)" autocomplete="off">
+        <input type="password" id="novaChave" placeholder="Cole a chave aqui (começa com AQ. ou AIza)" autocomplete="off">
         <div class="botoes">
-          <button type="button" id="btGuardarChave">Guardar chave</button>
+          <button type="button" id="btGuardarChave">Conferir e guardar</button>
           <button type="button" class="secundario" id="btTestar">Testar chaves</button>
         </div>
         <div id="msgChave"></div>
-        <p class="aviso" style="margin-top:12px">A chave é gratuita e sai em aistudio.google.com, em "Get API key". Com mais de uma chave, quando a cota de uma acaba o sistema passa para a próxima.</p>
       </div>
       <div class="caixa" id="cxClaude" hidden></div>
       <h3 class="cfgGrupo">🏫 Sala de aula</h3>
@@ -3169,7 +3168,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="figuras.js?v=2"></script>
 <script src="tela-guardada.js?v=1"></script>
 <script src="cabecalho.js?v=15"></script>
-<script src="ajuda.js?v=11"></script>
+<script src="ajuda.js?v=12"></script>
 <script src="avisos.js?v=13"></script>
 <script src="fazer-turmas.js?v=3"></script>
 <script src="ajudar.js?v=21"></script>

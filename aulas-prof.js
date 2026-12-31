@@ -430,7 +430,7 @@ function abrirAba(a){
   if(a === 'notas') abrirNotas();
   if(a === 'hist') abrirHistorico();
   if(a === 'insc') carregarInscricoes();
-  if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); carregarSombraAdmin(); carregarGestaoCfg(); carregarArqExt(); }
+  if(a === 'cfg'){ carregarContaCfg(); carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); carregarSombraAdmin(); carregarGestaoCfg(); carregarArqExt(); }
   if(a === 'chat') abrirChat($('pChat'));
   if(a === 'trilha') abrirTrilhaAba();
   if(a === 'msgs') carregarMsgsProf();
@@ -453,8 +453,8 @@ function carregarResumo(){
     $('avisoChave').classList.toggle('oculto', r.temChave);
     var b = $('badgeInsc'); b.textContent = r.pendentes; b.classList.toggle('oculto', !r.pendentes);
     if(r.planilhaUrl){ $('linkPlanilha').href = r.planilhaUrl; $('linkPlanilha').classList.remove('oculto'); }
-    desenharDisciplinas();
-  }).catch(function(e){ $('listaDisc').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; erroGeral(e.message); });
+    desenharDisciplinas(); primeirosPassos();
+  }).catch(function(e){ soltarTutorial(); $('listaDisc').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; erroGeral(e.message); });
 }
 var DISC_GUARDADO = !!DISC;   // ao abrir a página, disciplina encerrada guardada não vale: começa numa ativa (encerradas fechadas)
 function discAtual(){
@@ -3785,8 +3785,110 @@ function campo(id, rotulo, tipo, valor, classe_, ph, dica_){
 }
 function semestreAtual(){ var d = new Date(); return d.getFullYear() + '.' + (d.getMonth() < 6 ? 1 : 2); }
 
+/* ================= MINHA CONTA E PRIMEIROS PASSOS (31/12/2026) =================
+   Senha e chave ficam dentro de Configurações (antes a senha estava em outra página). Os mesmos dois blocos formam os
+   "Primeiros passos" do professor novo: senha → chave do Gemini, e só depois começa o tutorial das abas (ajuda.js espera
+   window.INICIO_CONTA = 'ok'). Quem adia continua com o aviso amarelo da chave e com tudo em Configurações. */
+var BACKEND_LOGIN = 'https://script.google.com/macros/s/AKfycbxthqK2s3ErBbC8yhUoU9BWIwVnJvB3JBkULK6BGmiisybYnjrSQ_dRHDSEmz0gByoQeg/exec';   // o login é do Estudar com IA
+function apiConta(acao, dados){
+  return fetch(BACKEND_LOGIN, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({acao: acao, dados: Object.assign({token: token}, dados || {})})})
+    .then(function(r){ if(!r.ok) throw new Error('O servidor respondeu ' + r.status + '.'); return r.json(); })
+    .then(function(j){ if(!j.ok) throw new Error(j.erro || 'Não deu para concluir.'); return j.resultado || {}; });
+}
+function htmlSenhaConta(s){
+  return '<p style="margin-top:0">' + (s.temSenha ? 'Você entra com <b>' + esc(s.email) + '</b> e a sua senha, ou pelo botão do Google. Para trocar a senha:'
+      : '<b>Por que criar uma senha?</b> Hoje você entra pelo botão do Google. Com uma senha daqui, você entra no computador da sala com <b>' + esc(s.email) + '</b> e a senha, <b>sem abrir o seu Gmail</b> numa máquina que outras pessoas usam. O botão do Google continua funcionando.') + '</p>' +
+    '<form data-senhaconta><input type="text" value="' + esc(s.email) + '" autocomplete="username" hidden>' +
+    (s.temSenha ? '<label class="rot">Senha atual<input type="password" name="atual" autocomplete="current-password"></label>' : '') +
+    '<label class="rot" style="margin-top:8px">' + (s.temSenha ? 'Nova senha' : 'Crie a senha') + ' (mínimo 8 caracteres)<input type="password" name="nova" autocomplete="new-password"></label>' +
+    '<label class="rot" style="margin-top:8px">Repita a senha<input type="password" name="conf" autocomplete="new-password"></label>' +
+    (s.temSenha ? '' : '<p class="aviso" style="margin:6px 0 0">Não use a mesma senha do Gmail.</p>') +
+    '<div class="botoes"><button type="submit">' + (s.temSenha ? 'Trocar senha' : 'Criar senha') + '</button></div><div data-msg></div></form>';
+}
+function ligarSenhaConta(cx, pronto){
+  var f = cx.querySelector('[data-senhaconta]'), msg = f.querySelector('[data-msg]'), b = f.querySelector('[type=submit]');
+  var diz = function(t, ruim){ msg.innerHTML = '<div class="' + (ruim ? 'erro' : 'ok') + '">' + esc(t) + '</div>'; };
+  f.addEventListener('submit', function(ev){
+    ev.preventDefault(); var nova = f.elements.nova.value;
+    if(nova.length < 8) return diz('A senha precisa ter pelo menos 8 caracteres.', true);
+    if(nova !== f.elements.conf.value) return diz('As duas senhas não são iguais.', true);
+    b.disabled = true; msg.innerHTML = '<p class="carregando">Salvando…</p>';
+    apiConta('definirSenha', {senhaAtual: f.elements.atual ? f.elements.atual.value : '', senhaNova: nova}).then(function(){ b.disabled = false; pronto(); })
+      .catch(function(e){ b.disabled = false; diz(e.message, true); });
+  });
+}
+function htmlGuiaChave(tem){
+  var a = '<a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">';
+  var passos = '<ol style="margin:6px 0 8px 20px;padding:0;line-height:1.55"><li>Abra a ' + a + '<b>página de chaves do Google ↗</b></a> e entre com a sua conta Google.</li>' +
+    '<li>Na primeira vez, aceite os termos: o Google costuma criar um projeto e uma chave sozinho. Se não aparecer nenhuma, toque em <b>Criar chave de API</b> (Create API key).</li>' +
+    '<li>Copie a chave inteira e cole aqui embaixo.</li></ol>' +
+    '<p class="aviso" style="margin:0 0 8px"><b>É de graça: não cadastre cartão de crédito.</b> Se o Google oferecer "Configurar faturamento" (Set up billing), não aceite. Sem faturamento não existe cobrança: quando o limite do dia acaba, a IA só espera o dia seguinte.</p>';
+  return (tem ? '<details style="margin-top:10px"><summary>Como criar uma chave</summary>' + passos + '</details>'
+      : '<p style="margin:0"><b>Por que a chave?</b> É ela que liga a inteligência artificial do Google às suas aulas: transcrever, criar questões, corrigir e escrever a apostila. Cada professor usa a sua, e a cota de um não atrapalha a do outro.</p>' + passos) +
+    '<details style="margin-top:6px"><summary>Quer ter mais de uma chave? (opcional)</summary><p style="margin:6px 0">O limite gratuito é <b>por projeto, não por chave</b>: outra chave no mesmo projeto não acrescenta nada. Na ' + a + 'página de chaves</a>, toque em <b>Criar chave de API</b> e, na escolha do projeto, crie um <b>projeto novo</b> (ex.: "aulas 2"), também sem faturamento. Copie a chave e guarde aqui. Cabem até 5; quando a cota de uma acaba, a plataforma passa para a próxima.</p></details>';
+}
+function abrirCaixaCfg(id){
+  var cx = $(id); if(!cx) return;
+  try { var a = JSON.parse(localStorage.getItem('cfgAbertas') || '{}'); a[id] = true; localStorage.setItem('cfgAbertas', JSON.stringify(a)); } catch(e){}   // a página ainda pode redesenhar as caixas
+  cx.classList.remove('recolhida'); cx.classList.add('aberta'); cx.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function carregarContaCfg(feito){
+  var el = $('cfgContaCorpo');
+  apiConta('sessao').then(function(s){
+    if(!s.logado) throw new Error('Sua sessão expirou. Entre de novo.');
+    el.innerHTML = '<p style="margin-top:0"><b>' + esc(s.nome) + '</b><br><span class="aviso">' + esc(s.email) + '</span></p>' + (feito ? '<div class="ok">✓ ' + esc(feito) + '</div>' : '') +
+      (s.temSenha ? '<details><summary>Trocar a senha</summary>' + htmlSenhaConta(s) + '</details>' : htmlSenhaConta(s)) +
+      '<p class="aviso" style="margin:12px 0 0"><a class="link" href="index.html?conta=1">Apagar a conta</a></p>';
+    ligarSenhaConta(el, function(){
+      carregarContaCfg(s.temSenha ? 'Senha trocada.' : 'Senha criada. Agora você também entra com e-mail e senha.');
+      if(resumo && !resumo.temChave) setTimeout(function(){ abrirCaixaCfg('cfgChave'); }, 1200);   // próximo passo natural
+    });
+  }).catch(function(e){ el.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+}
+$('avisoChaveIr').addEventListener('click', function(){ abrirAba('cfg'); abrirCaixaCfg('cfgChave'); });
+
+var INICIO_VISTO = false;
+function soltarTutorial(){ window.INICIO_CONTA = 'ok'; }
+function primeirosPassos(){
+  if(INICIO_VISTO) return; INICIO_VISTO = true;
+  var marca = 'inicio_conta:' + String(sessao && sessao.email || ''), guardado = ''; try{ guardado = localStorage.getItem(marca); }catch(e){}
+  if(guardado){ soltarTutorial(); return; }
+  var nuncaMais = function(){ try{ localStorage.setItem(marca, '1'); }catch(e){} soltarTutorial(); };
+  Promise.all([api('ajudaLer'), apiConta('sessao')]).then(function(r){
+    var m = r[0] || {}, s = r[1], l = [];
+    if(!s.logado || G.fase === 'gravando') return soltarTutorial();
+    if(!s.temSenha) l.push('senha'); if(!resumo.temChave) l.push('chave');
+    // já passou por aqui, não falta nada, ou é professor antigo que já usa a plataforma: não interrompe
+    if((m.inicioConta && m.inicioConta.visto) || !l.length || (resumo.temChave && m.aulasProf && m.aulasProf.visto)) return nuncaMais();
+    janelaInicio(l, s, function(){ nuncaMais(); api('ajudaMarcar', {chave: 'inicioConta', visto: true}).catch(function(){}); });
+  }).catch(soltarTutorial);
+}
+function janelaInicio(l, s, fim){
+  var f = document.createElement('div'); f.id = 'inicioConta'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', 'Primeiros passos');
+  f.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,20,45,.62);overflow:auto;padding:16px 10px';
+  document.body.appendChild(f);
+  var i = 0, passa = function(){ i++; if(i < l.length) mostra(); else { f.remove(); fim(); } };
+  var mostra = function(){
+    var senha = l[i] === 'senha', ultimo = i === l.length - 1;
+    f.innerHTML = '<div class="caixa" style="max-width:560px;margin:0 auto"><p class="aviso" style="margin:0">Primeiros passos · ' + (i + 1) + ' de ' + l.length + '</p><h2>' + (senha ? '👤 Crie a sua senha' : '🔑 Ligue a inteligência artificial') + '</h2>' +
+      (senha ? htmlSenhaConta(s) : htmlGuiaChave(false) + '<label class="rot" style="margin-top:12px">Cole a chave<input type="password" data-ichave autocomplete="off" placeholder="começa com AQ. ou AIza"></label><div class="botoes"><button type="button" data-iguarda>Conferir e guardar</button></div><div data-imsg></div>') +
+      '<p style="margin:12px 0 0"><button type="button" class="link" data-idepois>' + (ultimo ? 'Fazer depois' : 'Fazer depois e ir para o próximo') + '</button></p><p class="aviso" style="margin:4px 0 0">Fica tudo em ⚙️ Configurações, para quando você quiser.</p></div>';
+    f.scrollTop = 0; f.querySelector('[data-idepois]').addEventListener('click', passa);
+    if(senha) return ligarSenhaConta(f, passa);
+    var b = f.querySelector('[data-iguarda]'), msg = f.querySelector('[data-imsg]'), inp = f.querySelector('[data-ichave]');
+    b.addEventListener('click', function(){
+      var v = inp.value.trim(); if(!v){ inp.focus(); return; }
+      b.disabled = true; msg.innerHTML = '<p class="carregando">Conferindo a chave com o Google…</p>';
+      api('guardarChave', {chave: v, testar: true}).then(function(x){ atualizarAvisoChave(x.length); passa(); if(abaAtual === 'cfg') carregarChaves(); else if(abaAtual === 'aula') abrirAba('aula'); })
+        .catch(function(e){ b.disabled = false; msg.innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+    });
+  };
+  mostra();
+}
+
 /* ================= CHAVES ================= */
 function desenharChaves(lista){
+  $('cfgChaveGuia').innerHTML = htmlGuiaChave(lista.length > 0);
   $('listaChaves').innerHTML = lista.length ? lista.map(function(c, i){
     return '<div class="linha"><span>Chave ' + (i + 1) + ' <span class="mono">' + esc(c) + '</span></span><button type="button" class="secundario mini" data-rem="' + i + '">Remover</button></div>';
   }).join('') : '<p class="aviso">Nenhuma chave guardada.</p>';
@@ -4157,10 +4259,10 @@ $('cfgSalvar').addEventListener('click', function(){
 $('btGuardarChave').addEventListener('click', function(){
   var b = this, v = $('novaChave').value.trim();
   if(!v){ $('novaChave').focus(); return; }
-  b.disabled = true; msgChave('');
-  api('guardarChave', {chave: v}).then(function(l){
+  b.disabled = true; $('msgChave').innerHTML = '<p class="carregando">Conferindo a chave com o Google…</p>';
+  api('guardarChave', {chave: v, testar: true}).then(function(l){
     b.disabled = false; $('novaChave').value = ''; desenharChaves(l); atualizarAvisoChave(l.length);
-    msgChave('Chave guardada. Use "Testar chaves" para conferir se ela funciona.');
+    msgChave('✓ Chave conferida e guardada.');
   }).catch(function(e){ b.disabled = false; msgChave(esc(e.message), true); });
 });
 $('btTestar').addEventListener('click', function(){

@@ -281,7 +281,7 @@
         { alvo: '[data-abaal="insc"]', titulo: 'Inscrever-se', texto: 'Para entrar numa matéria: escolha o professor e peça a inscrição.' },
         { alvo: '#quem .cabMais', titulo: '☰ Mais funções', texto: 'Meus certificados, Estudar com IA, horas de extensão, treino de entrevista e currículo.' }
       ] },
-      { chave: 'aulasProf', quando: function () { return g('VISAO') === 'prof' && !!acharAlvo('#tProf'); }, passos: [
+      { chave: 'aulasProf', quando: function () { return g('VISAO') === 'prof' && window.INICIO_CONTA === 'ok' && !!acharAlvo('#tProf'); }, passos: [
         { titulo: '👋 Bem-vindo ao Aula por IA', texto: 'Você grava a aula; a IA faz o resto: questões para a turma, chamada, resumo, diário, estudo dos alunos e provas. Veja as partes principais.' },
         { alvo: '[data-aba="aula"]', titulo: 'Dar aula', texto: 'Escolha a disciplina e grave. Durante a aula você libera questões rápidas para a turma responder no celular.' },
         { alvo: '[data-aba="quest"]', titulo: 'Questões', texto: 'As questões de cada aula, as respostas e as correções da IA (você pode revisar).' },
@@ -290,7 +290,7 @@
         { alvo: '[data-aba="estudo"]', titulo: 'Estudo dos alunos', texto: 'O treino dos alunos fora da aula: quem está estudando, o que a turma mais erra e o banco de questões.' },
         { alvo: '[data-aba="disc"]', titulo: 'Disciplinas', texto: 'Cadastro das suas disciplinas, assuntos, apostila e regras de nota.' },
         { alvo: '[data-aba="insc"]', titulo: 'Inscrições', texto: 'Aceite os alunos que pediram para entrar nas suas disciplinas.' },
-        { alvo: '[data-aba="cfg"]', titulo: 'Configurações', texto: 'A sua chave do Gemini, avisos no celular e as suas preferências.' },
+        { alvo: '[data-aba="cfg"]', titulo: 'Configurações', texto: 'A sua <b>senha</b>, a <b>chave do Gemini</b>, o QR code do cadastro e as suas preferências.' },
         { alvo: '#visao', titulo: 'Professor / Aluno', texto: 'Troque para <b>Aluno</b> para ver a plataforma como os seus alunos veem.' },
         { alvo: '#quem .cabMais', titulo: '☰ Mais funções', texto: 'Prova por IA, diário automático, Meus certificados, Progressão / Relatório, Currículo e Lattes.' }
       ] }

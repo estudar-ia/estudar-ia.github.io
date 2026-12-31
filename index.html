@@ -21,6 +21,7 @@ if (/[?&]embed=trilha\b/.test(location.search)) document.documentElement.classLi
   html.embutido .wrap{padding-top:0}
   /* celular: dentro da trilha não empilha moldura sobre moldura (ficava espremido) */
   @media(max-width:640px){html.embutido body{padding:0} html.embutido .caixa{border:0;box-shadow:none;border-radius:0;padding:6px 2px;margin-bottom:10px} html.embutido .convite{padding:8px 10px;margin-left:0;margin-right:0}}
+  .soConta .cabecalho .acoes,.soConta .cabecalho p{display:none}   /* Minha conta: só a conta, sem os botões da página inicial */
 </style>
 <style>
   /* ---- Vindo do Sistema de Extensão ---- */
@@ -524,7 +525,7 @@ if (/[?&]embed=trilha\b/.test(location.search)) document.documentElement.classLi
   <div class="caixa oculto" id="pConta">
     <div class="topo" style="justify-content:space-between;margin-bottom:6px">
       <h2 style="margin:0">Minha conta</h2>
-      <button class="link" onclick="abrirArea()">&#8592; Meu mapa do curso</button>
+      <span><a class="link" href="aulas.html">&#8592; Aula por IA</a> · <button class="link" onclick="abrirArea()">Meu mapa do curso</button></span>
     </div>
     <p class="aviso" style="margin:0 0 14px">A mesma conta vale para o Estudar com IA, o Aula por IA e o Prova por IA.</p>
     <div id="contaDados" style="font-size:15px;line-height:1.6;margin-bottom:16px"></div>
@@ -549,7 +550,7 @@ if (/[?&]embed=trilha\b/.test(location.search)) document.documentElement.classLi
       <p style="font-size:14px;margin:0 0 10px">Com a sua própria chave (gratuita, criada no <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>), as suas avaliações usam a sua cota e não ficam presas quando a cota da plataforma acaba. Se a sua chave falhar, a plataforma usa a dela.</p>
       <p id="chaveAtual" class="aviso" style="margin:0 0 8px"></p>
       <label for="chaveNova">Colar a chave</label>
-      <input type="password" id="chaveNova" autocomplete="off" placeholder="AIza…">
+      <input type="password" id="chaveNova" autocomplete="off" placeholder="começa com AQ. ou AIza">
       <div class="botoes">
         <button id="btSalvarChave" onclick="salvarChaveAluno(false)">Salvar chave</button>
         <button class="secundario oculto" id="btTirarChave" onclick="salvarChaveAluno(true)">Remover minha chave</button>
@@ -840,6 +841,7 @@ var voltarParaAulas = !!destinoVolta;
 // index.html?conta=1 (link "minha conta" do Aula por IA e do Prova por IA): abre direto a página da conta
 var querConta = /[?&]conta=1\b/.test(location.search);
 if((voltarParaAulas || querConta) && !sessao.token) setTimeout(abrirArea, 0);
+if(querConta && sessao.token) setTimeout(abrirConta, 0);   // já mostra a conta, sem passar pela página inicial
 // modo embutido (Aula em trilha): abre direto o assunto do bloco e avisa a página de fora o tamanho
 var embutido = document.documentElement.classList.contains('embutido');
 var subEmbutido = (location.search.match(/[?&]sub=([\w-]+)/) || [])[1] || '';
@@ -931,7 +933,7 @@ if(sessao.token){
       document.getElementById('btAreaTexto').textContent = 'Estudar com IA';
       document.getElementById('btProf').classList.toggle('oculto', !r.professor);
       document.getElementById('btConta').classList.remove('oculto');
-      if(querConta){ querConta = false; abrirConta(); }
+      querConta = false;
       if(colega) comecarColega();
       // (se o aluno já começou a falar, não tira ele da gravação)
       if(embutido && subEmbutido && (!nomeEmbutido || telaAtual === 'pSubtopico')) abrirSubtopico(subEmbutido);
@@ -1180,7 +1182,7 @@ function abrirConta(){
   el.innerHTML = '<span class="aviso">Carregando…</span>';
   var manter = false; try{ manter = !!localStorage.getItem('ip_token'); }catch(e){}
   api('sessao', {token: sessao.token}).then(function(r){
-    if(!r.logado){ sairConta(); return; }
+    if(!r.logado){ if(sessao.token) sairConta(); abrirArea(); return; }
     el.innerHTML = '<b>' + esc(r.nome || '') + '</b><br>' + esc(r.email || '') +
       '<br><span class="aviso">' + (r.professor ? 'Conta de professor' : 'Conta de aluno') +
       (r.instituicao ? ' · ' + esc(r.instituicao) : '') + '</span>' +
@@ -1800,6 +1802,7 @@ function mostrar(id, manterPosicao){
   // Só rola quando a tela realmente muda; o filtro de nível pede para manter.
   if(!manterPosicao && id !== telaAtual) window.scrollTo({top:0, behavior:'smooth'});
   telaAtual = id;
+  document.documentElement.classList.toggle('soConta', id === 'pConta');
   if(id === 'pFinal') largarFala(); else if(id === 'pParcial') guardarFala(); else if(['pInicio', 'pCurriculo', 'pSubtopico', 'pFala'].indexOf(id) !== -1) oferecerFala(id);
 }
 
@@ -2158,6 +2161,6 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 </script>
 <script src="avisos.js?v=13"></script>
 <script src="chat.js?v=9"></script>
-<script src="ajuda.js?v=11"></script>
+<script src="ajuda.js?v=12"></script>
 </body>
 </html>
