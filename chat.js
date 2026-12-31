@@ -310,6 +310,8 @@
         (pg.aula || pg.questao ? '<button type="button" class="tt-bt" data-ttdiz="Tenho uma dúvida sobre o que estou vendo agora.">❓ Dúvida sobre esta tela</button>' : '') +
         '<button type="button" class="tt-bt" data-ttdiz="Quero treinar uma questão.">📝 Treinar uma questão</button><button type="button" class="tt-bt" data-ttdiz="Quero explicar um assunto com as minhas palavras.">🗣 Explicar com minhas palavras</button></div></div>';
     }
+    var pu = S.msgs.filter(function (m) { return m.papel === 'aluno'; }).pop();
+    if (pu && !S.enviando && window.ApagarConta) h += window.ApagarConta.cartao(pu.texto);   // o botão só existe aqui, quando ele pede
     if (S.enviando) h += '<div class="tt-digitando">o tutor está escrevendo…</div>';
     l.innerHTML = h;
     desenharNotas();

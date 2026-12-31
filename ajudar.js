@@ -152,7 +152,7 @@
         '<div class="aj-msg aj-ia">' + md(m.resposta) + '<div class="aj-em">' + esc(m.em || '') +
         (m.id ? ' <button type="button" class="aj-voto' + (m.voto === 'up' ? ' aj-on' : '') + '" data-ajvoto="up" data-id="' + esc(m.id) + '" title="ajudou">👍</button><button type="button" class="aj-voto' + (m.voto === 'down' ? ' aj-on' : '') + '" data-ajvoto="down" data-id="' + esc(m.id) + '" title="errada ou não ajudou">👎</button>' : '') +
         (S.admin && m.id && !m.projeto ? ' <button type="button" class="aj-lk" data-ajlevar="' + esc(m.id) + '">🛠 levar ao Claude</button>' : '') + '</div></div>' +
-        (S.admin && m.projeto ? '<div class="aj-bts" style="margin-top:0"><button type="button" class="aj-b1" data-ajlevar="' + esc(m.id) + '">🛠 Criar com o Claude</button><button type="button" class="aj-b2" data-ajguardar="' + esc(m.id) + '">💾 Guardar a ideia</button></div>' : '') + htmlLembChat(m);
+        (S.admin && m.projeto ? '<div class="aj-bts" style="margin-top:0"><button type="button" class="aj-b1" data-ajlevar="' + esc(m.id) + '">🛠 Criar com o Claude</button><button type="button" class="aj-b2" data-ajguardar="' + esc(m.id) + '">💾 Guardar a ideia</button></div>' : '') + htmlLembChat(m) + (m === S.conv[S.conv.length - 1] && window.ApagarConta ? window.ApagarConta.cartao(m.pergunta) : '');
     });
     if (S.enviando) h += '<div class="aj-msg aj-eu">' + md(S.enviando) + '</div><p class="aj-pensando">Procurando a resposta… (pode levar uns 20 segundos)</p>';
     l.innerHTML = h;

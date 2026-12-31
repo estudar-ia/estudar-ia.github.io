@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Aula por IA">
 <script src="dnp.js?v=8" defer></script>
 <script>/* telas do professor: arquivo à parte, só para professor. Mudou o aulas-prof.js? O robô troca o ?v= sozinho ao publicar */
-window.AULAS_PROF_JS = 'aulas-prof.js?v=aab534ff';
+window.AULAS_PROF_JS = 'aulas-prof.js?v=f5f58518';
 try{ if(/"professor":(true|\{)/.test(localStorage.getItem('ip_sessao') || sessionStorage.getItem('ip_sessao') || '')){ var lkP = document.createElement('link'); lkP.rel = 'preload'; lkP.as = 'script'; lkP.href = window.AULAS_PROF_JS; document.head.appendChild(lkP); } }catch(e){}
 </script>
 <script>/* QR Code da sala: guarda o código para a conta nova entrar sem esperar a autorização */
@@ -616,6 +616,7 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
         <p style="margin-top:0">A cota grátis do Gemini é <b>por projeto</b> e <b>zera todo dia entre 4h e 5h</b> (horário de Brasília). A gravação, as questões e as correções dependem dela; por isso as tarefas automáticas mais pesadas vêm <b>desligadas</b>. Ligue só o que for usar.</p>
         <h4>Chamadas de hoje por modelo</h4>
         <div id="cfgUsoTabela"></div>
+        <div id="cfgModelosIA"></div>
         <p class="usoIA" id="cfgUso" style="font-family:var(--mono,Consolas,monospace);font-size:12px;color:var(--cinza)"></p>
         <div id="cfgRegTrans"></div>
         <h4>Tarefas automáticas</h4>
@@ -3171,7 +3172,8 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="ajuda.js?v=12"></script>
 <script src="avisos.js?v=13"></script>
 <script src="fazer-turmas.js?v=3"></script>
-<script src="ajudar.js?v=21"></script>
-<script src="chat.js?v=9"></script>
+<script src="apagar-conta.js?v=1"></script>
+<script src="ajudar.js?v=22"></script>
+<script src="chat.js?v=10"></script>
 </body>
 </html>

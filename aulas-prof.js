@@ -3837,8 +3837,7 @@ function carregarContaCfg(feito){
   apiConta('sessao').then(function(s){
     if(!s.logado) throw new Error('Sua sessão expirou. Entre de novo.');
     el.innerHTML = '<p style="margin-top:0"><b>' + esc(s.nome) + '</b><br><span class="aviso">' + esc(s.email) + '</span></p>' + (feito ? '<div class="ok">✓ ' + esc(feito) + '</div>' : '') +
-      (s.temSenha ? '<details><summary>Trocar a senha</summary>' + htmlSenhaConta(s) + '</details>' : htmlSenhaConta(s)) +
-      '<p class="aviso" style="margin:12px 0 0"><a class="link" href="index.html?conta=1">Apagar a conta</a></p>';
+      (s.temSenha ? '<details><summary>Trocar a senha</summary>' + htmlSenhaConta(s) + '</details>' : htmlSenhaConta(s));
     ligarSenhaConta(el, function(){
       carregarContaCfg(s.temSenha ? 'Senha trocada.' : 'Senha criada. Agora você também entra com e-mail e senha.');
       if(resumo && !resumo.temChave) setTimeout(function(){ abrirCaixaCfg('cfgChave'); }, 1200);   // próximo passo natural
@@ -4189,6 +4188,7 @@ function desenharConfigGeral(c){
   api('claudeConfig').then(desenharClaude).catch(function(){});
   api('auditorListar').then(desenharAuditor).catch(function(){});
   if($('cxAuditor') && sessao && sessao.admin) api('leiturasPainel').then(desenharLeituras).catch(function(){});
+  if(sessao && sessao.admin) lerModelosIA(false);
   $('cfgRecAuto').checked = !!c.recomendacoes_auto;
   carregarRegistroTrans();
   $('cfgApostilas').innerHTML = c.disciplinas.length ? c.disciplinas.map(function(d){
@@ -4213,6 +4213,18 @@ function detalheUso(m){
   return h;
 }
 // Tabela no formato do painel do Google (AI Studio): barra + "usado / limite" por modelo, e o total do dia
+// 31/12/2026: situação dos modelos do Gemini (só o administrador). O servidor confere todo dia de manhã, sem gastar IA.
+function lerModelosIA(agora){
+  var el = $('cfgModelosIA'); if(!el) return; if(agora) el.innerHTML = '<p class="carregando">Conferindo com o Google…</p>';
+  api('modelosIA', {agora: agora}).then(function(r){
+    var cor = {ok: '#1b7a3d', antigo: '#b07d00', data: '#b07d00', perto: '#c62828', saiu: '#c62828', sumiu: '#c62828'};
+    el.innerHTML = '<h4>Situação dos modelos no Google</h4>' + (r.erro ? '<p class="erro">A última conferência não funcionou: ' + esc(r.erro) + '</p>' : '') +
+      (r.situacao.length ? '<ul style="margin:4px 0 8px;padding-left:18px;font-size:14px">' + r.situacao.map(function(x){ return '<li style="overflow-wrap:anywhere"><b>' + esc(x.modelo) + '</b> <span class="aviso">· ' + esc(x.uso) + '</span><br><span style="color:' + (cor[x.estado] || '#444') + '">' + esc(x.texto) + '</span></li>'; }).join('') + '</ul>' : '') +
+      (r.novos.length ? '<p style="margin:4px 0;font-size:14px"><b>Modelos novos:</b> ' + r.novos.slice().reverse().map(function(n){ return esc(n.m) + (n.gratis ? ' (' + esc(n.gratis) + ')' : '') + ', visto em ' + esc(n.em.split('-').reverse().join('/')); }).join('; ') + '</p>' : '') +
+      '<p class="aviso" style="margin:4px 0 0">Conferido todo dia de manhã' + (r.em ? '; última vez em ' + esc(r.em) : '') + '. Você recebe um aviso quando algo muda; nenhum modelo é trocado sozinho. <button type="button" class="link" data-modagora>Conferir agora</button></p>';
+    el.querySelector('[data-modagora]').addEventListener('click', function(){ lerModelosIA(true); });
+  }).catch(function(e){ el.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
+}
 function desenharUsoModelos(u){
   var box = $('cfgUsoTabela'); if(!box) return;
   try { var cxU = box.closest('.caixa'), esg = (u && u.modelos || []).filter(function(m){ return m.esgotou; }).map(function(m){ return m.modelo; });

@@ -559,7 +559,6 @@ if (/[?&]embed=trilha\b/.test(location.search)) document.documentElement.classLi
     </div>
     <div class="botoes">
       <button class="secundario" onclick="sairConta()">Sair desta conta</button>
-      <button class="link" style="color:#8a1c1c" onclick="apagarConta()">Apagar minha conta e todo o histórico</button>
     </div>
   </div>
 
@@ -1259,18 +1258,6 @@ function sairConta(){
   document.getElementById('btAreaTexto').textContent = 'Estudar com IA';
   document.getElementById('btProf').classList.add('oculto'); document.getElementById('btConta').classList.add('oculto');
   mostrar('pInicio');
-}
-
-function apagarConta(){
-  if(!confirm('Isso apaga sua conta e todo o histórico de avaliações. ' +
-              'Não tem como desfazer. Continuar?')) return;
-  api('apagarConta', {token: sessao.token}).then(function(m){
-    alert(m); sessao = {token:'', nome:'', professor:false, instituicao:''};
-    apagarToken();
-    document.getElementById('btAreaTexto').textContent = 'Estudar com IA';
-    document.getElementById('btProf').classList.add('oculto'); document.getElementById('btConta').classList.add('oculto');
-    mostrar('pInicio');
-  }).catch(function(e){ alert(e.message); });
 }
 
 /* ---------- currículo ---------- */
@@ -2160,7 +2147,8 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="avisos.js?v=13"></script>
-<script src="chat.js?v=9"></script>
+<script src="apagar-conta.js?v=1"></script>
+<script src="chat.js?v=10"></script>
 <script src="ajuda.js?v=12"></script>
 </body>
 </html>
