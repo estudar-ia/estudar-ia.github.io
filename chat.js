@@ -430,7 +430,7 @@
     try { V.ctxSom = new AudioContext({ sampleRate: 24000 }); } catch (e) { V.ctxSom = new AudioContext(); }
     try { V.ctxMic = new AudioContext({ sampleRate: 16000 }); } catch (e) { V.ctxMic = new AudioContext(); }
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }).then(function (s) {
-      V.stream = s; estadoVoz('abrindo a conversa…');
+      V.stream = s; estadoVoz('abrindo a conversa… (leva uns 10 segundos)');
       return chamar('chatAlunoVozToken', { professorId: S.mat.professorId, disciplinaId: S.mat.disciplinaId, pagina: pagina() });
     }).then(function (t) {
       if (S.voz !== V) return;
