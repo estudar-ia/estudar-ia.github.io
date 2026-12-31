@@ -421,6 +421,7 @@ function abrirAba(a){
   ['aula', 'quest', 'notas', 'hist', 'estudo', 'disc', 'insc', 'cfg', 'chat', 'msgs', 'trilha', 'agenda'].forEach(function(x){
     $('p' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('oculto', x !== a);
   });
+  if(a === 'agenda') abrirAgendaAba();
   if(!resumo) return;
   desenharDiscBarra();
   if(a === 'aula' && G.fase !== 'gravando' && G.fase !== 'encerrada') abrirDarAula();
@@ -432,7 +433,6 @@ function abrirAba(a){
   if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); carregarSombraAdmin(); carregarGestaoCfg(); carregarArqExt(); }
   if(a === 'chat') abrirChat($('pChat'));
   if(a === 'trilha') abrirTrilhaAba();
-  if(a === 'agenda') abrirAgendaAba();
   if(a === 'msgs') carregarMsgsProf();
 }
 
@@ -441,7 +441,10 @@ function abrirAba(a){
 function abrirTrilhaAba(){ carregarTrilha($('pTrilha'), 'prof'); }
 // 📅 Agenda (agenda.js, carregado só quando a aba abre)
 function abrirAgendaAba(){ carregarAgendaJs($('pAgenda')); }
-function abrirProf(){ carregarResumo().then(function(){ abrirAba(abaAtual); }); }
+function abrirProf(){
+  if(abaAtual === 'agenda') abrirAba('agenda');   // a Agenda não usa a lista de disciplinas: abre sem esperar por ela
+  carregarResumo().then(function(){ if(abaAtual === 'agenda'){ if(resumo) desenharDiscBarra(); return; } abrirAba(abaAtual); });
+}
 
 function carregarResumo(){
   $('listaDisc').innerHTML = '<p class="carregando">Carregando disciplinas…</p>';

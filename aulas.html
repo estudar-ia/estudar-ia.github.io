@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Aula por IA">
 <script src="dnp.js?v=8" defer></script>
 <script>/* telas do professor: arquivo à parte, só para professor. Mudou o aulas-prof.js? O robô troca o ?v= sozinho ao publicar */
-window.AULAS_PROF_JS = 'aulas-prof.js?v=b632570f';
+window.AULAS_PROF_JS = 'aulas-prof.js?v=3d900a00';
 try{ if(/"professor":(true|\{)/.test(localStorage.getItem('ip_sessao') || sessionStorage.getItem('ip_sessao') || '')){ var lkP = document.createElement('link'); lkP.rel = 'preload'; lkP.as = 'script'; lkP.href = window.AULAS_PROF_JS; document.head.appendChild(lkP); } }catch(e){}
 </script>
 <script>/* QR Code da sala: guarda o código para a conta nova entrar sem esperar a autorização */
@@ -877,6 +877,7 @@ function abrirComSessao(r){
     if(r.professor) api('contarAvisosProf', {}).then(function(c){ AVISOS_PROF = c.naoLidos || 0; atualizarSeloMsgs(); if(c.naoLidos) mostrarAvisosSistema(); }).catch(function(){});
     if(r.professor){ $('visao').classList.remove('oculto'); var cA = false; try{ cA = sessionStorage.getItem('ip_como_aluno') === '1'; }catch(e){} trocarVisao(cA ? 'aluno' : 'prof'); }
     else trocarVisao('aluno');
+    prepararAgenda(r.professor ? 'agendaAbrir' : 'agendaAlunoAbrir');
     try{ if(new URLSearchParams(location.search).get('msgs')){ history.replaceState(null, '', location.pathname); setTimeout(function(){ abrirMensagens(); }, 300); } }catch(x){}
 }
 // no Aula por IA: "Sair" não sai durante a gravação; "Preencher o diário" abre aqui mesmo (sem recarregar)
@@ -2752,11 +2753,18 @@ window.addEventListener('popstate', function(e){
     else if(s.t === 'aluno'){ if(VISAO !== 'aluno') trocarVisao('aluno'); abaAluno(s.a); }
   }catch(x){} finally { HIST.voltando = false; }
 });
+// primeira vez neste aparelho: busca a agenda com calma, depois do resto, para a aba já abrir pronta (um pedido só; depois a própria aba renova)
+function prepararAgenda(acao){
+  setTimeout(function(){
+    if(!window.TelaGuardada || !token || window.AgendaProf || (G && G.fase === 'gravando') || TelaGuardada.ler(acao, token)) return;
+    api(acao).then(function(r){ if(r && r.eventos) TelaGuardada.guardar(acao, token, Object.assign({}, r, {segredo: ''})); }).catch(function(){});
+  }, 15000);
+}
 function carregarAgendaJs(el, acoes){
   var abrir = function(){ AgendaProf.abrir(el, {api: api, token: function(){ return token; }, esc: esc, backend: BACKEND_AULAS, acoes: acoes}); };
   if(window.AgendaProf){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a agenda…</p>';
-  var sc = document.createElement('script'); sc.src = 'agenda.js?v=15'; sc.onload = abrir;
+  var sc = document.createElement('script'); sc.src = 'agenda.js?v=16'; sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a agenda. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
 }
