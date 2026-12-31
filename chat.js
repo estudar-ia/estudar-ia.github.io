@@ -126,6 +126,7 @@
     $('ttEnviar').addEventListener('click', function () { enviar(); });
     $('ttMic').addEventListener('click', function () { abrirVoz(); });
     var tx = $('ttTexto');
+    $('ttLista').addEventListener('input', function (ev) { var i = String(ev.target.id || ''); if (i.indexOf('ttResp_') === 0) rascQ(i.slice(7), ev.target.value); });
     tx.addEventListener('input', function () { tx.style.height = 'auto'; tx.style.height = Math.min(120, tx.scrollHeight) + 'px'; });
     // Enter pula linha (como no celular); Ctrl+Enter (ou ⌘+Enter) envia
     tx.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } });
@@ -281,7 +282,7 @@
       if (res && res.extra.resultado.deixou) return '<div class="tt-ev">📝 Questão sobre ' + esc(q.tema) + ' (deixada para depois)</div>';
       var h2 = '<div class="tt-card"><div style="font-size:12.5px;color:#4b5563">📝 Questão · ' + esc(q.tema) + '</div><div style="margin-top:4px">' + md(q.enunciado) + '</div>';
       if (!res) h2 += (q.ajuda && q.ajuda.length ? '<details style="margin-top:6px;font-size:13.5px"><summary style="cursor:pointer;color:#17389C">💡 O que a resposta deve abordar</summary>' + q.ajuda.map(function (x) { return '• ' + esc(x); }).join('<br>') + '</details>' : '') +
-        '<textarea id="ttResp_' + esc(q.id) + '" placeholder="Escreva como numa prova: explique o porquê, ligue causa e efeito."></textarea>' +
+        '<textarea id="ttResp_' + esc(q.id) + '" placeholder="Escreva como numa prova: explique o porquê, ligue causa e efeito.">' + esc(rascQ(q.id)) + '</textarea>' +
         '<div class="tt-acoes"><button type="button" class="tt-bt cheio" data-ttresp="' + esc(q.id) + '">Enviar resposta</button><button type="button" class="tt-bt" data-ttdeixar="' + esc(q.id) + '">Deixar para depois</button></div><div id="ttRespMsg_' + esc(q.id) + '"></div>';
       return h2 + '</div>';
     }
@@ -363,12 +364,14 @@
     chamar('chatAlunoQuestao', { professorId: S.mat.professorId, disciplinaId: S.mat.disciplinaId, temaId: temaId }).then(function (r) { juntar(r.mensagens); desenhar(); })
       .catch(function (e) { if (bloqueioDoErro(e)) return; if (b) { b.disabled = false; b.textContent = '📝 Tentar de novo'; } erroNaLista(e.message); });
   }
+  // resposta pela metade: a conversa se redesenha a cada mensagem (e o celular descarta a página); o texto fica guardado até corrigir (30/12/2026)
+  function rascQ(qid, v) { var r = lerJ('tt_rasc', {}, true) || {}; if (v === undefined) return r[qid] || ''; if (v) r[qid] = v; else delete r[qid]; gravarJ('tt_rasc', r, true); }
   function responder(qid, b) {
     var ta = $('ttResp_' + qid), t = ta ? ta.value.trim() : '';
     var msg = $('ttRespMsg_' + qid);
     if (t.length < 15) { if (msg) msg.innerHTML = '<div class="tt-erro" style="margin-top:6px">Escreva a sua resposta (pelo menos uma ou duas frases).</div>'; return; }
     b.disabled = true; b.textContent = 'Corrigindo…'; if (msg) msg.innerHTML = '<div class="tt-ev" style="margin-top:6px">A correção leva uns segundos.</div>';
-    chamar('chatAlunoResponder', { professorId: S.mat.professorId, disciplinaId: S.mat.disciplinaId, questaoId: qid, resposta: t }).then(function (r) { juntar(r.mensagens); desenhar(); })
+    chamar('chatAlunoResponder', { professorId: S.mat.professorId, disciplinaId: S.mat.disciplinaId, questaoId: qid, resposta: t }).then(function (r) { rascQ(qid, ''); juntar(r.mensagens); desenhar(); })
       .catch(function (e) { if (bloqueioDoErro(e)) return; b.disabled = false; b.textContent = 'Enviar resposta'; if (msg) msg.innerHTML = '<div class="tt-erro" style="margin-top:6px">' + esc(e.message) + '</div>'; });
   }
   function deixar(qid, b) {

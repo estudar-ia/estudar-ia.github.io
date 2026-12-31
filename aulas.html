@@ -1224,6 +1224,9 @@ function apiLembrar(chave, acao, dados, aindaVale){
    para alunos novos e antigos; "agora não" esconde por 3 dias. No iPhone, só funciona com o app na tela de início. */
 var AVISOS = {reg: null};
 function lerLS(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+// texto pela metade volta se o celular descartar a página ou a tela for refeita (30/12/2026). Fica só nesta aba; soltar depois de enviar
+function guardaTexto(ta, chave){ var k = 'txt_' + chave; try{ var v = sessionStorage.getItem(k); if(v) ta.value = v; }catch(e){} ta.addEventListener('input', function(){ try{ if(ta.value.trim()) sessionStorage.setItem(k, ta.value); else sessionStorage.removeItem(k); }catch(e){} }); }
+function soltaTexto(chave){ try{ sessionStorage.removeItem('txt_' + chave); }catch(e){} }
 function gravarLS(k, v){ try{ if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); }catch(e){} }
 function avisosSuportados(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
 function ehIOS(){ return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
@@ -1967,6 +1970,8 @@ function abrirProvaAluno(i){
     }).catch(function(x){ $('rigMsg').innerHTML = '<div class="erro">' + esc(x.message) + '</div>'; })
       .then(function(){ el.querySelectorAll('[data-rigaluno]').forEach(function(x){ x.disabled = false; }); });
   }); });
+  var campV = [].slice.call(el.querySelectorAll('[data-vistaq]')); if($('vistaGeral')) campV.push($('vistaGeral'));
+  var chV = function(t){ return 'vista_' + e.id + '_' + (t.dataset.vistaq || 'geral'); }; campV.forEach(function(t){ guardaTexto(t, chV(t)); });
   var bt = $('btVista');
   if(bt) bt.addEventListener('click', function(){
     var itens = {};
@@ -1975,7 +1980,7 @@ function abrirProvaAluno(i){
     if(bt.dataset.conf !== '1'){ bt.dataset.conf = '1'; bt.textContent = 'Confirmar: enviar a vista (uma vez só)'; return; }
     bt.disabled = true; bt.textContent = 'Enviando…';
     api('pedirVistaProva', {professorId: it.professorId, entregaId: e.id, itens: itens, geral: $('vistaGeral').value}).then(function(nova){
-      it.entrega = nova; delete memoTela.minhasProvas; abrirProvaAluno(i); carregarProvasAluno();
+      campV.forEach(function(t){ soltaTexto(chV(t)); }); it.entrega = nova; delete memoTela.minhasProvas; abrirProvaAluno(i); carregarProvasAluno();
     }).catch(function(x){ bt.disabled = false; bt.dataset.conf = ''; bt.textContent = 'Enviar vista'; $('msgVista').innerHTML = '<div class="erro">' + esc(x.message) + '</div>'; });
   });
   el.scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -2453,13 +2458,14 @@ function discursivasRevisao(mi, mais, box){
         '<div class="botoes" style="margin:4px 0"><button type="button" class="mini" data-dcorr="' + qi + '">' + (c ? 'Corrigir de novo' : 'Corrigir minha resposta') + '</button></div>' +
         '<div data-dret="' + qi + '">' + (c ? correcao(c, q.padrao) : '') + '</div></div>';
     }).join('') + (r.aviso ? '<p class="aviso">' + esc(r.aviso) + '</p>' : '') + (qs.length < 6 ? '<div class="botoes"><button type="button" class="secundario mini" data-dmais="1">＋ Mais 2 discursivas</button></div>' : '');
-    box.querySelectorAll('[data-dresp]').forEach(function(ta){
+    var chD = function(i){ return 'rev_' + mi + '_' + String((qs[i] || {}).enunciado || '').slice(0, 80); };
+    box.querySelectorAll('[data-dresp]').forEach(function(ta){ guardaTexto(ta, chD(Number(ta.dataset.dresp)));
       var barrar = function(e){ e.preventDefault(); }; ta.addEventListener('paste', barrar); ta.addEventListener('drop', barrar);
     });
     box.querySelectorAll('[data-dcorr]').forEach(function(b){ b.addEventListener('click', function(){
       var qi = Number(b.dataset.dcorr), ta = box.querySelector('[data-dresp="' + qi + '"]'), ret = box.querySelector('[data-dret="' + qi + '"]');
       b.disabled = true; ret.innerHTML = '<p class="carregando">Corrigindo… (uns 15 segundos)</p>';
-      api('revisaoCorrigir', {modulo: mi, indice: qi, resposta: ta.value}).then(function(x){ b.disabled = false; b.textContent = 'Corrigir de novo'; ret.innerHTML = correcao(x.correcao, x.padrao); })
+      api('revisaoCorrigir', {modulo: mi, indice: qi, resposta: ta.value}).then(function(x){ soltaTexto(chD(qi)); b.disabled = false; b.textContent = 'Corrigir de novo'; ret.innerHTML = correcao(x.correcao, x.padrao); })
         .catch(function(e){ b.disabled = false; ret.innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
     }); });
     var bm = box.querySelector('[data-dmais]'); if(bm) bm.addEventListener('click', function(){ discursivasRevisao(mi, true, box); });
@@ -7193,6 +7199,6 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="avisos.js?v=13"></script>
 <script src="fazer-turmas.js?v=3"></script>
 <script src="ajudar.js?v=21"></script>
-<script src="chat.js?v=7"></script>
+<script src="chat.js?v=8"></script>
 </body>
 </html>
