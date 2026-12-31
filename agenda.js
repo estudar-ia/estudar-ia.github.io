@@ -12,9 +12,9 @@
   function chaveDia(d) { return d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()); }
   function grupo(k) { return (D.grupos.filter(function (g) { return g.chave === k; })[0]) || { chave: k, nome: k, cor: '#6b7280' }; }
   // 🧪 reservas de laboratório: vêm num pedido à parte (outro programa), para a agenda não esperar por elas
-  var LAB = [], labErro = false;
+  var LAB = [], labErro = false, velha = false;
   function eventos() { return LAB.length ? D.eventos.concat(LAB).sort(function (a, b) { return a.ini - b.ini; }) : D.eventos; }
-  function buscarLab() { C.api('labMinhas', {}).then(function (r) { labErro = false; LAB = r.reservas || []; if (LAB.length && D) desenhar(); }).catch(function () { labErro = true; if (D) desenhar(); }); }
+  function buscarLab() { C.api('labMinhas', {}).then(function (r) { labErro = false; LAB = r.reservas || []; if (LAB.length && D && !velha) desenhar(); }).catch(function () { labErro = true; if (D && !velha) desenhar(); }); }
   function visiveis() { var oc = D.cfg.ocultos || []; return eventos().filter(function (e) { return D.cfg.aqui[e.grupo] !== false && oc.indexOf(e.id) === -1; }); }
   function doDia(k) { var p = k.split('-'), a = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime(), b = a + 86400000 - 1;
     return visiveis().filter(function (e) { return e.ini <= b && (e.ate || e.ini) >= a; }); }
@@ -241,9 +241,19 @@
       ((D.anosAcad || []).some(function (a) { return a.url; }) ? '<p class="aviso" style="margin:0 0 8px">' + D.anosAcad.filter(function (a) { return a.url; }).map(function (a) { return '<a class="link" target="_blank" rel="noopener" href="' + esc(a.url) + '">📄 Calendário acadêmico ' + a.ano + '</a>'; }).join(' · ') + '</p>' : '') + htmlGrade() + htmlLista() + '</div>';
   }
   function erro(m) { el.innerHTML = '<div class="caixa"><div class="erro">' + C.esc(m) + '</div><button type="button" data-ag="recarregar">Tentar de novo</button></div>'; }
+  // abertura rápida (tela-guardada.js): mostra na hora a última agenda vista neste aparelho, só para leitura, até a nova chegar
+  function desenharVelha(texto) {
+    desenhar(); [].forEach.call(el.children, function (c) { c.setAttribute('inert', ''); });
+    var f = document.createElement('p'); f.setAttribute('role', 'status'); f.style.cssText = 'background:#fff7dc;color:#5b4500;border:1px solid #ecd58a;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:14px'; f.textContent = texto; el.insertBefore(f, el.firstChild);
+  }
   function carregar() {
-    el.innerHTML = '<div class="caixa"><p class="carregando">Juntando as datas…</p></div>';
-    C.api(C.acoes.abrir, {}).then(function (r) { D = r; desenhar(); }).catch(function (e) { erro(e.message); });
+    var T = window.TelaGuardada, tk = C.token ? C.token() : '', nome = C.acoes.abrir, acoes = C.acoes, g = T && tk ? T.ler(nome, tk) : null; velha = false;
+    if (g) try { D = g.d; velha = true; desenharVelha('⏳ Atualizando… Por enquanto, esta é a última agenda que você viu, só para leitura.'); } catch (e) { velha = false; }
+    if (!velha) el.innerHTML = '<div class="caixa"><p class="carregando">Juntando as datas…</p></div>';
+    C.api(acoes.abrir, {}).then(function (r) {
+      if (T && tk) T.guardar(nome, tk, Object.assign({}, r, { segredo: '' }));   // o endereço secreto do Google Agenda não fica guardado
+      if (C.acoes !== acoes) return; velha = false; D = r; desenhar();
+    }).catch(function (e) { if (C.acoes !== acoes) return; if (!velha) return erro(e.message); desenharVelha('⚠️ Não deu para atualizar (' + e.message + ') Esta é a última agenda que você viu, só para leitura.'); var b = document.createElement('button'); b.type = 'button'; b.dataset.ag = 'recarregar'; b.textContent = 'Tentar de novo'; b.style.marginBottom = '10px'; el.insertBefore(b, el.children[1]); });
     buscarLab();
   }
   function salvarCfg() {

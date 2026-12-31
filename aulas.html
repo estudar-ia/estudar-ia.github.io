@@ -2753,10 +2753,10 @@ window.addEventListener('popstate', function(e){
   }catch(x){} finally { HIST.voltando = false; }
 });
 function carregarAgendaJs(el, acoes){
-  var abrir = function(){ AgendaProf.abrir(el, {api: api, esc: esc, backend: BACKEND_AULAS, acoes: acoes}); };
+  var abrir = function(){ AgendaProf.abrir(el, {api: api, token: function(){ return token; }, esc: esc, backend: BACKEND_AULAS, acoes: acoes}); };
   if(window.AgendaProf){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a agenda…</p>';
-  var sc = document.createElement('script'); sc.src = 'agenda.js?v=14'; sc.onload = abrir;
+  var sc = document.createElement('script'); sc.src = 'agenda.js?v=15'; sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a agenda. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
 }
@@ -3138,6 +3138,7 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="figuras.js?v=2"></script>
+<script src="tela-guardada.js?v=1"></script>
 <script src="cabecalho.js?v=15"></script>
 <script src="ajuda.js?v=10"></script>
 <script src="avisos.js?v=13"></script>
