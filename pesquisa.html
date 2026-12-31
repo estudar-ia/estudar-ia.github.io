@@ -96,7 +96,7 @@
 <script src="tela-guardada.js?v=1"></script>
 <script src="dnp.js?v=8"></script>
 <script src="nutricional.js?v=2"></script>
-<script src="dnp-ferramentas.js?v=10"></script>
+<script src="dnp-ferramentas.js?v=11"></script>
 <script src="quadro.js?v=3"></script>
 <script src="gravar-entrevista.js?v=5"></script>
 <script>if(/[?&]exemplo=/.test(location.search)) document.write('<script src="exemplo-pesquisa.js?v=11"><\/script>');</script>
@@ -222,6 +222,24 @@ function desenharSemPerder(abas){
 
 
 /* ---------- desenho ---------- */
+/* botão "voltar" do celular: volta para a aba, a ferramenta ou o projeto anterior em vez de sair da página (30/12/2026) */
+var VOLTA = {agora: false};
+function podeSair(){ return typeof DNPX === 'undefined' || !DNPX.sair || DNPX.sair(); }
+function marcarVolta(aba){
+  if(VOLTA.agora || !S.d) return;
+  var n = {pq: S.atual, a: aba, f: S.editando || aba !== 'dnp' ? '' : S.ferr || '', e: S.editando ? 1 : 0}, s = history.state || {};
+  if(s.pq === n.pq && s.a === n.a && s.f === n.f && s.e === n.e) return;
+  try{ if(s.a) history.pushState(n, ''); else history.replaceState(n, ''); VOLTA.aqui = n; }catch(x){}
+}
+window.addEventListener('popstate', function(ev){
+  var s = ev.state; if(!s || !s.a || !S.d) return;
+  if(S.editando && $('pqTit') ? !confirm('Sair sem salvar o projeto que você está editando?') : !podeSair()){ try{ history.pushState(VOLTA.aqui, ''); }catch(x){} return; }
+  S.editando = null; S.corrigindo = '';
+  if(S.d.projetos.some(function(p){ return p.id === s.pq; })) S.atual = s.pq;
+  if(s.a !== 'editor') S.aba = s.a;
+  S.verRes = s.a === 'res' ? S.atual : ''; S.ferr = s.f || ''; S.ferrQual = S.ferr.split(':')[1] || '';
+  VOLTA.agora = true; try{ desenhar(); } finally { VOLTA.agora = false; } VOLTA.aqui = s;
+});
 // vitrine com um projeto pronto: minimizada para quem já tem projeto, aberta para quem ainda não tem. Abre o exemplo no mesmo lugar (exemplo-pesquisa.js).
 function htmlVitrine(aberta){
   if(window.EXEMPLO) return ''; var u = 'pesquisa.html?exemplo=1' + (S.d.professor ? '&doc=1' : '') + '&p=PJEXIC', t = '✨ Veja o que dá pra fazer nesta plataforma';
@@ -234,7 +252,7 @@ function desenhar(){
   var d = S.d, h = '';
   if(d.admin && d.pendentes.length) h += '<div class="caixa"><h2>Contas para confirmar (só você vê)</h2><p class="aviso">O e-mail é de uma conta, mas o nome digitado na equipe é outro. Confirme se é a mesma pessoa; só então ela vê o projeto.</p><table><tr><th>Projeto</th><th>Na equipe</th><th>Conta</th><th></th></tr>' +
     d.pendentes.map(function(x){ return '<tr><td>' + esc(x.titulo) + '</td><td>' + esc(x.nome) + '<br><span class="aviso">' + esc(x.email) + '</span></td><td>' + esc(x.nomeConta) + '</td><td><button class="mini" data-confirmar="' + esc(x.projetoId) + '|' + esc(x.email) + '">Confirmar</button></td></tr>'; }).join('') + '</table></div>';
-  if(S.editando){ $('corpo').innerHTML = h + htmlEditor(); ligarEditor(); ligarGerais(); return; }
+  if(S.editando){ $('corpo').innerHTML = h + htmlEditor(); ligarEditor(); ligarGerais(); marcarVolta('editor'); return; }
   if(!d.projetos.length){
     $('corpo').innerHTML = h + htmlVitrine(true) + '<div class="caixa"><h2>Comece um projeto</h2><p>Cadastre um projeto de iniciação científica, extensão ou TCC. Todos da equipe veem e editam tudo: a planilha de resultados, as médias e o desvio padrão, e o diário com quem fez o quê.</p>' +
       '<p class="aviso">Ninguém da equipe tem conta ainda? Pode colocar só o nome: aparece "sem conta" até a pessoa entrar na plataforma.</p><button id="pqNovo">+ Novo projeto</button></div>';
@@ -271,6 +289,7 @@ function desenhar(){
   $('corpo').innerHTML = h + sel + '<div class="pqGrade">' + lista + '<div>' + topo + faixaEnc + htmlCertIC(p) + miolo + '</div></div>';
   ligarGerais(); ligarProjeto();
   if(window.EXEMPLO) EXEMPLO.depois(aba);
+  marcarVolta(aba);
   if(aba === 'quadro' && $('qdrRaiz')){ var qm = S.modeloQuadro; S.modeloQuadro = ''; Quadro.montar($('qdrRaiz'), {projetoId: p.id, modelo: qm, sugeridos: ehDnp ? DNP.QUADROS[dd.dnp.etapa] : []}); }
   var irQuadro = function(m){ S.modeloQuadro = m; S.aba = 'quadro'; desenhar(); }, irChat = function(t){ S.aba = 'chat'; desenhar(); var c = $('pqChatTxt'); if(c){ c.value = t; c.focus(); } };
   if(aba === 'ent' && $('etvRaiz')) EntrevistaCampo.montar($('etvRaiz'), {projetoId: p.id, dnp: !!ehDnp, quadro: irQuadro, chat: irChat});
@@ -760,10 +779,10 @@ function lancarPesq1(x){
 function ligarProjeto(){
   document.querySelectorAll('[data-descartar]').forEach(function(b){ b.onclick = function(){ var m = prompt('Por que este resultado não vale? (ex.: lançado duas vezes; pHmetro descalibrado)\nEle sai das contas, mas fica guardado e dá para voltar.'); if(m === null) return; b.disabled = true; api('pesqDescartar', {projetoId: S.atual, id: b.getAttribute('data-descartar'), motivo: m}).then(function(d){ receber(d); planilhaDepois(S.atual); }).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
   document.querySelectorAll('[data-voltares]').forEach(function(b){ b.onclick = function(){ b.disabled = true; api('pesqDescartar', {projetoId: S.atual, id: b.getAttribute('data-voltares'), voltar: true}).then(function(d){ receber(d); planilhaDepois(S.atual); }).catch(function(e){ b.disabled = false; erroGeral(e.message); }); }; });
-  document.querySelectorAll('[data-proj]').forEach(function(b){ b.onclick = function(){ S.atual = b.getAttribute('data-proj'); S.corrigindo = ''; desenhar(); }; });
+  document.querySelectorAll('[data-proj]').forEach(function(b){ b.onclick = function(){ if(!podeSair()) return; S.atual = b.getAttribute('data-proj'); S.corrigindo = ''; desenhar(); }; });
   var nc = $('pqNovoCel'); if(nc) nc.onclick = function(){ novoProjeto(); };
   document.querySelectorAll('[data-planan]').forEach(function(b){ b.onclick = function(){ S.planAn = S.planAn || {}; S.planAn[S.atual] = b.dataset.planan; desenharSemPerder(['res']); }; });
-  var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
+  var sp = $('pqSelProj'); if(sp) sp.onchange = function(){ if(!podeSair()){ sp.value = S.atual; return; } if(sp.value === '__novo') novoProjeto(); else { S.atual = sp.value; S.corrigindo = ''; desenhar(); } };
   var gi = $('pqGrafIA'); if(gi) gi.onclick = function(){ var t = $('pqGrafPed').value.trim(), p = projAtual(); if(!t) return; gi.disabled = true; $('pqGrafMsg').textContent = 'montando…';
     api('pesqGrafico', {projetoId: p.id, pedido: t}).then(function(r){ S.grafIA = S.grafIA || {}; S.grafIA[p.id] = r.grafico; S.grafAberto = true; desenharSemPerder(['res']); }).catch(function(e){ gi.disabled = false; $('pqGrafMsg').textContent = ''; erroGeral(e.message); }); };
   var po = $('pqOrient'); if(po) po.ontoggle = function(){ S.orientAberto = po.open; };
@@ -772,7 +791,7 @@ function ligarProjeto(){
   var gd = $('pqGrafBox'); if(gd) gd.ontoggle = function(){ S.grafAberto = gd.open; };
   ligarChat(); ligarInsights(); ligarRelatorio(); ligarReunioes();
   var co = $('pqCertOk'); if(co) co.onclick = function(){ localStorage.setItem('pesq_cert_' + S.atual, '1'); desenhar(); };
-  document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ S.aba = b.getAttribute('data-aba'); S.ferr = ''; S.verRes = S.aba === 'res' ? S.atual : ''; desenhar(); }; });
+  document.querySelectorAll('[data-aba]').forEach(function(b){ b.onclick = function(){ if(!podeSair()) return; S.aba = b.getAttribute('data-aba'); S.ferr = ''; S.verRes = S.aba === 'res' ? S.atual : ''; desenhar(); }; });
   ['pqEditar', 'pqEditar2', 'pqEditar3'].forEach(function(id){ var b = $(id); if(b) b.onclick = editarAtual; });
   var encAcao = function(acao, b){ b.disabled = true; api('pesqEncerrar', {projetoId: S.atual, acao: acao}).then(receber).catch(function(e){ b.disabled = false; erroGeral(e.message); }); };
   var be = $('pqEncerrar'); if(be) be.onclick = function(){

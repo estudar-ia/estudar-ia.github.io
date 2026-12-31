@@ -299,5 +299,7 @@ var DNPX = (function(){
   if(document.addEventListener) document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden') guardaRasc(); });
   if(window.addEventListener) window.addEventListener('pagehide', guardaRasc);
   if(window.addEventListener) window.addEventListener('beforeunload', function(e){ if(E && E.mudou && el && document.body.contains(el)){ e.preventDefault(); e.returnValue = ''; } });
-  return {FERR: FERR, caixa: caixa, ligarCaixa: ligarCaixa, montar: montar, externa: externa, calcular: calcular, pAcaso: pAcaso, num: num};
+  // trocar de aba, de projeto ou o voltar do celular: pergunta antes de perder o que não foi salvo
+  function sair(){ if(!el || !document.body.contains(el)) return true; if(!sai()) return false; E = null; return true; }
+  return {sair: sair, FERR: FERR, caixa: caixa, ligarCaixa: ligarCaixa, montar: montar, externa: externa, calcular: calcular, pAcaso: pAcaso, num: num};
 })();

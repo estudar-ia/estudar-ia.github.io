@@ -443,20 +443,29 @@ var CAMPOS_CV = [
   ['idiomas', 'Idiomas', 'ex.: Inglês intermediário; Espanhol básico', 2], ['habilidades', 'Habilidades', 'ex.: Excel avançado, análise sensorial, BPF, APPCC, Power BI', 2],
   ['adicionais', 'Informações adicionais', 'ex.: disponibilidade para viagens, CNH B', 2]
 ];
+// 30/12/2026: o que está digitado e não foi salvo volta se a página redesenhar, fechar ou o celular descartar (só nesta aba, só para a mesma conta)
+var RASC_CV = {sujo: false};
+function donoCv(){ return String(R.email || token || '').slice(-24); }
+function guardarRascCv(){ if(!RASC_CV.sujo || !$('cv_curso')) return; try{ sessionStorage.setItem('cur_rasc', JSON.stringify({de: donoCv(), p: RASC_CV.sujo === 'vaga' ? null : lerPerfilCv(), vaga: ($('cvVaga') || {}).value || ''})); }catch(e){} }
+function lerRascCv(){ try{ var r = JSON.parse(sessionStorage.getItem('cur_rasc') || 'null'); return r && r.de === donoCv() ? r : null; }catch(e){ return null; } }
+function soltarRascCv(){ RASC_CV.sujo = false; try{ sessionStorage.removeItem('cur_rasc'); }catch(e){} }
+function mexeuCv(t){ if(!t || !t.closest) return; if(t.id === 'cvVaga') RASC_CV.sujo = RASC_CV.sujo || 'vaga'; else if(/^cv_/.test(t.id || '') || t.closest('#empLista')) RASC_CV.sujo = true; else return; guardarRascCv(); }
+document.addEventListener('input', function(e){ mexeuCv(e.target); });
+window.addEventListener('pagehide', guardarRascCv);
 function caixaCv(){
-  var p = R.perfil || {};
+  var rasc = lerRascCv(), volta = rasc && rasc.p, p = volta ? rasc.p : R.perfil || {}; if(rasc) RASC_CV.sujo = volta ? true : 'vaga';
   if(!p.curso) p.curso = 'Engenharia de Alimentos'; if(!p.instituicao) p.instituicao = 'CEFET/RJ'; if(!p.email) p.email = R.email || '';
   var h = '<div class="caixa"><h2>📄 Currículo para empresas</h2><p class="aviso" style="margin-top:0">Preencha uma vez (fica salvo). A IA organiza o currículo com estes dados e os seus certificados, <b>sem inventar nada</b>. Você confere, imprime em PDF ou salva no Drive como documento do Google (dá para editar e baixar em Word).</p>';
-  h += '<details' + (p.cidade ? '' : ' open') + '><summary class="link" style="cursor:pointer">✏️ Meus dados para o currículo</summary><div class="campos" style="margin-top:10px">' + CAMPOS_CV.map(function(c){
+  h += '<details' + (p.cidade && !volta ? '' : ' open') + '><summary class="link" style="cursor:pointer">✏️ Meus dados para o currículo</summary><div class="campos" style="margin-top:10px">' + CAMPOS_CV.map(function(c){
     var v = esc(c[0] === 'telefone' ? mascaraTel(p[c[0]] || '') : (p[c[0]] || '')), id = 'cv_' + c[0];
     return '<div' + (c[3] ? ' class="campoLargo"' : '') + '><label class="rot" for="' + id + '">' + c[1] + '</label>' +
       (c[3] > 1 ? '<textarea id="' + id + '" placeholder="' + esc(c[2]) + '" style="min-height:' + (c[3] > 2 ? 110 : 60) + 'px">' + v + '</textarea>' : '<input type="text" id="' + id + '" value="' + v + '" placeholder="' + esc(c[2]) + '">') + '</div>';
-  }).join('') + '</div>' + caixaEmpregos(p.empregos || []) + '<div class="botoes" style="margin-top:0"><button type="button" class="secundario" id="btPerfilCv">Salvar meus dados</button>' + (R.lattesEm ? '<button type="button" class="link" id="btPuxarLattes">📥 Puxar do Lattes</button>' : '') + '<span id="msgPerfilCv"></span></div><div id="sugPerfilCv"></div></details>';
+  }).join('') + '</div>' + caixaEmpregos(p.empregos || []) + '<div class="botoes" style="margin-top:0"><button type="button" class="secundario" id="btPerfilCv">Salvar meus dados</button>' + (R.lattesEm ? '<button type="button" class="link" id="btPuxarLattes">📥 Puxar do Lattes</button>' : '') + '<span id="msgPerfilCv">' + (volta ? '<span class="aviso">Trouxe de volta o que você digitou e não salvou. Confira e clique em Salvar meus dados.</span>' : '') + '</span></div><div id="sugPerfilCv"></div></details>';
   if(R.itens.length) h += '<details style="margin-top:10px"><summary class="link" style="cursor:pointer">📎 Certificados que entram (' + R.itens.length + ')</summary><div style="margin-top:8px">' +
     R.itens.map(function(i){ return '<label style="display:block;font-size:14px;margin:4px 0"><input type="checkbox" class="cvCert" value="' + esc(i.id) + '" checked> ' + esc(i.dados.titulo || '') + ' <span class="aviso">(' + esc(TIPOS[i.dados.tipo] || '') + ')</span></label>'; }).join('') + '</div></details>';
   h += '<p class="aviso" style="margin:10px 0 0">🎓 ' + (R.lattesUrl || R.lattesEm ? 'Currículo Lattes lido' + (R.lattesEm ? ' em ' + esc(R.lattesEm) : '') + (R.lattesUrl ? ' (<a class="link" href="' + esc(R.lattesUrl) + '" target="_blank" rel="noopener">' + esc(R.lattesUrl) + '</a>)' : '') + ': a IA usa as experiências dele que combinam com a vaga.' : 'Abra o seu Currículo Lattes (Atualizar currículo) neste Chrome com a extensão Aula por IA: ela lê o Lattes e a IA passa a usar as experiências dele no currículo.') + '</p>';
   if (R.avisoCv && R.avisoCv.length) h += '<p class="aviso" style="margin:10px 0 0">💡 <b>Há novidades para o seu currículo</b> (certificado novo ou Lattes atualizado): ' + R.avisoCv.map(esc).join('; ') + '. Clique em ✨ Gerar currículo para incluir.</p>';
-  h += '<div class="campos" style="margin:12px 0 0"><div class="campoLargo"><label class="rot" for="cvVaga">Vaga alvo (opcional: cole o anúncio para adaptar o currículo)</label><textarea id="cvVaga" style="min-height:90px" placeholder="Cole o anúncio inteiro (empresa, cargo, requisitos e atividades): a IA adapta o currículo e mostra o que você comprova e o que falta.">' + esc((CV && CV.vagaTexto) || (R.ultimoCv && R.ultimoCv.vagaTexto) || '') + '</textarea></div></div>' +
+  h += '<div class="campos" style="margin:12px 0 0"><div class="campoLargo"><label class="rot" for="cvVaga">Vaga alvo (opcional: cole o anúncio para adaptar o currículo)</label><textarea id="cvVaga" style="min-height:90px" placeholder="Cole o anúncio inteiro (empresa, cargo, requisitos e atividades): a IA adapta o currículo e mostra o que você comprova e o que falta.">' + esc((rasc && rasc.vaga) || (CV && CV.vagaTexto) || (R.ultimoCv && R.ultimoCv.vagaTexto) || '') + '</textarea></div></div>' +
     '<div class="botoes" style="margin-top:0"><button type="button" id="btGerarCv"' + (R.temChave ? '' : ' disabled title="Cadastre a chave do Gemini em Meus certificados"') + '>✨ Gerar currículo</button></div><div id="msgCv"></div>' + caixaVersoes() + '<div id="cvPrevia"></div></div>';
   return h;
 }
@@ -491,7 +500,7 @@ function mostrarImportar(l){
   box.innerHTML = '<b>🎓 No seu Lattes há informações que podem entrar no currículo</b> <button type="button" class="link" data-imptudo>importar tudo</button><ul style="margin:6px 0 0 18px;padding:0">' + l.map(function(x, i){
     return '<li style="margin:5px 0"><span class="aviso">' + esc(NOMES[x.campo] || x.campo) + (x.rotulo ? ' · ' + esc(x.rotulo) : '') + '</span><br>' + esc(x.texto) + ' <button type="button" class="link" data-imp="' + i + '">importar</button></li>'; }).join('') + '</ul><p class="aviso" style="margin:6px 0 0">Depois de importar, confira e clique em <b>Salvar meus dados</b>.</p>';
   el.appendChild(box);
-  var imp = function(i){ var x = l[i], f = $('cv_' + x.campo); if(!f || x.feito) return; f.value = (f.value.trim() ? f.value.trim() + '\n' : '') + x.texto; x.feito = 1;
+  var imp = function(i){ var x = l[i], f = $('cv_' + x.campo); if(!f || x.feito) return; f.value = (f.value.trim() ? f.value.trim() + '\n' : '') + x.texto; x.feito = 1; mexeuCv(f);
     var det = f.closest('details'); if(det) det.open = true; f.style.outline = '2px solid #2E62C6'; var b = box.querySelector('[data-imp="' + i + '"]'); if(b){ b.textContent = '✓ importado'; b.disabled = true; } };
   box.querySelectorAll('[data-imp]').forEach(function(b){ b.addEventListener('click', function(){ imp(Number(b.dataset.imp)); }); });
   box.querySelector('[data-imptudo]').addEventListener('click', function(){ l.forEach(function(x, i){ imp(i); }); });
@@ -563,14 +572,14 @@ function lerEmpregos(){
 document.addEventListener('click', function(e){
   var t = e.target; if(!t || !t.closest) return;
   if(t.id === 'btEmpMais'){ var l = $('empLista'); if(l){ l.insertAdjacentHTML('beforeend', linhaEmprego({}, 0)); var ins = l.querySelectorAll('.empLinha input'); if(ins.length) ins[ins.length - 4].focus(); } }
-  if(t.hasAttribute && t.hasAttribute('data-emp-tirar')){ var b = t.closest('.empLinha'); if(b && confirm('Remover este emprego da lista? (só some depois de Salvar meus dados)')) b.remove(); }
+  if(t.hasAttribute && t.hasAttribute('data-emp-tirar')){ var b = t.closest('.empLinha'); if(b && confirm('Remover este emprego da lista? (só some depois de Salvar meus dados)')){ b.remove(); RASC_CV.sujo = true; guardarRascCv(); } }
 });
 function ligarCv(){
   var bs = $('btPerfilCv'); if(bs) bs.addEventListener('click', function(){
-    bs.disabled = true; var pf = lerPerfilCv();
-    api('curPerfilSalvar', {perfil: pf}).then(function(r){ R.perfil = r.perfil; bs.disabled = false; $('msgPerfilCv').innerHTML = '<span class="tag t-ok">salvo</span> <span class="carregando">· conferindo o que pode melhorar…</span>';
+    bs.disabled = true; var pf = lerPerfilCv(), vg = ($('cvVaga') || {}).value || ''; soltarRascCv(); if(vg){ RASC_CV.sujo = 'vaga'; guardarRascCv(); }
+    RASC_CV.salvo = false; api('curPerfilSalvar', {perfil: pf}).then(function(r){ RASC_CV.salvo = true; R.perfil = r.perfil; bs.disabled = false; $('msgPerfilCv').innerHTML = '<span class="tag t-ok">salvo</span> <span class="carregando">· conferindo o que pode melhorar…</span>';
       return api('curConferir', {perfil: pf, vaga: ($('cvVaga') || {}).value || ''}); }).then(function(x){ $('msgPerfilCv').innerHTML = '<span class="tag t-ok">salvo</span>'; mostrarSugestoes(x && x.sugestoes, 'sugPerfilCv'); mostrarImportar(x && x.doLattes); })
-      .catch(function(e){ bs.disabled = false; $('msgPerfilCv').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
+      .catch(function(e){ bs.disabled = false; if(!RASC_CV.salvo){ RASC_CV.sujo = true; guardarRascCv(); } $('msgPerfilCv').innerHTML = '<span class="erro">' + esc(e.message) + '</span>'; });
   });
   var bl = $('btPuxarLattes'); if(bl) bl.addEventListener('click', function(){
     bl.disabled = true; $('msgPerfilCv').innerHTML = '<span class="carregando">lendo o seu Lattes…</span>'; $('sugPerfilCv').innerHTML = '';
@@ -581,7 +590,7 @@ function ligarCv(){
   var bg = $('btGerarCv'); if(bg) bg.addEventListener('click', function(){
     var ids = Array.prototype.map.call(document.querySelectorAll('.cvCert:checked'), function(x){ return x.value; });
     bg.disabled = true; $('msgCv').innerHTML = '<p class="carregando">⏳ A IA está organizando o seu currículo (até 1 minuto)…</p>';
-    api('curGerar', {perfil: lerPerfilCv(), ids: ids, vaga: $('cvVaga').value.trim()}).then(function(cv){ CV = cv; R.perfil = lerPerfilCv(); bg.disabled = false; $('msgCv').innerHTML = '';
+    api('curGerar', {perfil: lerPerfilCv(), ids: ids, vaga: $('cvVaga').value.trim()}).then(function(cv){ CV = cv; R.perfil = lerPerfilCv(); soltarRascCv(); bg.disabled = false; $('msgCv').innerHTML = '';
       R.versoes = [{id: cv.id, empresa: cv.empresa || '', cargo: cv.cargo || '', em: new Date().toLocaleString('pt-BR').slice(0, 16)}].concat(R.versoes || []); desenhar(); var p = $('cvPrevia'); if(p) p.scrollIntoView({behavior: 'smooth'}); })
       .catch(function(e){ bg.disabled = false; $('msgCv').innerHTML = '<p class="erro">' + esc(e.message) + '</p>'; });
   });
