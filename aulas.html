@@ -596,6 +596,7 @@ try { var qrs = (location.search.match(/[?&]sala=([a-z0-9]{8,20})\b/) || [])[1];
       <div class="caixa oculto" id="cfgCadastros"></div>
       <div class="caixa oculto" id="cfgChavesAlunos"></div>
       <div class="caixa oculto" id="cfgMatProf"></div>
+      <div class="caixa oculto" id="cfgSombra"></div>
       <div class="caixa oculto" id="cfgAvisos"></div>
       <div class="caixa oculto" id="cfgGestaoAssist"><h2>📊 Gestão do assistente</h2><p class="aviso" style="margin-top:0">O mesmo painel do 💡 Posso ajudar?: quem pode usar o "Quer que eu faça por você?", funções ligadas e desligadas, pedidos, respostas que não ajudaram e prazos para todos.</p><div id="cfgGestaoCorpo"></div></div>
       <div class="caixa" id="cxAuditor" hidden></div>
@@ -3145,7 +3146,7 @@ function abrirAba(a){
   if(a === 'notas') abrirNotas();
   if(a === 'hist') abrirHistorico();
   if(a === 'insc') carregarInscricoes();
-  if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); carregarGestaoCfg(); }
+  if(a === 'cfg'){ carregarChaves(); carregarAudiosGuardados(); desenharQRCadastro(); carregarAvisosAdmin(); carregarCadastrosAdmin(); carregarChavesAlunosAdmin(); carregarMatProfAdmin(); carregarSombraAdmin(); carregarGestaoCfg(); }
   if(a === 'chat') abrirChat($('pChat'));
   if(a === 'trilha') abrirTrilhaAba();
   if(a === 'agenda') abrirAgendaAba();
@@ -6554,6 +6555,27 @@ function carregarChavesAlunosAdmin(congelar){
       this.disabled = true; carregarChavesAlunosAdmin(!c.congeladas);
     });
   }).catch(function(){ el.classList.add('oculto'); });
+}
+// Configurações: 🧪 alunos simulados (só o administrador; é o único lugar onde eles aparecem)
+function carregarSombraAdmin(op, disciplinaId){
+  var el = $('cfgSombra'); if(!el) return;
+  api('sombraAdmin', {op: op || '', disciplinaId: disciplinaId || ''}).then(function(c){
+    el.classList.remove('oculto');
+    var r = c.resumo, ini = c.discs.filter(function(d){ return d.id === c.discId; })[0] || c.discs.filter(function(d){ return /bioqu/i.test(d.nome); })[0] || {};
+    el.innerHTML = '<h2>🧪 Alunos simulados</h2>' +
+      '<p class="aviso" style="margin:0 0 8px">Três alunos virtuais respondem às questões do 📚 Estudar antes da turma: <b>A</b> entende e fala simples, <b>B</b> decora termos, <b>C</b> se esforça e troca conceitos. As respostas ficam numa planilha à parte e não entram em notas, listas, mensagens nem estatísticas.</p>' +
+      '<div class="' + (c.ligado ? 'ok' : 'alerta') + '" style="margin:0 0 8px"><b>' + (c.ligado ? '✓ Ligados' : c.acabou ? 'A semana de teste terminou' : 'Desligados') + '</b>' + (c.materia ? ' · ' + esc(c.materia) + (c.ligado ? ' · até ' + esc(c.ate) : '') : '') + '</div>' +
+      (r.corrigidas || r.fila ? '<p style="margin:0 0 8px;font-size:14px">' + 'Correções testadas: ' + r.corrigidas + '. Na fila: ' + r.fila + '. Uso: ' + r.usoNoMes + ' neste mês (até ' + c.teto + ' por noite).<br>' +
+        'Julgadas: ' + r.julgadas + '. Nota justa: ' + r.justas + '. <b>Nota injusta: ' + r.injustas + '</b>. Sem confirmação: ' + r.naoConfirmadas + '. Alarmes falsos: ' + r.alarmesFalsos + '. Erro na questão ou na explicação: ' + r.comProblema + '.<br>' +
+        'O A tirou mais que o B em ' + r.aMaiorQueB + ' de ' + r.paresAB + '. O C melhorou depois de ler a correção em ' + r.cMelhorou + ' de ' + r.cTentou + '.</p>' : '') +
+      (c.rodada ? '<div class="ok">Corrigidas agora: ' + c.rodada.feitas + '.' + (c.rodada.aviso ? ' Parou: ' + esc(c.rodada.aviso === 'COTA' ? 'a cota da IA acabou por hoje' : c.rodada.aviso) : '') + '</div>' : '') +
+      (c.ligado ? '' : '<label for="sombraDisc">Matéria do teste</label><select id="sombraDisc">' + c.discs.map(function(d){ return '<option value="' + esc(d.id) + '"' + (d.id === ini.id ? ' selected' : '') + '>' + esc(d.nome) + '</option>'; }).join('') + '</select>') +
+      '<div class="botoes"><button type="button" class="mini' + (c.ligado ? ' secundario' : '') + '" id="btSombra">' + (c.ligado ? 'Desligar' : 'Ligar por uma semana') + '</button>' + (c.ligado && r.fila ? '<button type="button" class="mini secundario" id="btSombraJa">Corrigir a fila agora</button>' : '') + '</div>' +
+      (c.ultimas.length ? '<details style="margin-top:8px"><summary>Últimas respostas</summary>' + c.ultimas.map(function(u){
+        return '<p style="margin:8px 0;font-size:14px"><b>' + esc(u.perfil) + (u.tentativa > 1 ? ' (2ª vez)' : '') + '</b> · ' + (u.nota === null ? esc(u.estado) : 'nota ' + u.nota) + ' · justa: ' + u.min + ' a ' + u.max + (u.veredito ? ' · <b>' + esc(u.veredito) + '</b>' : '') + '<br>' + esc(u.questao) + '<br><i>' + esc(u.resposta) + '</i>' + (u.motivo ? '<br>' + esc(u.motivo) : '') + '</p>'; }).join('') + '</details>' : '');
+    $('btSombra').addEventListener('click', function(){ this.disabled = true; carregarSombraAdmin(c.ligado ? 'desligar' : 'ligar', c.ligado ? '' : $('sombraDisc').value); });
+    if($('btSombraJa')) $('btSombraJa').addEventListener('click', function(){ this.disabled = true; this.textContent = 'Corrigindo…'; carregarSombraAdmin('agora'); });
+  }).catch(function(e){ if(op){ el.insertAdjacentHTML('beforeend', '<div class="erro">' + esc(e.message) + '</div>'); [].forEach.call(el.querySelectorAll('button'), function(b){ b.disabled = false; }); } else el.classList.add('oculto'); });
 }
 // Configurações: avisos no celular (só para o administrador da plataforma)
 function carregarAvisosAdmin(){
