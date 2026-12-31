@@ -2097,7 +2097,7 @@ function formRevisao(){
     '<label class="rot">Para qual prova?</label><select id="revObj">' + Object.keys(o).map(function(k){ return '<option value="' + k + '">' + esc(o[k].charAt(0).toUpperCase() + o[k].slice(1)) + '</option>'; }).join('') + '</select>' +
     '<label class="rot" style="margin-top:8px">Qual programa ou instituição? <span class="aviso">(opcional)</span></label><input type="text" id="revDet" maxlength="200" placeholder="ex.: Mestrado em Ciência de Alimentos da UFRJ">' +
     '<label class="rot" style="margin-top:8px">Edital ou conteúdo programático <span class="aviso">(opcional, mas ajuda muito: cole o texto)</span></label><textarea id="revEdital" style="min-height:110px" placeholder="Cole aqui a parte do edital com os assuntos da prova"></textarea>' +
-    '<label class="rot" style="margin-top:8px">Data da prova <span class="aviso">(opcional)</span></label><input type="date" id="revData">' +
+    '<label class="rot" style="margin-top:8px">Data da prova <span class="aviso">(opcional)</span></label><input type="date" id="revData" style="width:100%;padding:10px 12px;font-size:14.5px">' +
     '<div class="botoes"><button type="button" id="btRevMontar">🎯 Montar a revisão</button></div><div id="msgRev"></div></div>';
   el.querySelector('[data-voltar]').addEventListener('click', voltarDaRevisao);
   $('btRevMontar').addEventListener('click', function(){
@@ -2785,7 +2785,7 @@ function carregarAgendaJs(el, acoes){
   var abrir = function(){ AgendaProf.abrir(el, {api: api, token: function(){ return token; }, esc: esc, backend: BACKEND_AULAS, acoes: acoes}); };
   if(window.AgendaProf){ abrir(); return; }
   el.innerHTML = '<p class="carregando">Carregando a agenda…</p>';
-  var sc = document.createElement('script'); sc.src = 'agenda.js?v=16'; sc.onload = abrir;
+  var sc = document.createElement('script'); sc.src = 'agenda.js?v=17'; sc.onload = abrir;
   sc.onerror = function(){ el.innerHTML = '<div class="erro">Não deu para carregar a agenda. Verifique a internet e abra a aba de novo.</div>'; };
   document.head.appendChild(sc);
 }
@@ -3157,7 +3157,7 @@ document.addEventListener('toggle', function(ev){
   var d = ev.target; if(!d || !d.matches || !d.matches('details.ajuda') || !d.open) return;
   var cx = d.querySelector(':scope > div'); if(!cx) return;
   cx.style.left = '-10px';
-  var r = cx.getBoundingClientRect(), sobra = r.right - (window.innerWidth - 8);
+  var r = cx.getBoundingClientRect(), sobra = r.right - (document.documentElement.clientWidth - 8);   // innerWidth no celular já vem esticado pela própria caixinha
   if(sobra > 0) cx.style.left = (-10 - sobra) + 'px';
 }, true);
 </script>
@@ -3169,7 +3169,7 @@ document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.typ
 <script src="figuras.js?v=2"></script>
 <script src="tela-guardada.js?v=1"></script>
 <script src="cabecalho.js?v=15"></script>
-<script src="ajuda.js?v=10"></script>
+<script src="ajuda.js?v=11"></script>
 <script src="avisos.js?v=13"></script>
 <script src="fazer-turmas.js?v=3"></script>
 <script src="ajudar.js?v=21"></script>

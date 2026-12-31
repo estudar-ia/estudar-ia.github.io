@@ -2719,7 +2719,7 @@ document.addEventListener('toggle', function(ev){
   var d = ev.target; if(!d || !d.matches || !d.matches('details.ajuda') || !d.open) return;
   var cx = d.querySelector(':scope > div'); if(!cx) return;
   cx.style.left = '-10px';
-  var r = cx.getBoundingClientRect(), sobra = r.right - (window.innerWidth - 8);
+  var r = cx.getBoundingClientRect(), sobra = r.right - (document.documentElement.clientWidth - 8);   // innerWidth no celular já vem esticado pela própria caixinha
   if(sobra > 0) cx.style.left = (-10 - sobra) + 'px';
 }, true);
 </script>
@@ -2729,7 +2729,7 @@ document.addEventListener('wheel', function(ev){ var a = document.activeElement;
 document.addEventListener('keydown', function(ev){ if(ev.target && ev.target.type === 'number' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) ev.preventDefault(); });
 </script>
 <script src="cabecalho.js?v=15"></script>
-<script src="ajuda.js?v=10"></script>
+<script src="ajuda.js?v=11"></script>
 <script src="avisos.js?v=13"></script>
 <script src="fazer-turmas.js?v=3"></script>
 <script src="ajudar.js?v=21"></script>

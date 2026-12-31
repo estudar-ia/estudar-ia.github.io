@@ -681,6 +681,7 @@ function lerEditor(){
   e.equipe = [].map.call(document.querySelectorAll('[data-eq]'), function(r){ return {nome: r.querySelector('[data-f=nome]').value, papel: r.querySelector('[data-f=papel]').value, email: r.querySelector('[data-f=email]').value}; });
 }
 function ligarEditor(){
+  if(S.edBaseDe !== S.editando){ lerEditor(); S.edBaseDe = S.editando; S.edBase = S.editando.deModelo ? '' : JSON.stringify(S.editando); }   // como abriu: só é rascunho se mudar
   var e = S.editando, redesenha = function(){ lerEditor(); desenhar(); };
   $('pqMaisLote').onclick = function(){ lerEditor(); var n = e.lotes.length + 1; while(e.lotes.some(function(l){ return semAcento(l.nome).trim() === 'lote ' + n; })) n++; e.lotes.push({nome: 'Lote ' + n, data: ''}); desenhar(); };
   $('pqMaisAn').onclick = function(){ lerEditor(); e.analises.push({nome: '', unidade: '', dias: [], reps: 3}); desenhar(); };
@@ -749,11 +750,12 @@ function novoProjeto(tipo, modelo){
   S.editando = {titulo: '', tipo: tipo === 'DNP' ? 'DNP' : 'IC', lotes: [{nome: 'Lote 1', data: ''}], tratamentos: [], analises: [{nome: '', unidade: '', dias: [], reps: 3}], equipe: []}; desenhar(); }
 function editarAtual(){ var p = projAtual(); S.editando = JSON.parse(JSON.stringify(p.dados)); S.editando.id = p.id; S.editando.ver = p.ver; desenhar(); }
 // o celular descarta a página ao trocar de aplicativo, sem perguntar: a edição do projeto fica guardada e volta (30/12/2026)
-function guardarEdicao(){ if(window.EXEMPLO || !S.viuEdicao) return; try{ if(S.editando && $('pqTit')){ lerEditor(); sessionStorage.setItem('pesq_edicao', JSON.stringify({de: S.d.email, atual: S.atual, e: S.editando})); } else sessionStorage.removeItem('pesq_edicao'); }catch(x){} }
-function trazerEdicao(d){ S.viuEdicao = true; try{ var r = JSON.parse(sessionStorage.getItem('pesq_edicao') || 'null'); if(!r || r.de !== d.email || !r.e || (r.e.id && !d.projetos.some(function(p){ return p.id === r.e.id; }))) return; if(r.e.id) S.atual = r.e.id; S.editando = r.e; desenhar(); $('pqMsgEd').textContent = 'Trouxe de volta o que você tinha digitado e não salvou. Confira e clique em Salvar projeto.'; $('pqMsgEd').scrollIntoView({block: 'center'}); return true; }catch(x){} }
+function edicaoMexida(){ if(!S.editando || !$('pqTit')) return false; lerEditor(); return JSON.stringify(S.editando) !== S.edBase; }
+function guardarEdicao(){ if(window.EXEMPLO || !S.viuEdicao) return; try{ if(edicaoMexida()){ sessionStorage.setItem('pesq_edicao', JSON.stringify({de: S.d.email, atual: S.atual, e: S.editando})); } else sessionStorage.removeItem('pesq_edicao'); }catch(x){} }
+function trazerEdicao(d){ S.viuEdicao = true; try{ var r = JSON.parse(sessionStorage.getItem('pesq_edicao') || 'null'); if(!r || r.de !== d.email || !r.e || (r.e.id && !d.projetos.some(function(p){ return p.id === r.e.id; }))) return; if(r.e.id) S.atual = r.e.id; S.editando = r.e; desenhar(); S.edBase = ''; $('pqMsgEd').textContent = 'Trouxe de volta o que você tinha digitado e não salvou. Confira e clique em Salvar projeto.'; $('pqMsgEd').scrollIntoView({block: 'center'}); return true; }catch(x){} }
 document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden') guardarEdicao(); });
 window.addEventListener('pagehide', guardarEdicao);
-window.addEventListener('beforeunload', function(e){ if(S.editando && $('pqTit') && !window.EXEMPLO){ e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', function(e){ if(!window.EXEMPLO && edicaoMexida()){ e.preventDefault(); e.returnValue = ''; } });
 function ligarGerais(){
   var nv = $('pqNovo'); if(nv) nv.onclick = novoProjeto;
   document.querySelectorAll('[data-confirmar]').forEach(function(b){ b.onclick = function(){ var x = b.getAttribute('data-confirmar').split('|'); b.disabled = true;
