@@ -1359,13 +1359,16 @@ function proporCorrecao(){
   bt.disabled = true; box.innerHTML = '<p class="carregando">Procurando o erro na aula toda…</p>';
   api('trilhaCorrigirErro', {id: id, oque: oque}).then(function(r){
     bt.disabled = false; if(!$('msgErro') || T.id !== id) return;
+    // a tela da aula pode ter sido redesenhada enquanto a IA procurava (ex.: abriu a mesma aula de novo): escreve na caixa
+    // que está na tela agora, senão o botão "Salvar" ia para uma caixa que já sumiu ("reading 'addEventListener'" de null)
+    box = $('msgErro'); if($('btErro')) bt = $('btErro');
     var recado = r.recado ? '<p class="aviso">' + esc(r.recado) + '</p>' : '';
     if(!r.trocas.length){ box.innerHTML = '<div class="convite">Não achei o que trocar nesta aula.' + recado + '</div>'; return; }
     box.innerHTML = '<p class="aviso" style="margin:8px 0">Confira. Desmarque o que não quer mudar.</p>' + r.trocas.map(function(x, i){
       var de = x.caminho ? 'Número do desenho: ' + String(x.era).replace('.', ',') : x.antes, para = x.caminho ? String(x.valor).replace('.', ',') : x.depois;
       return '<label style="display:flex;gap:8px;align-items:flex-start;border:1px solid #d8dee8;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff;font-weight:400"><input type="checkbox" checked data-trerro="' + i + '" style="width:auto;margin-top:3px"><span style="min-width:0;overflow-wrap:anywhere"><span style="color:#b3261e;text-decoration:line-through">' + esc(de) + '</span><br><span style="color:#1a7f37">' + esc(para || '(tira o trecho)') + '</span></span></label>';
     }).join('') + recado + '<div class="botoes"><button class="mini" id="tr_btErroSalvar">Salvar a correção</button></div>';
-    $('btErroSalvar').addEventListener('click', function(){
+    box.querySelector('#tr_btErroSalvar').addEventListener('click', function(){
       var b = this, l = r.trocas.filter(function(x, i){ return box.querySelector('[data-trerro="' + i + '"]').checked; });
       if(!l.length) return;
       b.disabled = true; b.textContent = 'Salvando…';
