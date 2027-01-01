@@ -1309,7 +1309,9 @@ function avaliar(planilhaId, linha, idEnvio, matricula, decisao, btn) {
     return;
   }
 
-  btn.disabled = true;
+  // os dois botões param juntos: aprovar e rejeitar em seguida (ou aprovar duas vezes) contaria as horas errado
+  const botoes = Array.from(btn.closest('.prof-actions').querySelectorAll('button'));
+  botoes.forEach(b => { b.disabled = true; });
   btn.textContent = 'Aguarde...';
 
   google.script.run
@@ -1325,13 +1327,14 @@ function avaliar(planilhaId, linha, idEnvio, matricula, decisao, btn) {
         }
       } else {
         toast('Erro: ' + res.mensagem);
-        btn.disabled = false;
+        botoes.forEach(b => { b.disabled = false; });
         btn.textContent = decisao === 'aprovado' ? '✅ Aprovar' : '❌ Rejeitar';
       }
     })
     .withFailureHandler(err => {
-      toast('Erro: ' + err.message);
-      btn.disabled = false;
+      // a resposta não chegou, mas a avaliação pode ter sido gravada: relê a lista em vez de oferecer o botão outra vez
+      toast('A resposta não chegou (' + err.message + '). Conferindo a lista…');
+      carregarPendentes();
     })
     .avaliarDocumento(sessaoExt, planilhaId, linha, idEnvio, matricula, decisao, Number(horas), obs);
 }
