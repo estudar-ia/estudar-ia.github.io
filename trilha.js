@@ -1363,7 +1363,7 @@ function proporCorrecao(){
     if(!r.trocas.length){ box.innerHTML = '<div class="convite">Não achei o que trocar nesta aula.' + recado + '</div>'; return; }
     box.innerHTML = '<p class="aviso" style="margin:8px 0">Confira. Desmarque o que não quer mudar.</p>' + r.trocas.map(function(x, i){
       var de = x.caminho ? 'Número do desenho: ' + String(x.era).replace('.', ',') : x.antes, para = x.caminho ? String(x.valor).replace('.', ',') : x.depois;
-      return '<label style="display:flex;gap:8px;align-items:flex-start;border:1px solid #d8dee8;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff;font-weight:400"><input type="checkbox" checked data-trerro="' + i + '" style="width:auto;margin-top:3px"><span style="min-width:0;overflow-wrap:anywhere"><span class="vermelho" style="text-decoration:line-through">' + esc(de) + '</span><br><span style="color:#1a7f37">' + esc(para || '(tira o trecho)') + '</span></span></label>';
+      return '<label style="display:flex;gap:8px;align-items:flex-start;border:1px solid #d8dee8;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff;font-weight:400"><input type="checkbox" checked data-trerro="' + i + '" style="width:auto;margin-top:3px"><span style="min-width:0;overflow-wrap:anywhere"><span style="color:#b3261e;text-decoration:line-through">' + esc(de) + '</span><br><span style="color:#1a7f37">' + esc(para || '(tira o trecho)') + '</span></span></label>';
     }).join('') + recado + '<div class="botoes"><button class="mini" id="tr_btErroSalvar">Salvar a correção</button></div>';
     $('btErroSalvar').addEventListener('click', function(){
       var b = this, l = r.trocas.filter(function(x, i){ return box.querySelector('[data-trerro="' + i + '"]').checked; });
@@ -1372,7 +1372,9 @@ function proporCorrecao(){
       api('trilhaCorrigirErro', {id: id, oque: oque, trocas: l}).then(function(s){
         if(!s.aplicado){ b.disabled = false; b.textContent = 'Salvar a correção'; box.insertAdjacentHTML('beforeend', '<div class="erro">Nada foi salvo. ' + (s.erros || []).map(esc).join('<br>') + '</div>'); return; }
         abrirTrilha(id);
-        setTimeout(function(){ var c = $('corpo'); if(c) c.insertAdjacentHTML('afterbegin', '<div class="ok">✓ Correção salva na versão ' + s.versao + '.' + (s.falasMudadas ? ' ' + s.falasMudadas + ' fala(s) vão ser regravadas sozinhas com a mesma voz.' : '') + ' Não gostou? Volte em 🕘 Versões desta aula.</div>'); }, 1500);
+        var n = 0, avisa = function(){ if(!$('erroBox')){ if(++n < 60) setTimeout(avisa, 500); return; }   // espera a aula abrir: antes o recado sumia junto com o "Abrindo…"
+          $('corpo').insertAdjacentHTML('afterbegin', '<div class="ok">✓ Correção salva na versão ' + s.versao + '.' + (s.falasMudadas ? ' ' + s.falasMudadas + ' fala(s) vão ser regravadas sozinhas com a mesma voz.' : '') + ' Não gostou? Volte em 🕘 Versões desta aula.</div>'); };
+        setTimeout(avisa, 500);
       }).catch(function(e){ b.disabled = false; b.textContent = 'Salvar a correção'; box.insertAdjacentHTML('beforeend', '<div class="erro">' + esc(e.message) + '</div>'); });
     });
   }).catch(function(e){ bt.disabled = false; if($('msgErro')) $('msgErro').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
