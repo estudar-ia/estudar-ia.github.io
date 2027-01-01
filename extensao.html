@@ -917,9 +917,9 @@ function carregarFicha() {
         if (!tabela) return;
         const tr = tabela.querySelector('tbody').insertRow();
         tr.innerHTML = `
-          <td>${item.atividade}</td>
-          <td>${item.horasDeclaradas > 0 ? item.horasDeclaradas + 'h' : '—'}</td>
-          <td>${item.horasAprovadas > 0 ? '<strong>' + item.horasAprovadas + 'h</strong>' : '—'}</td>
+          <td>${esc(item.atividade)}</td>
+          <td>${item.horasDeclaradas > 0 ? esc(item.horasDeclaradas) + 'h' : '—'}</td>
+          <td>${item.horasAprovadas > 0 ? '<strong>' + esc(item.horasAprovadas) + 'h</strong>' : '—'}</td>
           <td>${badgeStatus(item.status)}</td>`;
       });
 
@@ -945,10 +945,10 @@ function imprimirFicha() {
     const itens = res.itens.filter(i => i.categoria === cat);
     const linhas = itens.map(i => `
       <tr>
-        <td>${i.atividade}</td>
+        <td>${esc(i.atividade)}</td>
         <td style="text-align:center">${i.horasDeclaradas > 0 ? i.horasDeclaradas + 'h' : '—'}</td>
         <td style="text-align:center;font-weight:bold">${i.horasAprovadas > 0 ? i.horasAprovadas + 'h' : '—'}</td>
-        <td style="text-align:center">${i.status === 'Aprovado' ? '✅' : i.status === '—' ? '—' : '⏳'} ${i.status}</td>
+        <td style="text-align:center">${i.status === 'Aprovado' ? '✅' : i.status === '—' ? '—' : '⏳'} ${esc(i.status)}</td>
       </tr>`).join('');
     tabelasHtml += `
       <h3 style="background:#1a3a5c;color:white;padding:8px 12px;margin:16px 0 0;font-size:13px;border-radius:4px 4px 0 0">${cat}</h3>
@@ -965,7 +965,7 @@ function imprimirFicha() {
 
   const html = `<!DOCTYPE html>
 <html><head><meta charset="UTF-8">
-<title>Ficha de Extensão - ${usuarioLogado.nome}</title>
+<title>Ficha de Extensão - ${esc(usuarioLogado.nome)}</title>
 <style>
   body { font-family: Arial, sans-serif; padding: 24px; color: #1e293b; }
   @media print { .no-print { display: none; } }
@@ -980,9 +980,9 @@ function imprimirFicha() {
   </div>
 
   <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px">
-    <tr><td style="padding:6px;border:1px solid #ddd;width:50%"><strong>Aluno:</strong> ${usuarioLogado.nome}</td>
-        <td style="padding:6px;border:1px solid #ddd"><strong>Matrícula:</strong> ${usuarioLogado.matricula}</td></tr>
-    <tr><td style="padding:6px;border:1px solid #ddd"><strong>E-mail:</strong> ${usuarioLogado.email}</td>
+    <tr><td style="padding:6px;border:1px solid #ddd;width:50%"><strong>Aluno:</strong> ${esc(usuarioLogado.nome)}</td>
+        <td style="padding:6px;border:1px solid #ddd"><strong>Matrícula:</strong> ${esc(usuarioLogado.matricula)}</td></tr>
+    <tr><td style="padding:6px;border:1px solid #ddd"><strong>E-mail:</strong> ${esc(usuarioLogado.email)}</td>
         <td style="padding:6px;border:1px solid #ddd"><strong>Data de emissão:</strong> ${dataHoje}</td></tr>
   </table>
 
@@ -1042,17 +1042,17 @@ function carregarHistorico() {
         card.className = `hist-card ${st}`;
         card.innerHTML = `
           <div class="hist-card-top">
-            <div class="hist-atividade">${item.tipoAtividade}</div>
+            <div class="hist-atividade">${esc(item.tipoAtividade)}</div>
             ${badgeStatus(item.status)}
           </div>
           <div class="hist-meta">
-            📅 ${item.dataEnvio} &nbsp;·&nbsp;
-            📄 ${item.nomeArquivo} &nbsp;·&nbsp;
-            ⏱ ${item.horasDeclaradas}h declaradas
-            ${item.horasAprovadas !== '—' && item.status === 'Aprovado' ? ' · <strong>' + item.horasAprovadas + 'h aprovadas</strong>' : ''}
+            📅 ${esc(item.dataEnvio)} &nbsp;·&nbsp;
+            📄 ${esc(item.nomeArquivo)} &nbsp;·&nbsp;
+            ⏱ ${esc(item.horasDeclaradas)}h declaradas
+            ${item.horasAprovadas !== '—' && item.status === 'Aprovado' ? ' · <strong>' + esc(item.horasAprovadas) + 'h aprovadas</strong>' : ''}
           </div>
-          ${item.preAnaliseIA !== '—' ? `<div class="hist-ia">🤖 ${item.preAnaliseIA}</div>` : ''}
-          ${item.observacaoProfessor !== '—' ? `<div style="margin-top:8px;font-size:13px;color:#475569">💬 Professor: ${item.observacaoProfessor}</div>` : ''}
+          ${item.preAnaliseIA !== '—' ? `<div class="hist-ia">🤖 ${esc(item.preAnaliseIA)}</div>` : ''}
+          ${item.observacaoProfessor !== '—' ? `<div style="margin-top:8px;font-size:13px;color:#475569">💬 Professor: ${esc(item.observacaoProfessor)}</div>` : ''}
         `;
         lista.appendChild(card);
       });
@@ -1200,29 +1200,29 @@ function carregarPendentes() {
         card.innerHTML = `
           <div class="prof-card-header">
             <div>
-              <div class="prof-card-nome">${p.nomeAluno}</div>
-              <div style="font-size:13px;color:var(--cinza)">Matrícula: ${p.matricula} · Enviado em ${p.dataEnvio}</div>
+              <div class="prof-card-nome">${esc(p.nomeAluno)}</div>
+              <div style="font-size:13px;color:var(--cinza)">Matrícula: ${esc(p.matricula)} · Enviado em ${esc(p.dataEnvio)}</div>
             </div>
-            <a href="${p.urlArquivo}" target="_blank" class="btn btn-sm btn-outline">📎 Ver Documento</a>
+            <a href="${linkSeguro(p.urlArquivo)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">📎 Ver Documento</a>
           </div>
           <div class="prof-card-body">
-            <div class="prof-card-row"><span class="prof-card-label">Atividade:</span><span class="prof-card-val">${p.tipoAtividade}</span></div>
-            <div class="prof-card-row"><span class="prof-card-label">Horas declaradas:</span><span class="prof-card-val"><strong>${p.horasDeclaradas}h</strong></span></div>
-            <div class="prof-card-row"><span class="prof-card-label">Arquivo:</span><span class="prof-card-val">${p.nomeArquivo}</span></div>
+            <div class="prof-card-row"><span class="prof-card-label">Atividade:</span><span class="prof-card-val">${esc(p.tipoAtividade)}</span></div>
+            <div class="prof-card-row"><span class="prof-card-label">Horas declaradas:</span><span class="prof-card-val"><strong>${esc(p.horasDeclaradas)}h</strong></span></div>
+            <div class="prof-card-row"><span class="prof-card-label">Arquivo:</span><span class="prof-card-val">${esc(p.nomeArquivo)}</span></div>
             <div style="background:#e8f0f8;border:1px solid #c2d9f0;border-radius:6px;padding:10px 14px;margin:10px 0;font-size:13px">
               <div style="font-weight:600;color:#1a3a5c;margin-bottom:6px">📋 Referência — Tabela 12</div>
               <div style="display:flex;gap:20px;flex-wrap:wrap">
-                <span><strong style="color:#1a3a5c">Carga horária esperada:</strong> ${p.horasReferencia}</span>
-                <span><strong style="color:#1a3a5c">Documento exigido:</strong> ${p.registroExigido}</span>
+                <span><strong style="color:#1a3a5c">Carga horária esperada:</strong> ${esc(p.horasReferencia)}</span>
+                <span><strong style="color:#1a3a5c">Documento exigido:</strong> ${esc(p.registroExigido)}</span>
               </div>
             </div>
-            ${p.comentarioAluno ? `<div style="background:#f0f4f8;border:1px solid #cbd5e1;border-radius:6px;padding:10px 14px;margin:8px 0;font-size:13px;color:#334155">💬 <strong>Comentário do aluno:</strong> ${p.comentarioAluno}</div>` : ''}
-            <div class="prof-ia" id="diag-${p.idEnvio}">🤖 ${p.preAnaliseIA}</div>
+            ${p.comentarioAluno ? `<div style="background:#f0f4f8;border:1px solid #cbd5e1;border-radius:6px;padding:10px 14px;margin:8px 0;font-size:13px;color:#334155">💬 <strong>Comentário do aluno:</strong> ${esc(p.comentarioAluno)}</div>` : ''}
+            <div class="prof-ia" id="diag-${esc(p.idEnvio)}">🤖 ${esc(p.preAnaliseIA)}</div>
             <div class="prof-actions">
-              <input type="number" class="prof-input" id="horas-${p.idEnvio}" placeholder="Horas aprovadas" value="${p.horasDeclaradas}" min="1" max="150">
-              <input type="text" class="prof-input" id="obs-${p.idEnvio}" placeholder="Observação (opcional)">
-              <button class="btn btn-sm btn-verde" onclick="avaliar('${p.planilhaId}','${p.linha}','${p.idEnvio}','${p.matricula}','aprovado',this)">✅ Aprovar</button>
-              <button class="btn btn-sm btn-vermelho" onclick="avaliar('${p.planilhaId}','${p.linha}','${p.idEnvio}','${p.matricula}','rejeitado',this)">❌ Rejeitar</button>
+              <input type="number" class="prof-input" id="horas-${esc(p.idEnvio)}" placeholder="Horas aprovadas" value="${esc(p.horasDeclaradas)}" min="1" max="150">
+              <input type="text" class="prof-input" id="obs-${esc(p.idEnvio)}" placeholder="Observação (opcional)">
+              <button class="btn btn-sm btn-verde" onclick="avaliar('${escArg(p.planilhaId)}','${escArg(p.linha)}','${escArg(p.idEnvio)}','${escArg(p.matricula)}','aprovado',this)">✅ Aprovar</button>
+              <button class="btn btn-sm btn-vermelho" onclick="avaliar('${escArg(p.planilhaId)}','${escArg(p.linha)}','${escArg(p.idEnvio)}','${escArg(p.matricula)}','rejeitado',this)">❌ Rejeitar</button>
             </div>
           </div>
         `;
@@ -1270,14 +1270,14 @@ function diagnosticoExtensao(soEstes, tentativa) {
       lotes[k].forEach(it => { const el = document.getElementById('diag-' + it.idEnvio); if (el) el.innerHTML = '⏳ lendo o documento…'; });
       post(SITE, 'extDiagnostico', { token: tokenSite, itens: lotes[k], atividades: at, ia }).then(rs => {
         rs.forEach(r => { const el = document.getElementById('diag-' + r.idEnvio); if (!el) return; feitos++;
-          if (r.esperar) { espera.push(r.idEnvio); el.innerHTML = '⏳ ' + r.erro; return; }
-          if (r.erro) { el.innerHTML = '🤖 Não consegui ler: ' + r.erro; return; }
-          el.innerHTML = '<div style="font-weight:700;color:' + (cor[r.decisao] || '#1a3a5c') + '">🤖 Sugestão da IA (' + (r.ia || '') + '): ' + r.decisao.toUpperCase() + ' · ' + r.horas + ' h</div>' +
-            '<div style="margin:4px 0">' + (r.nomeConfere ? '✓ nome do aluno confere' : '⚠ o nome do aluno NÃO aparece claramente') + (r.data ? ' · data: ' + r.data : '') + (r.atividadeCerta ? ' · atividade: ' + r.atividadeCerta : '') + '</div>' +
-            '<div>' + r.motivo + '</div><div style="margin-top:4px;color:#334155">💬 Para o aluno: <i>' + r.observacao + '</i></div>' +
-            '<button class="btn btn-sm btn-outline" style="margin-top:6px" onclick="usarSugestaoExt(\'' + r.idEnvio + '\',' + r.horas + ',this)" data-obs="' + String(r.observacao).replace(/"/g, '&quot;') + '">↳ usar a sugestão (horas e observação)</button>'; });
+          if (r.esperar) { espera.push(r.idEnvio); el.innerHTML = '⏳ ' + esc(r.erro); return; }
+          if (r.erro) { el.innerHTML = '🤖 Não consegui ler: ' + esc(r.erro); return; }
+          el.innerHTML = '<div style="font-weight:700;color:' + (cor[r.decisao] || '#1a3a5c') + '">🤖 Sugestão da IA (' + esc(r.ia || '') + '): ' + esc(r.decisao).toUpperCase() + ' · ' + esc(r.horas) + ' h</div>' +
+            '<div style="margin:4px 0">' + (r.nomeConfere ? '✓ nome do aluno confere' : '⚠ o nome do aluno NÃO aparece claramente') + (r.data ? ' · data: ' + esc(r.data) : '') + (r.atividadeCerta ? ' · atividade: ' + esc(r.atividadeCerta) : '') + '</div>' +
+            '<div>' + esc(r.motivo) + '</div><div style="margin-top:4px;color:#334155">💬 Para o aluno: <i>' + esc(r.observacao) + '</i></div>' +
+            '<button class="btn btn-sm btn-outline" style="margin-top:6px" onclick="usarSugestaoExt(\'' + escArg(r.idEnvio) + '\',' + (Number(r.horas) || 0) + ',this)" data-obs="' + esc(r.observacao) + '">↳ usar a sugestão (horas e observação)</button>'; });
         proximo(k + 1);
-      }).catch(e => { lotes[k].forEach(it => { const el = document.getElementById('diag-' + it.idEnvio); if (el) el.innerHTML = '🤖 ' + e.message; }); proximo(k + 1); });
+      }).catch(e => { lotes[k].forEach(it => { const el = document.getElementById('diag-' + it.idEnvio); if (el) el.innerHTML = '🤖 ' + esc(e.message); }); proximo(k + 1); });
     };
     proximo(0);
   }).catch(e => { bt.disabled = false; bt.textContent = '🤖 Diagnóstico com IA (todos os pendentes)'; toast('Erro: ' + e.message); });
@@ -1285,10 +1285,10 @@ function diagnosticoExtensao(soEstes, tentativa) {
 function htmlDiagExt(r) {
   if (r.pendente) return '⏳ O Claude está avaliando este comprovante (chegou há pouco). Volte daqui a alguns minutos: a sugestão aparece aqui sozinha.';
   const cor = { 'aprovar': '#16a34a', 'aprovar com ajuste': '#2563eb', 'pedir complemento': '#d97706', 'recusar': '#dc2626' };
-  return '<div style="font-weight:700;color:' + (cor[r.decisao] || '#1a3a5c') + '">🤖 Sugestão da IA (' + (r.ia || '') + (r.pronto ? ', ' + r.pronto : '') + '): ' + String(r.decisao || '').toUpperCase() + ' · ' + r.horas + ' h</div>' +
-    '<div style="margin:4px 0">' + (r.nomeConfere ? '✓ nome do aluno confere' : '⚠ o nome do aluno NÃO aparece claramente') + (r.data ? ' · data: ' + r.data : '') + (r.atividadeCerta ? ' · atividade: ' + r.atividadeCerta : '') + '</div>' +
-    '<div>' + r.motivo + '</div><div style="margin-top:4px;color:#334155">💬 Para o aluno: <i>' + r.observacao + '</i></div>' +
-    '<button class="btn btn-sm btn-outline" style="margin-top:6px" onclick="usarSugestaoExt(\'' + r.idEnvio + '\',' + r.horas + ',this)" data-obs="' + String(r.observacao).replace(/"/g, '&quot;') + '">↳ usar a sugestão (horas e observação)</button>';
+  return '<div style="font-weight:700;color:' + (cor[r.decisao] || '#1a3a5c') + '">🤖 Sugestão da IA (' + esc(r.ia || '') + (r.pronto ? ', ' + esc(r.pronto) : '') + '): ' + esc(r.decisao).toUpperCase() + ' · ' + esc(r.horas) + ' h</div>' +
+    '<div style="margin:4px 0">' + (r.nomeConfere ? '✓ nome do aluno confere' : '⚠ o nome do aluno NÃO aparece claramente') + (r.data ? ' · data: ' + esc(r.data) : '') + (r.atividadeCerta ? ' · atividade: ' + esc(r.atividadeCerta) : '') + '</div>' +
+    '<div>' + esc(r.motivo) + '</div><div style="margin-top:4px;color:#334155">💬 Para o aluno: <i>' + esc(r.observacao) + '</i></div>' +
+    '<button class="btn btn-sm btn-outline" style="margin-top:6px" onclick="usarSugestaoExt(\'' + escArg(r.idEnvio) + '\',' + (Number(r.horas) || 0) + ',this)" data-obs="' + esc(r.observacao) + '">↳ usar a sugestão (horas e observação)</button>';
 }
 function mostrarDiagProntos() {
   const lista = window.PEND_EXT || []; if (!lista.length || !tokenSite) return;
@@ -1353,13 +1353,13 @@ function carregarResumoGeral() {
         const card = document.createElement('div');
         card.className = 'resumo-card';
         card.innerHTML = `
-          <div class="resumo-nome">${a.nome}</div>
-          <div class="resumo-mat">Matrícula: ${a.matricula}</div>
+          <div class="resumo-nome">${esc(a.nome)}</div>
+          <div class="resumo-mat">Matrícula: ${esc(a.matricula)}</div>
           <div class="resumo-prog-wrap">
             <div class="resumo-prog-fill" style="width:${a.porcentagem}%;background:${a.porcentagem>=100?'var(--verde)':'linear-gradient(90deg,var(--azul-med),#48b0e0)'}"></div>
           </div>
           <div class="resumo-prog-text">
-            <span>${a.totalAprovado}h aprovadas</span>
+            <span>${esc(a.totalAprovado)}h aprovadas</span>
             <span>${a.porcentagem}%</span>
           </div>
           ${a.pendentes > 0 ? `<div class="resumo-pendentes">⏳ ${a.pendentes} pendente${a.pendentes>1?'s':''}</div>` : ''}
@@ -1376,6 +1376,11 @@ function carregarResumoGeral() {
 }
 
 // ─── UTILITÁRIOS ─────────────────────────────────────────────
+// 01/01/2027: nome, comentário e nome de arquivo são escritos pelo aluno; sem isto, um texto com código rodaria na tela do professor
+function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+// texto dentro de onclick="f('…')"
+function escArg(t) { return esc(String(t === undefined || t === null ? '' : t).replace(/[\\']/g, '\\$&').replace(/[\r\n]/g, ' ')); }
+function linkSeguro(u) { return /^https:\/\//i.test(String(u || '')) ? esc(u) : '#'; }
 function badgeStatus(status) {
   const mapa = {
     'Aprovado':  'badge badge-aprovado',
@@ -1383,7 +1388,7 @@ function badgeStatus(status) {
     'Pendente':  'badge badge-pendente',
   };
   const cls = mapa[status] || 'badge badge-dash';
-  return `<span class="${cls}">${status}</span>`;
+  return `<span class="${cls}">${esc(status)}</span>`;
 }
 
 function mostrarMsg(id, texto, tipo) {
@@ -1455,11 +1460,11 @@ function _abrirModalSelecao(resumo) {
     const div = document.createElement('div');
     div.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #f1f5f9;cursor:pointer';
     div.innerHTML =
-      '<input type="checkbox" id="chk-aluno-' + idx + '" data-matricula="' + a.matricula + '" checked ' +
+      '<input type="checkbox" id="chk-aluno-' + idx + '" data-matricula="' + esc(a.matricula) + '" checked ' +
       'style="width:16px;height:16px;cursor:pointer;accent-color:var(--azul)">' +
       '<label for="chk-aluno-' + idx + '" style="cursor:pointer;flex:1;font-size:14px">' +
-        '<strong style="color:var(--azul)">' + a.nome + '</strong>' +
-        '<span style="color:var(--cinza);font-size:12px;margin-left:8px">Mat. ' + a.matricula + '</span>' +
+        '<strong style="color:var(--azul)">' + esc(a.nome) + '</strong>' +
+        '<span style="color:var(--cinza);font-size:12px;margin-left:8px">Mat. ' + esc(a.matricula) + '</span>' +
         '<span style="float:right;font-size:12px;color:' + (a.porcentagem>=100?'var(--verde)':'var(--cinza)') + '">' +
           a.totalAprovado + 'h (' + a.porcentagem + '%)' +
         '</span>' +
@@ -1519,8 +1524,8 @@ function _abrirRelatorio(resumo) {
     linhasAlunos +=
       '<tr style="background:' + rowBg + '">' +
         '<td style="padding:10px 14px;border:1px solid #d1d5db;text-align:center;color:#374151;font-size:12px">' + (idx+1) + '</td>' +
-        '<td style="padding:10px 14px;border:1px solid #d1d5db;font-weight:600;color:#111827;min-width:180px">' + a.nome + '</td>' +
-        '<td style="padding:10px 14px;border:1px solid #d1d5db;text-align:center;color:#374151">' + a.matricula + '</td>' +
+        '<td style="padding:10px 14px;border:1px solid #d1d5db;font-weight:600;color:#111827;min-width:180px">' + esc(a.nome) + '</td>' +
+        '<td style="padding:10px 14px;border:1px solid #d1d5db;text-align:center;color:#374151">' + esc(a.matricula) + '</td>' +
         '<td style="padding:10px 14px;border:1px solid #d1d5db;text-align:center">' +
           '<div style="display:flex;align-items:center;gap:8px;justify-content:center">' +
             '<div style="width:80px;background:#e5e7eb;border-radius:99px;height:7px;overflow:hidden">' +

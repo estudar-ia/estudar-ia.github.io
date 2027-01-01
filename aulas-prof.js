@@ -1562,8 +1562,8 @@ function desenharInicioAula(pend){
         b.disabled = true;
         api('marcarNaoGravada', {disciplinaId: G.disc, tema: $('temaNG').value, data: new Date(dt + 'T00:00:00').getTime(), tempos: Number($('temposNG').value), presencas: pres}).then(function(){
           var f = Object.keys(pres).filter(function(k){ return !pres[k]; }).length;
-          $('caixaNG').innerHTML = '<div class="ok">Aula não gravada registrada em ' + dt.split('-').reverse().join('/') + (Object.keys(pres).length ? ' com chamada (' + f + ' falta' + (f === 1 ? '' : 's') + ')' : ' sem chamada') + '. Ela já aparece no Diário do portal.</div>'; listarAulas();
-        }).catch(function(e){ b.disabled = false; $('msgNG').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+          if($('caixaNG')) $('caixaNG').innerHTML = '<div class="ok">Aula não gravada registrada em ' + dt.split('-').reverse().join('/') + (Object.keys(pres).length ? ' com chamada (' + f + ' falta' + (f === 1 ? '' : 's') + ')' : ' sem chamada') + '. Ela já aparece no Diário do portal.</div>'; listarAulas();
+        }).catch(function(e){ if(!$('msgNG')) return; b.disabled = false; $('msgNG').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
       });
     }).catch(function(e){ $('caixaNG').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
   });
@@ -2197,7 +2197,7 @@ function desenharCompositor(){
     api('gerarQuestoes', {aulaId: a.id, cfg: c}).then(function(r){
       Q.propostas = r.questoes.map(function(q){ q.ok = false; return q; }); Q.avisos = r.avisos || [];
       desenharRevisao(); conferirPropostas(a.id);
-    }).catch(function(e){ $('qGerar').disabled = false; $('qMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
+    }).catch(function(e){ if(!$('qGerar')) return; $('qGerar').disabled = false; $('qMsg').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });   // cancelou no meio: a caixa já saiu
   });
 }
 
