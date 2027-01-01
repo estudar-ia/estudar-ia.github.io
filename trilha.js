@@ -596,6 +596,9 @@ function abrirPlayer(t){
       '<div><b>O que a voz está dizendo</b><div class="t-legenda" id="tr_legenda"></div><div id="tr_avisoVoz" class="convite oculto"></div></div></div>' +
     (t.previa ? '' : '<div id="tr_marcaBox" class="convite" style="margin-top:14px"></div>') +
     '<details id="tr_questDet" class="convite" style="margin-top:14px"><summary style="cursor:pointer;list-style:none"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><b style="color:var(--navy)">📝 Praticar esta aula</b><span class="aviso">· pode ir direto, sem assistir o vídeo</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"><span class="t-chipQ">✔ Múltipla escolha</span><span class="t-chipQ">✍ Questão para responder</span><span class="t-chipQ">🎤 Explicar para um colega</span><span class="t-chipQ" style="background:var(--navy);color:#fff;border-color:var(--navy)">Abrir ▸</span></div></summary><div id="tr_checagem"></div></details>' +
+    (MODO === 'prof' && !t.previa ? '<details class="convite" id="tr_erroBox" style="margin-top:14px"><summary class="link"><b>🎯 Corrigir um erro de conteúdo</b> (troca só o trecho errado; o resto da aula não muda)</summary>' +
+      '<label class="aviso" for="tr_txtErro" style="display:block;margin-top:8px">O que está errado e qual é o certo?</label><textarea id="tr_txtErro" maxlength="1500" style="min-height:60px;font-family:inherit;font-size:14px" placeholder="ex.: o pH mínimo da Salmonella é 3,8, e não 4,5"></textarea>' +
+      '<div class="botoes"><button class="mini" id="tr_btErro">Mostrar o que vai mudar</button></div><div id="tr_msgErro"></div></details>' : '') +
     (MODO === 'prof' ? '<details class="convite" id="tr_ajusteBox" style="margin-top:14px"><summary class="link"><b>📝 Pedir ajustes à IA</b> (anote o que mudar em cada passo)</summary>' +
       '<label class="aviso" id="tr_rotAjuste" for="txtAjuste" style="display:block;margin-top:8px"></label><textarea id="tr_txtAjuste" style="min-height:60px;font-family:inherit;font-size:14px" placeholder="ex.: a seta tem que apontar para a curva de cima; fala longa demais; trocar o exemplo do leite por café"></textarea>' +
       '<label class="aviso" for="txtAjusteGeral" style="display:block;margin-top:6px">Ajuste na aula toda (opcional)</label><input type="text" id="tr_txtAjusteGeral" style="width:100%" placeholder="ex.: falas mais curtas; mais um bloco sobre histerese">' +
@@ -643,6 +646,7 @@ function abrirPlayer(t){
         .catch(function(){ var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type: 'text/plain;charset=utf-8'})); a.download = 'ajustes-aula-em-trilha.txt'; a.click(); $('msgAjuste').innerHTML = '<div class="ok">O navegador não deixou copiar: baixei como arquivo .txt.</div>'; });
     });
   }
+  if($('btErro')) $('btErro').addEventListener('click', proporCorrecao);
   if($('versoesBox')) $('versoesBox').addEventListener('toggle', function(){ if(this.open) carregarVersoes(); });
   $('lnVoltar').addEventListener('click', function(){ U.enviar(true); inicio(); });
   document.querySelectorAll('[data-trbloco]').forEach(function(b){ b.addEventListener('click', function(){ irPara(Number(b.getAttribute('data-trbloco')), 0, P.tocando); }); });
@@ -1346,6 +1350,32 @@ function ligarOrganizar(){
       arr = null; redesenha();
     });
   });
+}
+
+// ----- 🎯 Corrigir um erro de conteúdo: a IA aponta os trechos, o professor confere e a plataforma troca só eles -----
+function proporCorrecao(){
+  var bt = $('btErro'), box = $('msgErro'), oque = $('txtErro').value.trim(), id = T.id;
+  if(oque.length < 10){ box.innerHTML = '<div class="erro">Conte o que está errado e, se souber, qual é o certo.</div>'; return; }
+  bt.disabled = true; box.innerHTML = '<p class="carregando">Procurando o erro na aula toda…</p>';
+  api('trilhaCorrigirErro', {id: id, oque: oque}).then(function(r){
+    bt.disabled = false; if(!$('msgErro') || T.id !== id) return;
+    var recado = r.recado ? '<p class="aviso">' + esc(r.recado) + '</p>' : '';
+    if(!r.trocas.length){ box.innerHTML = '<div class="convite">Não achei o que trocar nesta aula.' + recado + '</div>'; return; }
+    box.innerHTML = '<p class="aviso" style="margin:8px 0">Confira. Desmarque o que não quer mudar.</p>' + r.trocas.map(function(x, i){
+      var de = x.caminho ? 'Número do desenho: ' + String(x.era).replace('.', ',') : x.antes, para = x.caminho ? String(x.valor).replace('.', ',') : x.depois;
+      return '<label style="display:flex;gap:8px;align-items:flex-start;border:1px solid #d8dee8;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff;font-weight:400"><input type="checkbox" checked data-trerro="' + i + '" style="width:auto;margin-top:3px"><span style="min-width:0;overflow-wrap:anywhere"><span class="vermelho" style="text-decoration:line-through">' + esc(de) + '</span><br><span style="color:#1a7f37">' + esc(para || '(tira o trecho)') + '</span></span></label>';
+    }).join('') + recado + '<div class="botoes"><button class="mini" id="tr_btErroSalvar">Salvar a correção</button></div>';
+    $('btErroSalvar').addEventListener('click', function(){
+      var b = this, l = r.trocas.filter(function(x, i){ return box.querySelector('[data-trerro="' + i + '"]').checked; });
+      if(!l.length) return;
+      b.disabled = true; b.textContent = 'Salvando…';
+      api('trilhaCorrigirErro', {id: id, oque: oque, trocas: l}).then(function(s){
+        if(!s.aplicado){ b.disabled = false; b.textContent = 'Salvar a correção'; box.insertAdjacentHTML('beforeend', '<div class="erro">Nada foi salvo. ' + (s.erros || []).map(esc).join('<br>') + '</div>'); return; }
+        abrirTrilha(id);
+        setTimeout(function(){ var c = $('corpo'); if(c) c.insertAdjacentHTML('afterbegin', '<div class="ok">✓ Correção salva na versão ' + s.versao + '.' + (s.falasMudadas ? ' ' + s.falasMudadas + ' fala(s) vão ser regravadas sozinhas com a mesma voz.' : '') + ' Não gostou? Volte em 🕘 Versões desta aula.</div>'); }, 1500);
+      }).catch(function(e){ b.disabled = false; b.textContent = 'Salvar a correção'; box.insertAdjacentHTML('beforeend', '<div class="erro">' + esc(e.message) + '</div>'); });
+    });
+  }).catch(function(e){ bt.disabled = false; if($('msgErro')) $('msgErro').innerHTML = '<div class="erro">' + esc(e.message) + '</div>'; });
 }
 
 // ----- Versões desta aula: cada "salvar" guarda a anterior no Drive -----
